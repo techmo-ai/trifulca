@@ -2,7 +2,7 @@ class_name Rutas
 extends Node
 # Caminos para los bots: una grilla de puntos sobre todos los pisos, unida con AStar.
 # Se arma de a poco al cargar el mapa, así no traba el juego. Solo la usa quien simula los bots.
-const PASO := 1.5
+var PASO := 1.5 # lo decide el mapa
 var mapa: Mapa
 var ignorar: Array[RID] = [] # cajas y barriles: se esquivan, no cortan el camino
 var lista := false
@@ -24,6 +24,7 @@ func armar(m: Mapa, sin: Array[RID]) -> void:
 	_col.clear()
 	_fila = 0
 	_etapa = -2 # la física tarda un instante en ver el mapa nuevo
+	PASO = m.paso_rutas
 	_nx = int(m.zona.size.x / PASO)
 	_nz = int(m.zona.size.y / PASO)
 

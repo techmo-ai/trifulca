@@ -163,11 +163,20 @@ func poner_estilo(e: String) -> void:
 		_pose = {}
 
 func aliado(o: Peleador) -> bool:
-	return partida.con_equipos and o != null and o != self and equipo > 0 and equipo == o.equipo
+	if o == null or o == self:
+		return false
+	# Los que comparten vehículo no se lastiman entre ellos, aunque jueguen todos contra todos
+	return auto != null and auto == o.auto or partida.con_equipos and equipo > 0 and equipo == o.equipo
 
-# Dentro de un auto o helicóptero nada lo lastima. En la bici sí.
+# Al que maneja un auto o pilotea nada lo lastima. En la bici, y a los pasajeros, sí.
 func adentro() -> bool:
-	return auto != null and auto.cerrado
+	return auto != null and auto.cerrado and auto.conductor == self
+
+func pilotea() -> bool:
+	return adentro() and auto is Helicoptero
+
+func pasajero() -> bool:
+	return auto != null and auto.conductor != self
 
 func vivo() -> bool:
 	return activo and vida > 0
@@ -267,7 +276,7 @@ func recargar() -> void:
 
 func aparecer(pos: Vector3) -> void:
 	if auto:
-		auto.bajar()
+		auto.bajar(self)
 	global_position = pos
 	velocity = Vector3.ZERO
 	_empuje = Vector3.ZERO
@@ -304,7 +313,7 @@ func poner_activo(si: bool) -> void:
 		aparecer(partida.mejor_aparicion(self))
 	else:
 		if auto:
-			auto.bajar()
+			auto.bajar(self)
 		activar(false)
 
 func llenar_balas() -> void:
@@ -412,7 +421,7 @@ func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 	sobre = null
 	reaparece = ESPERA_REAPARECER
 	if auto:
-		auto.bajar()
+		auto.bajar(self)
 	partida.objetos.soltar(Objetos.MUNICION, 0, 0, global_position, -empuje, self)
 	soltar_arma(empuje)
 	var h := Vector3(empuje.x, 0, empuje.z)
@@ -438,11 +447,10 @@ func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 
 # Cambio de estado que decide otro. El cuerpo queda mirando a quien lo empujó.
 func imponer(e: E, vel: Vector3, mirando := true) -> void:
-	if auto and not auto.cerrado: # un golpe lo baja de la bici; un roce no
+	if auto and not adentro(): # un golpe lo baja de la bici o de la ventana; un roce no
 		if e == E.GOLPEADO:
 			return
-		if auto.conductor == self:
-			auto.bajar()
+		auto.bajar(self)
 	paracaidas = false
 	estado = e
 	t_estado = 0.0
@@ -539,13 +547,13 @@ func _simular(delta: float) -> void:
 
 func _manejando(delta: float) -> void:
 	_pico = global_position.y
-	if not partida.red.es_cliente():
+	if not pasajero() and not partida.red.es_cliente():
 		auto.ordenes(self)
 	rumbo = auto.rumbo
-	if auto.clase == Auto.Clase.HELICOPTERO:
+	if pilotea():
 		if atacar and espera_ataque <= 0.0 and not (auto as Helicoptero).cayendo:
 			_ametrallar(auto as Helicoptero)
-	elif auto.clase == Auto.Clase.BICI:
+	elif not adentro():
 		var a := Armas.LISTA[arma]
 		_arranque = move_toward(_arranque, 1.0 if atacar else 0.0, delta)
 		# Tira para cualquier lado, en todo momento: con mira o sin mira
@@ -1081,7 +1089,7 @@ func _lanzar_misil(a: Dictionary, desde: Vector3, hacia: Vector3, disp: float) -
 	var boca := desde + vista * Vector3(0.18, 0.1, -0.9)
 	var meta: Vector3 = _trazar(desde, hacia, a.alcance, 0.0).fin
 	# Con una pared pegada, el misil sale desde el cuerpo y no del otro lado.
-	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, boca, 1 | 4)).is_empty() or desde.distance_to(meta) < 2.0:
+	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, boca, 1 | 4, [auto.get_rid()] if auto else [])).is_empty() or desde.distance_to(meta) < 2.0:
 		boca = desde
 	var dir := (meta - boca).normalized() if boca.distance_to(meta) > 0.5 else hacia
 	dir = (dir + Vector3(randfn(0, disp), randfn(0, disp * 0.6), randfn(0, disp))).normalized()
@@ -1124,7 +1132,7 @@ func _process(delta: float) -> void:
 	_cuerpo.visible = not primera and not encima and (proteccion <= 0.0 or fmod(proteccion, 0.16) > 0.05)
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 12.0, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	_sombra.visible = not r.is_empty() and not partida.con_sombras
+	_sombra.visible = not r.is_empty() and not partida.con_sombras and auto == null
 	if r:
 		_sombra.global_position = r.position + Vector3.UP * 0.03
 
@@ -1143,7 +1151,10 @@ func _animar(delta: float) -> void:
 	_cuerpo.transform = Transform3D(Basis(Vector3.UP, rumbo), Vector3.ZERO)
 	_ver_paracaidas()
 	if auto and estado == E.NORMAL:
-		_animar_bici(a, delta)
+		if pasajero():
+			_animar_pasajero(a, delta)
+		else:
+			_animar_bici(a, delta)
 		return
 	match estado:
 		E.GOLPE1: p = A.secuencia([[0.0, A.GUARDIA], [0.1, A.PINA_D], [0.18, A.PINA_D], [0.3, A.GUARDIA]], t)
@@ -1284,6 +1295,8 @@ func _animar_bici(a: Dictionary, delta: float) -> void:
 	if tira:
 		p.torso = Vector3(rad_to_deg(inclinacion) * 0.85, rad_to_deg(wrapf(giro - b.rumbo, -PI, PI)), 0)
 		p.cabeza = Vector3(rad_to_deg(inclinacion) * 0.15, 0, 0)
+	if b.pasajeros[Bici.HOMBROS]: # con alguien en los hombros va derecho
+		p.torso.x = clampf(p.torso.x, -14.0, 6.0)
 	_pose = p if _pose.is_empty() else A.mezclar(_pose, p, 1.0 - exp(-30.0 * delta))
 	_cuerpo.global_transform = b.dibujo()
 	_cuerpo.posar(_pose)
@@ -1294,6 +1307,30 @@ func _animar_bici(a: Dictionary, delta: float) -> void:
 	else:
 		for s in [["i", -0.26], ["d", 0.26]]:
 			_cuerpo.alcanzar(s[0], b.dibujo() * Vector3(s[1], 1.06, -0.2), b.dibujo().basis * Vector3(s[1] * 3.0, -0.6, 0.3))
+	_cuerpo.copiar_huesos()
+
+# Sentado o parado en su asiento: la cadera y las piernas quietas, y el torso gira para donde apunta.
+func _animar_pasajero(a: Dictionary, delta: float) -> void:
+	const A := preload("res://scripts/animaciones.gd")
+	var i := auto.pasajeros.find(self)
+	if i < 0:
+		return
+	var lugar: Array = auto.asientos[i]
+	_estela.visible = false
+	var p: Dictionary = A.ASIENTOS[lugar[2]].duplicate()
+	var tira: bool = not a.melee
+	p.torso = Vector3(rad_to_deg(inclinacion) * 0.7 * float(tira), rad_to_deg(wrapf(giro - auto.rumbo - lugar[1], -PI, PI)), 0)
+	p.cabeza = Vector3(rad_to_deg(inclinacion) * 0.3, 0, 0)
+	if not tira and _t_tiro < 0.3: # revolea el arma o el puño
+		p.brazo_d = Vector3(lerpf(160.0, 30.0, _t_tiro / 0.3), 0, 10)
+		p.codo_d = Vector3(20, 0, 0)
+	_pose = p if _pose.is_empty() else A.mezclar(_pose, p, 1.0 - exp(-30.0 * delta))
+	_cuerpo.global_transform = auto.dibujo() * Transform3D(Basis(Vector3.UP, lugar[1]), lugar[0] + Vector3.DOWN * _cuerpo.pierna_total())
+	_cuerpo.posar(_pose)
+	if _cuerpo.arma:
+		_cuerpo.arma.visible = true
+		if tira:
+			_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	_cuerpo.copiar_huesos()
 
 func _ver_paracaidas() -> void:

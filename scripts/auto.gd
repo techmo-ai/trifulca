@@ -16,6 +16,10 @@ var cerrado := true # protege al que va adentro
 var lugar := Vector3.ZERO
 var giro_inicial := 0.0
 var conductor: Peleador = null
+# Los que van con el que maneja: se los ve, pueden disparar y les pueden dar.
+# Cada asiento: [dónde va la cadera, hacia dónde mira el cuerpo, postura de Animaciones.ASIENTOS]
+var asientos: Array = [[Vector3(0.74, 1.04, 0.0), 0.0, "ventana"], [Vector3(-0.74, 1.04, 0.42), 0.0, "ventana"], [Vector3(0, 1.36, 0.4), 0.0, "techo"]]
+var pasajeros: Array[Peleador] = [] # uno por asiento; null es libre
 var acelerar := 0.0
 var doblar := 0.0
 var freno := false
@@ -55,6 +59,7 @@ func _ready() -> void:
 	_forma.shape = BoxShape3D.new()
 	add_child(_forma)
 	_armar()
+	pasajeros.resize(asientos.size())
 	reponer()
 
 func _armar() -> void:
@@ -68,6 +73,7 @@ func _armar() -> void:
 		_techo(Vector3(1.4, 0.54, 1.5), Vector3(0, 1.2, 0.42))
 	if clase == Clase.MILITAR:
 		nombre = "vehículo militar"
+		asientos = [[Vector3(0.78, 1.26, 0.1), 0.0, "ventana"], [Vector3(-0.78, 1.26, 0.1), 0.0, "ventana"], [Vector3(0, 1.76, 1.0), 0.0, "techo"]]
 		VIDA_MAX = 450
 		masa = 1.7
 		ruedas = [Vector3(-0.9, 0.42, -1.35), Vector3(0.9, 0.42, -1.35), Vector3(-0.9, 0.42, 1.3), Vector3(0.9, 0.42, 1.3)]
@@ -133,8 +139,7 @@ func danar(cantidad: int, autor: Peleador) -> void:
 
 func _reventar(autor: Peleador) -> void:
 	vida = 0
-	if conductor:
-		bajar()
+	vaciar()
 	_vuelve = VUELVE
 	mostrar()
 	_estallar(autor)
@@ -205,30 +210,83 @@ func pinchar(i: int, dano: int) -> void:
 # --- Subir, bajar y manejar ---
 
 func cerca(p: Peleador) -> bool:
-	return sano() and conductor == null and global_position.distance_to(p.global_position) < 4.0
+	return sano() and global_position.distance_to(p.global_position) < 4.0 and lugar_para(p) >= 0
+
+# 0 es el volante, 1 en adelante los demás asientos, -1 si no puede subir. Con equipos, solo suben compañeros.
+func lugar_para(p: Peleador) -> int:
+	if partida.con_equipos and conductor and not conductor.aliado(p):
+		return -1
+	if conductor == null:
+		return 0
+	var i := pasajeros.find(null)
+	if i < 0 and partida.es_persona(p): # un bot le deja el lugar a una persona
+		for k in pasajeros.size():
+			if not partida.es_persona(pasajeros[k]):
+				return k + 1
+	return i + 1 if i >= 0 else -1
 
 func subir(p: Peleador) -> void:
-	conductor = p
+	var i := lugar_para(p)
+	if i < 0:
+		return
+	if i > 0 and pasajeros[i - 1]:
+		bajar(pasajeros[i - 1])
 	p.auto = self
 	p.recargando = 0.0
-	if cerrado:
+	if i == 0:
+		conductor = p
+	else:
+		pasajeros[i - 1] = p
+	if p.adentro():
 		p.activar(false)
 
-func bajar() -> void:
-	var p := conductor
+# Todos los que van arriba; el que maneja, al final.
+func ocupantes() -> Array[Peleador]:
+	var l: Array[Peleador] = []
+	for p in pasajeros:
+		if p:
+			l.append(p)
+	if conductor:
+		l.append(conductor)
+	return l
+
+func vaciar() -> void:
+	for p in ocupantes(): # el que maneja va último: así nadie toma su lugar
+		bajar(p)
+
+# Sin decir quién, baja el que maneja.
+func bajar(p: Peleador = null) -> void:
+	if p == null:
+		p = conductor
+	var sale := _salida(1.0 if to_local(asiento(p)).x > 0.1 else -1.0)
+	_dejar(p)
+	p.velocity = Vector3.ZERO
+	p.global_position = sale
+	p.activar(true)
+
+# Libera su lugar. Si era el que manejaba, el primer pasajero pasa al volante.
+func _dejar(p: Peleador) -> void:
+	p.auto = null
+	if p != conductor:
+		pasajeros[pasajeros.find(p)] = null
+		return
 	conductor = null
 	acelerar = 0.0
 	doblar = 0.0
-	p.auto = null
-	p.velocity = Vector3.ZERO
-	p.global_position = _salida()
-	p.activar(true)
+	for k in pasajeros.size():
+		if pasajeros[k]:
+			conductor = pasajeros[k]
+			pasajeros[k] = null
+			conductor.recargando = 0.0
+			if conductor.adentro():
+				conductor.activar(false)
+			return
 
-# Primer costado libre; si no hay ninguno, sale por el techo.
-func _salida() -> Vector3:
+# Primer costado libre, empezando por el suyo; si no hay ninguno, sale por el techo.
+func _salida(lado: float) -> Vector3:
 	var forma := SphereShape3D.new()
 	forma.radius = 0.4
-	for local in [Vector3(-1.7, 0.2, 0), Vector3(1.7, 0.2, 0), Vector3(0, 0.2, 3.0), Vector3(0, 0.2, -3.0)]:
+	for local in [Vector3(1.7 * lado, 0.2, 0), Vector3(-1.7 * lado, 0.2, 0), Vector3(0, 0.2, 3.0), Vector3(0, 0.2, -3.0)]:
 		var pos: Vector3 = global_transform * local
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = forma
@@ -245,8 +303,20 @@ func ordenes(p: Peleador) -> void:
 	doblar = clampf(p.mover.x, -1, 1)
 	freno = p.freno
 
-func asiento() -> Vector3:
-	return global_position
+# Dónde va esa persona. Los pasajeros se inclinan con el vehículo.
+func asiento(p: Peleador) -> Vector3:
+	if p == conductor:
+		return global_position
+	return dibujo() * Vector3(asientos[pasajeros.find(p)][0]) + Vector3.DOWN * 0.82
+
+func _sentar() -> void:
+	for p in pasajeros:
+		if p:
+			p.global_position = asiento(p)
+			p.velocity = velocity
+	if conductor:
+		conductor.global_position = global_position
+		conductor.velocity = velocity
 
 # Posición con que se dibuja (la bici la inclina).
 func dibujo() -> Transform3D:
@@ -266,9 +336,8 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < -10.0 or partida.mapa.peligro_en(global_position + Vector3.UP * 0.2) == "agua":
 		_hundirse()
 		return
+	_sentar()
 	if conductor:
-		conductor.global_position = asiento()
-		conductor.velocity = velocity
 		_solo = 0.0
 	elif global_position.distance_to(lugar) > 6.0:
 		_solo += delta
@@ -281,13 +350,15 @@ func _quedar(delta: float) -> void:
 	_avanzar(delta, 6.0)
 
 func _hundirse() -> void:
-	if conductor:
-		bajar()
+	vaciar()
 	reponer()
 
 func _andar(delta: float) -> void:
 	var flojas := pinchadas()
-	var tope := VEL_MAX * (1.0 - 0.11 * flojas)
+	var tope := VEL_MAX * partida.mapa.veloz * (1.0 - 0.11 * flojas)
+	tope *= _cuesta()
+	if rapidez > tope: # se pasó: frena más rápido de lo que acelera
+		rapidez = maxf(tope, rapidez - 45.0 * delta)
 	if acelerar != 0.0:
 		rapidez = move_toward(rapidez, acelerar * (tope if acelerar > 0.0 else 9.0), ACELERACION * (2.0 if acelerar * rapidez < 0.0 else 1.0) * delta)
 	else:
@@ -306,6 +377,10 @@ func _andar(delta: float) -> void:
 	_atropellar(delta, 6.0, 7.0)
 	if frente == Vector3.ZERO:
 		return
+
+# En una cuesta muy empinada pierde fuerza: por eso los bordes del Salar lo frenan sin que choque.
+func _cuesta() -> float:
+	return clampf(1.0 - (velocity.y / maxf(1.0, absf(rapidez)) - 0.35) * 4.0, 0.2, 1.0)
 
 # Mueve el cuerpo según rapidez y rumbo, choca y devuelve hacia dónde mira.
 func _avanzar(delta: float, se_endereza: float) -> Vector3:
@@ -363,7 +438,7 @@ func _chocar(fuerza: float, _n: Vector3) -> void:
 func _atropellar(delta: float, minimo: float, dano: float) -> void:
 	for p in partida.peleadores:
 		_espera_golpe[p] = _espera_golpe.get(p, 0.0) - delta
-		if p == conductor or not p.vivo() or p.adentro() or p.sobre == self or absf(rapidez) < minimo or _espera_golpe[p] > 0.0 or (conductor and conductor.aliado(p)):
+		if p.auto == self or (p.auto and p.auto.cerrado) or not p.vivo() or p.sobre == self or absf(rapidez) < minimo or _espera_golpe[p] > 0.0 or (conductor and conductor.aliado(p)):
 			continue
 		var l := to_local(p.global_position)
 		var medio: Vector3 = _forma.shape.size * 0.5
@@ -392,8 +467,8 @@ func poner_marcas(m: int) -> void:
 # --- Lo que se ve ---
 
 func _process(delta: float) -> void:
-	if conductor and partida.red.es_cliente():
-		conductor.global_position = asiento()
+	if partida.red.es_cliente():
+		_sentar()
 	if _roto != not sano():
 		mostrar()
 	if _roto:

@@ -10,6 +10,7 @@ const LISTA := [
 	["Puerto", preload("res://scripts/mapas/puerto.gd")],
 	["Depósito", preload("res://scripts/mapas/deposito.gd")],
 	["Base militar", preload("res://scripts/mapas/base.gd")],
+	["Salar", preload("res://scripts/mapas/salar.gd")],
 ]
 var lado_zona := 28.0 # tamaño de cada zona
 var baldosa := 3.0 # las caras grandes se parten para que las luces se noten
@@ -18,6 +19,8 @@ var centro := Vector3.ZERO
 var vista := Vector3(25, 9, 0) # radio, altura y altura a la que mira la cámara de la prueba F5
 var lugar_auto := Vector3(12, 0.3, 14)
 var con_auto := true
+var veloz := 1.0 # cuánto más rápido andan los autos y las bicis en este mapa
+var paso_rutas := 1.5 # separación de los puntos por donde caminan los bots
 var vehiculos: Array = [] # [clase de Auto.Clase, posición, giro]; el auto de lugar_auto se agrega solo
 var cupula := {} # centro y radio del límite para volar
 var recorridos: Array = [] # puntos por los que se salta de uno a otro: los revisa tests/mapas.gd
@@ -236,6 +239,33 @@ func rampa(a: Vector3, b: Vector3, ancho: float, color: Color) -> void:
 	bloque_t(Vector3(ancho, 0.3, d.length() + 0.12), t, color)
 	for k in int(d.length() / 0.8): # listones: se lee como escalera
 		adorno(a + d * (k + 0.5) * 0.8 / d.length() + arriba * 0.015, Vector3(ancho * 0.92, 0.04, 0.12), color.darkened(0.25), false, t.basis.get_euler())
+
+# Loma de una sola pieza, sin juntas donde se trabe una rueda. largo y tapa: del centro a cada punta, sobre z.
+func loma(pos: Vector3, giro: float, ancho: float, largo: float, tapa: float, alto: float, color: Color) -> void:
+	var t := Transform3D(Basis(Vector3.UP, giro), pos)
+	var puntos := PackedVector3Array()
+	for x in [-ancho * 0.5, ancho * 0.5]:
+		for q in [[-largo, 0.0], [-tapa, alto], [tapa, alto], [largo, 0.0], [-largo, -0.5], [largo, -0.5]]:
+			puntos.append(Vector3(x, q[1], q[0]))
+	var f := CollisionShape3D.new()
+	f.shape = ConvexPolygonShape3D.new()
+	f.shape.points = puntos
+	f.transform = t
+	_solido.add_child(f)
+	var sube := Vector3(0, alto, largo - tapa)
+	var ang := atan2(alto, largo - tapa)
+	dibujo(Vector3(ancho, alto, tapa * 2.0), t * Transform3D(Basis.IDENTITY, Vector3.UP * alto * 0.5), color)
+	for s in [-1.0, 1.0]:
+		var b := Basis(Vector3.RIGHT, ang * s)
+		var medio := Vector3(0, alto * 0.5, (largo + tapa) * 0.5 * s)
+		dibujo(Vector3(ancho, 0.4, sube.length()), t * Transform3D(b, medio - b.y * 0.2), color.lightened(0.06))
+		for k in 5: # franjas claras: se ve de lejos hacia dónde sube
+			dibujo(Vector3(ancho * 0.8, 0.03, 0.5), t * Transform3D(b, medio + b.z * (k - 2) * 2.4), color.lightened(0.4))
+		for k in 4: # costados, en escalones
+			var z: float = lerpf(tapa, largo, (k + 0.5) / 4.0) * s
+			var h: float = alto * (1.0 - (k + 1.0) / 4.0)
+			if h > 0.1:
+				dibujo(Vector3(ancho * 0.98, h, (largo - tapa) / 4.0), t * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.5, z)), color.darkened(0.1))
 
 # Escalera de mano. pie: al frente de la pared; dir: hacia la pared.
 func escalera(pie: Vector3, alto: float, dir: Vector3, color := Color(0.75, 0.62, 0.25)) -> void:

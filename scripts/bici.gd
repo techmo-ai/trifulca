@@ -1,6 +1,8 @@
 class_name Bici
 extends Auto
 # Bicicleta: no tiene vida ni protege. Se puede saltar, hacer willy (Ctrl) y disparar para cualquier lado.
+# Entran tres: el que pedalea, uno en el manubrio y otro sentado en los hombros del que pedalea.
+const HOMBROS := 1 # asiento
 const VEL_BICI := 14.0
 const SALTO_BICI := 9.6 # casi 2 metros
 var willy := 0.0
@@ -13,6 +15,7 @@ func _armar() -> void:
 	clase = Clase.BICI
 	nombre = "bici"
 	cerrado = false
+	asientos = [[Vector3(0, 1.13, -0.34), 0.0, "manubrio"], [Vector3(0, 1.8, 0.2), 0.0, "hombros"]]
 	VIDA_MAX = 1
 	masa = 0.15
 	collision_layer = 0 # las balas le pegan a la persona, no a la bici
@@ -35,13 +38,11 @@ func ordenes(p: Peleador) -> void:
 	_quiere_willy = p.agachar
 	_salta = _salta or p.saltar
 
-func bajar() -> void:
-	var p := conductor
-	conductor = null
-	acelerar = 0.0
-	doblar = 0.0
+func bajar(p: Peleador = null) -> void:
+	if p == null:
+		p = conductor
+	_dejar(p)
 	_quiere_willy = false
-	p.auto = null
 	p.global_position = global_position + Vector3.UP * 0.1
 	p.velocity = velocity
 	p._pico = p.global_position.y
@@ -49,7 +50,7 @@ func bajar() -> void:
 func _andar(delta: float) -> void:
 	var piso := is_on_floor()
 	if acelerar != 0.0:
-		rapidez = move_toward(rapidez, acelerar * (VEL_BICI if acelerar > 0.0 else 4.0), (9.0 if acelerar * rapidez >= 0.0 else 18.0) * delta)
+		rapidez = move_toward(rapidez, acelerar * (VEL_BICI * minf(partida.mapa.veloz, 1.2) * _cuesta() if acelerar > 0.0 else 4.0), (9.0 if acelerar * rapidez >= 0.0 else 18.0) * delta)
 	else:
 		rapidez = move_toward(rapidez, 0.0, (4.0 if conductor else 12.0) * delta)
 	willy = move_toward(willy, 0.62 if _quiere_willy and absf(rapidez) > 2.5 else 0.0, 2.4 * delta)
@@ -62,19 +63,20 @@ func _andar(delta: float) -> void:
 
 # Solo se cae si va a fondo y de lleno contra algo. Rozando o más despacio, frena y sigue arriba.
 func _chocar(fuerza: float, n: Vector3) -> void:
-	var p := conductor
-	if p == null or fuerza < VEL_BICI * 0.86 or absf(basis.z.dot(n)) < 0.8:
+	if conductor == null or fuerza < VEL_BICI * 0.86 or absf(basis.z.dot(n)) < 0.8:
 		return
 	partida.golpe(global_position + Vector3.UP * 0.7, true)
-	bajar()
 	var sale := (n * 2.5 - basis.z * 1.5) + Vector3.UP * 4.0
-	p.danar(roundi((fuerza - 5.0) * 2.2), Vector3.ZERO, null, "caida")
-	if p.vivo():
-		p.imponer(Peleador.E.CAIDO, sale)
+	var todos := ocupantes()
+	vaciar()
+	for i in todos.size(): # cada uno para un lado
+		var p := todos[i]
+		p.danar(roundi((fuerza - 5.0) * 2.2), Vector3.ZERO, null, "caida")
+		if p.vivo():
+			p.imponer(Peleador.E.CAIDO, sale + basis.x * [0.0, 2.2, -2.2][(todos.size() - 1 - i) % 3])
 
 func _hundirse() -> void:
-	if conductor: # la bici vuelve sola; a la persona la alcanza el agua
-		bajar()
+	vaciar() # la bici vuelve sola; a la gente la alcanza el agua
 	reponer()
 
 func dibujo() -> Transform3D:

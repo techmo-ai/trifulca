@@ -177,7 +177,21 @@ func _destrabar(delta: float) -> void:
 		_recalcular = 0.0
 		_cuidar_borde()
 
+# Por equipos, se sube con un compañero que maneja y dispara desde ahí. No se queda con el volante.
+func _acompanar() -> void:
+	if p.auto:
+		if not p.pasajero():
+			p.auto.bajar(p)
+		return
+	if not p.partida.con_equipos or p.estado != Peleador.E.NORMAL:
+		return
+	for a in p.partida.autos:
+		if a.conductor and p.partida.es_persona(a.conductor) and a.conductor.aliado(p) and absf(a.rapidez) < 5.0 and a.cerca(p):
+			a.subir(p)
+			return
+
 func _decidir(n: Dictionary) -> void:
+	_acompanar()
 	# Rival: el más cercano, evitando ir todos contra el mismo
 	_objetivo = null
 	var mejor := INF

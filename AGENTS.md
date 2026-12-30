@@ -65,4 +65,4 @@ Disparar caminando lento es una prueba: `CORRE_Y_DISPARA := true` en `peleador.g
 - Los tiros se juzgan donde el tirador veía al rival (`Red.posicion_vista`), con hasta 0,4 s de retroceso.
 - El número de cada pieza rompible es su orden en `Mapa.piezas`: tiene que ser igual en todas las PCs, sin azar.
 - Si cambia el formato de los mensajes, subir `PROTOCOLO` en `red.gd`.
-- Un vehículo cerrado recibe todo el daño de quien va adentro (`Peleador.adentro`). En línea lo mueve el servidor; el cliente lo interpola.
+- Un vehículo cerrado recibe todo el daño de quien lo maneja (`Peleador.adentro`). Los pasajeros (`Auto.asientos`) se ven, disparan y les pueden dar; entre los que comparten vehículo no se lastiman. En línea lo mueve el servidor; el cliente lo interpola.

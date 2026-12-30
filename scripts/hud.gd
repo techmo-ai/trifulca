@@ -248,7 +248,7 @@ func _process(delta: float) -> void:
 	var a := Armas.LISTA[p.arma]
 	for l in [_estado, _fps, _tabla, _azules, _rojos, _bajas]: # con el menú abierto, que no se mezclen
 		l.modulate.a = 0.0 if panel_abierto() else 1.0
-	_punto = (p.auto is Helicoptero or not a.melee and not p.adentro()) and p.vivo() and not partida.prueba.activa and not panel_abierto()
+	_punto = (p.pilotea() or not a.melee and not p.adentro()) and p.vivo() and not partida.prueba.activa and not panel_abierto()
 	if not p.vivo():
 		_estado.text = "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.adentro():
@@ -270,18 +270,23 @@ func _process(delta: float) -> void:
 			var n: String = Armas.LISTA[p.slots[s]].nombre if p.slots[s] >= 0 else "-"
 			fila += ("[%d %s]   " if s == p.slot else "%d %s   ") % [s, n]
 		_estado.text = fila + "\n" + _estado.text
+		if p.pasajero() and p.auto.cerrado:
+			_estado.text = "%s %d%%\n" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX)] + _estado.text
 		var o := partida.objetos.para_agarrar(p)
 		if p.quema > 0.0:
 			aviso("¡TE ESTÁS QUEMANDO! " + ("C: rodar para apagarte" if p.auto == null else "E: bajate y rodá con C"))
 		elif o:
 			aviso("E: agarrar " + Objetos.nombre(o.tipo))
 		elif p.auto:
-			if _consejo > 0.0: # solo al principio
+			if _consejo > 0.0 and p.pasajero():
+				aviso("Vas con %s   Clic: disparar   E: bajar" % (p.auto.conductor.nombre if p.auto.conductor else "nadie"))
+			elif _consejo > 0.0: # solo al principio
 				aviso("Clic: disparar   Espacio: saltar   Ctrl: willy   E: bajar")
 		elif p.paracaidas:
 			aviso("WASD: dirigir el paracaídas   Espacio: soltarlo")
 		elif partida.vehiculo_cerca(p):
-			aviso("E: subir (%s)" % partida.vehiculo_cerca(p).nombre)
+			var v := partida.vehiculo_cerca(p)
+			aviso("E: subir (%s)" % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)
 	var seg := int(maxf(0, partida.tiempo))
