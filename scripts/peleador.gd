@@ -461,8 +461,10 @@ func _simular(delta: float) -> void:
 			var veloz := Vector3(velocity.x, 0, velocity.z)
 			if veloz.length() > 4.0:
 				partida.rompibles.atravesar(self, veloz.normalized(), true)
+				if estado == E.MUERTO: # lo que atravesó explotó
+					return
 			_deslizar(Vector3.ZERO, 13.0 if is_on_floor() else 1.5, delta)
-			if t_estado >= DURA[estado]:
+			if t_estado >= DURA.get(estado, INF):
 				_firme = 0.7
 			_terminar_estado()
 	if global_position.y < -10.0 and not cliente:
@@ -496,7 +498,7 @@ func _ametrallar(h: Helicoptero) -> void:
 	_tirar(Armas.TORRETA, desde, hacia, desde, Armas.TORRETA.dispersion, 0.25)
 
 func _terminar_estado() -> void:
-	if t_estado >= DURA[estado]:
+	if t_estado >= DURA.get(estado, INF):
 		estado = E.NORMAL
 		t_estado = 0.0
 
@@ -631,7 +633,7 @@ func _buscar_borde(dir: Vector3) -> bool:
 		if r.is_empty() or r.normal.y < 0.7:
 			continue
 		var meta: Vector3 = r.position + dir * 0.12 + Vector3.UP * 0.02
-		if not partida.mapa.zona.grow(-0.6).has_point(Vector2(meta.x, meta.z)):
+		if partida.mapa.cupula.is_empty() and not partida.mapa.zona.grow(-0.6).has_point(Vector2(meta.x, meta.z)):
 			return false
 		var q := PhysicsShapeQueryParameters3D.new()
 		var c := CapsuleShape3D.new()

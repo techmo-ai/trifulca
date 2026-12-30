@@ -105,6 +105,8 @@ func armar() -> void:
 		escalera(e[0], e[1], e[2])
 	pieza(M, Vector3(-10.5, 5.2, 0.0), Vector3(12, 0.25, 2.2)) # tablón entre pilas
 	pieza(M, Vector3(3.4, 5.2, 0.2), Vector3(12.2, 0.25, 2.2))
+	saltos([Vector3(14, 5.2, -22), Vector3(18.6, 6.0, -22), Vector3(23.6, 6.2, -22), Vector3(28.4, 6.0, -22)], CHAPA.lightened(0.2))
+	recorridos.append([Vector3(28.4, 6.0, -22), Vector3(34, 5.5, -22)])
 	_grua(-13)
 	_grua(28)
 	colgado(Vector3(-13, 8.5, 3), Vector3(6, 2.6, 2.6), 14)

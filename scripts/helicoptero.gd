@@ -138,6 +138,10 @@ func _andar(delta: float) -> void:
 	if cayendo and _t_cae > 12.0:
 		_reventar(ultimo)
 
+func en_limite() -> bool:
+	var c: Dictionary = partida.mapa.cupula
+	return not c.is_empty() and (global_position + Vector3.UP * 1.5).distance_to(c.centro) > c.radio - 5.0
+
 # La cúpula del mapa: no deja salir, resbala por adentro.
 func _limite() -> void:
 	var c: Dictionary = partida.mapa.cupula

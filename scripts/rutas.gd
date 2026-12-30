@@ -7,6 +7,7 @@ var mapa: Mapa
 var ignorar: Array[RID] = [] # cajas y barriles: se esquivan, no cortan el camino
 var lista := false
 var _a := AStar3D.new()
+var _q := PhysicsRayQueryParameters3D.new() # una sola: cargarle la lista de ignorados es lo caro
 var _col := {} # Vector2i -> ids de los pisos de esa columna
 var _fila := 0
 var _etapa := 0
@@ -16,6 +17,8 @@ var _nz := 0
 func armar(m: Mapa, sin: Array[RID]) -> void:
 	mapa = m
 	ignorar = sin
+	_q.collision_mask = 1
+	_q.exclude = sin
 	lista = false
 	_a.clear()
 	_col.clear()
@@ -30,7 +33,10 @@ func _physics_process(_delta: float) -> void:
 	if _etapa < 0:
 		_etapa += 1
 		return
+	var empezo := Time.get_ticks_usec()
 	for k in 3:
+		if k > 0 and Time.get_ticks_usec() - empezo > 5000: # en una PC lenta tarda más, pero no traba
+			return
 		if _etapa == 0:
 			_pisos(_fila)
 		else:
@@ -48,9 +54,9 @@ func _espacio() -> PhysicsDirectSpaceState3D:
 	return mapa.get_world_3d().direct_space_state
 
 func _rayo(a: Vector3, b: Vector3) -> Dictionary:
-	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
-	q.exclude = ignorar
-	return _espacio().intersect_ray(q)
+	_q.from = a
+	_q.to = b
+	return _espacio().intersect_ray(_q)
 
 func _pisos(iz: int) -> void:
 	for ix in _nx + 1:

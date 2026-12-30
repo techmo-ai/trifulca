@@ -115,6 +115,9 @@ func armar() -> void:
 	lampara(Vector3(43, 5, 20), Color(1.0, 0.6, 0.3), 14, 2.4)
 	lampara(Vector3(43, 5, -20), Color(0.4, 0.8, 1.0), 14, 2.4)
 	cartel("PELIGRO", Vector3(5, 3.0, -17.9), 0, Color(1, 0.8, 0.1), 110)
+	saltos([Vector3(-6, 4, -12), Vector3(-10, 5.8, -13), Vector3(-11.5, 7.0, -15.6)], AMARILLO)
+	recorridos.append([Vector3(-11.5, 7.0, -15.6), Vector3(-11, 7.8, -20)])
+	saltos([Vector3(-4, 7.8, -24), Vector3(0, 9.6, -24), Vector3(2.4, 11.3, -21)], AMARILLO, 7.8)
 	# Cargas colgadas sobre las pasarelas
 	for x in [5, 30]:
 		bloque(Vector3(x, 12, 0), Vector3(0.8, 0.8, 60), AMARILLO.darkened(0.2))

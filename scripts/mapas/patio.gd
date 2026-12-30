@@ -37,6 +37,13 @@ func armar() -> void:
 	bloque(Vector3(-6, 0, 15), Vector3(3, 3, 9), TEAL)
 	bloque(Vector3(-22, 0, -11), Vector3(3, 3, 7), LADRILLO)
 	bloque(Vector3(22, 0, -11), Vector3(3, 3, 7), TEAL)
+	# De los contenedores al mirador del medio
+	saltos([Vector3(-15, 3, 9), Vector3(-10.5, 4.4, 6.5), Vector3(-6, 5.6, 3.5)], MOSTAZA)
+	saltos([Vector3(17.5, 3, 5.6), Vector3(14.6, 4.4, 1.6), Vector3(9.4, 5.6, 0.4)], MOSTAZA)
+	bloque(Vector3(0, 0, 0), Vector3(0.8, 6.4, 0.8), CEMENTO)
+	bloque(Vector3(1.2, 6.4, 0), Vector3(8.4, 0.4, 4), MOSTAZA)
+	recorridos.append([Vector3(-6, 5.6, 3.5), Vector3(-1.5, 6.8, 0.5)])
+	recorridos.append([Vector3(9.4, 5.6, 0.4), Vector3(3, 6.8, 0.4)])
 	for p in [Vector3(-3, 0, 2), Vector3(4, 0, 4), Vector3(9, 0, -3), Vector3(-10, 0, -2), Vector3(-12.5, 0, 9),
 			Vector3(0.5, 0, 15), Vector3(18, 0, 3.5), Vector3(-15, 0, 20), Vector3(13, 0, 24), Vector3(0, 0, -24)]:
 		pieza(T.CAJA, p, Vector3(1.8, 1.2, 1.8))
