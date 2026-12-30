@@ -1,0 +1,61 @@
+"""Genera los sonidos originales de Trifulca (síntesis pura, sin grabaciones).
+Uso: python3 tools/sonidos.py   ->  escribe sonidos/*.wav"""
+import math, os, random, struct, wave
+R = 22050
+AQUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sonidos")
+
+def capa(seg, f):
+    return [f(i / R) for i in range(int(seg * R))]
+
+def mezclar(*capas):
+    return [sum(c[i] for c in capas if i < len(c)) for i in range(max(map(len, capas)))]
+
+def ruido(seg, caida, corte, nivel=1.0, ataque=0.0):
+    """Ruido con filtro grave (corte en Hz) y caída exponencial."""
+    k, y, salida = 1 - math.exp(-2 * math.pi * corte / R), 0.0, []
+    for i in range(int(seg * R)):
+        t = i / R
+        y += k * (random.uniform(-1, 1) - y)
+        salida.append(y * nivel * math.exp(-t / caida) * (min(1, t / ataque) if ataque else 1))
+    return salida
+
+def tono(seg, f0, f1, caida, nivel=1.0, desde=0.0):
+    """Tono que se desliza de f0 a f1 y puede empezar más tarde."""
+    fase, salida = 0.0, [0.0] * int(desde * R)
+    for i in range(int(seg * R)):
+        t = i / R
+        fase += 2 * math.pi * (f1 + (f0 - f1) * math.exp(-t / (seg * 0.25))) / R
+        salida.append(math.sin(fase) * nivel * math.exp(-t / caida) * min(1, t / 0.002))
+    return salida
+
+def clic(desde, tono_hz):
+    return [0.0] * int(desde * R) + mezclar(ruido(0.05, 0.008, 6000, 0.8), tono(0.05, tono_hz, tono_hz * 0.7, 0.012, 0.5))
+
+def guardar(nombre, datos, pico, fuerza=1.0, suave=True):
+    datos = [math.tanh(d * fuerza) for d in datos]
+    if suave:
+        n = min(200, len(datos))
+        for i in range(n):
+            datos[-1 - i] *= i / n
+    m = max(abs(d) for d in datos)
+    with wave.open(os.path.join(AQUI, nombre + ".wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R)
+        w.writeframes(b"".join(struct.pack("<h", int(d / m * pico * 32767)) for d in datos))
+
+def main():
+    os.makedirs(AQUI, exist_ok=True)
+    random.seed(7)
+    guardar("pistola", mezclar(ruido(0.28, 0.035, 7000, 1.6), ruido(0.28, 0.09, 900, 1.6), tono(0.18, 320, 70, 0.05, 0.9)), 0.85, 2.0)
+    guardar("subfusil", mezclar(ruido(0.14, 0.02, 8000, 1.5), ruido(0.14, 0.04, 1300, 1.3), tono(0.09, 380, 110, 0.03, 0.7)), 0.7, 1.8)
+    guardar("rifle", mezclar(ruido(0.5, 0.03, 9000, 1.8), ruido(0.5, 0.15, 700, 2.4), tono(0.3, 240, 45, 0.09, 1.2)), 0.95, 2.4)
+    guardar("aire", ruido(0.2, 0.07, 1800, 1.0, 0.05), 0.4)
+    guardar("golpe", mezclar(ruido(0.16, 0.015, 3500, 1.2), ruido(0.16, 0.05, 500, 1.6), tono(0.16, 190, 55, 0.05, 1.3)), 0.9, 1.8)
+    guardar("dano", mezclar(ruido(0.18, 0.04, 700, 1.4), tono(0.18, 150, 80, 0.06, 1.0)), 0.7, 1.4)
+    guardar("kill", mezclar(tono(0.12, 620, 620, 0.06, 0.8), tono(0.3, 930, 930, 0.1, 0.9, 0.08), tono(0.3, 1860, 1860, 0.05, 0.25, 0.08)), 0.6)
+    guardar("muerte", mezclar(ruido(0.4, 0.08, 600, 1.5), tono(0.4, 260, 50, 0.14, 1.0)), 0.8, 1.5)
+    guardar("recarga", mezclar(clic(0.0, 900), clic(0.16, 650), clic(0.3, 1200)), 0.5)
+    # Motor: armónicos de 40 Hz en un tramo de ciclos enteros, para repetirlo sin cortes.
+    guardar("motor", capa(0.5, lambda t: sum(math.sin(2 * math.pi * 40 * n * t + n * n) * a for n, a in
+            [(1, 0.6), (2, 1.0), (3, 0.5), (4, 0.6), (6, 0.3), (8, 0.18)]) * (1 + 0.25 * math.sin(2 * math.pi * 20 * t))), 0.6, 0.7, False)
+
+main()

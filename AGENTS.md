@@ -37,6 +37,7 @@
 | `hud.gd` | Textos en pantalla |
 | `red.gd` | Online: servidor, clientes y predicción |
 | `efectos.gd` | Trazas e impactos |
+| `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` |
 | `prueba.gd` | Prueba de rendimiento |
 
 `peleador.gd` no lee el teclado: recibe órdenes. Mantenerlo así, porque el online usa lo mismo.
