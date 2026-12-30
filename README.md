@@ -3,13 +3,22 @@
 Juego original de combate 3D en tercera persona: rápido, para 2 a 4 jugadores y pensado para PCs modestas. Hecho con **Godot 4.6** (renderizador Compatibility).
 
 ## Estado
-Etapa 1, prueba de rendimiento: un mapa, 4 peleadores (3 bots), 5 armas y un auto. Todavía no hay online.
+Un mapa, 4 peleadores, 5 armas, un auto y online básico: hasta 4 jugadores, y los bots ocupan los lugares libres.
 
 ## Abrirlo
 1. Descargar Godot 4.6 desde godotengine.org (gratis, no se instala).
 2. Importar `project.godot` y presionar F5 en el editor.
 
 Prueba de humo: `godot --path . -s tests/humo.gd`
+
+## Jugar online
+1. Todos con la misma versión del juego.
+2. Quien hace de servidor presiona **F2 → Crear partida** y permite el juego en el firewall de Windows.
+3. Los demás presionan **F2**, escriben la dirección que muestra el servidor y eligen **Unirse**.
+
+- **Misma casa:** usar la dirección que empieza con 192.168 o 10.
+- **Casas distintas:** instalar Tailscale en las PCs, compartir la red y usar la dirección que empieza con 100. La alternativa es abrir el puerto UDP 7777 en el router.
+- **Solo servidor, sin jugar en esa PC:** `Trifulca.exe --headless -- --servidor`
 
 ## Etapas
 1. Prueba de rendimiento

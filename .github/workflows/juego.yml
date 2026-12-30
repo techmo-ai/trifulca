@@ -21,6 +21,7 @@ jobs:
           mv /tmp/godot/Godot_v* /tmp/godot/godot
       - run: /tmp/godot/godot --headless --path . --import
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/humo.gd
+      - run: /tmp/godot/godot --headless --path . -s tests/red.gd
   publicar:
     if: github.event_name == 'push'
     needs: probar

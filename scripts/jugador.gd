@@ -14,7 +14,7 @@ func _ready() -> void:
 	camara.current = true
 
 func _unhandled_input(e: InputEvent) -> void:
-	if p.partida.prueba.activa:
+	if p.partida.prueba.activa or p.partida.hud.panel_abierto():
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := _sens * (0.55 if p.apuntar else 1.0)
@@ -31,20 +31,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: p.elegir_arma(e.physical_keycode - KEY_1)
-			KEY_R: p.recargar()
+			KEY_R: p.pide_recargar = true
 			KEY_C, KEY_CTRL: p.rodar = p.auto == null
 			KEY_SPACE: p.saltar = p.auto == null
-			KEY_E: _usar_auto()
-
-func _usar_auto() -> void:
-	if not p.vivo():
-		return
-	if p.auto:
-		p.auto.bajar()
-		return
-	var a := p.partida.auto
-	if a.conductor == null and a.global_position.distance_to(p.global_position) < 4.0:
-		a.subir(p)
+			KEY_E: p.pide_auto = true
 
 func _eje(mas: Key, menos: Key) -> float:
 	return float(Input.is_physical_key_pressed(mas)) - float(Input.is_physical_key_pressed(menos))
@@ -54,13 +44,11 @@ func _physics_process(_delta: float) -> void:
 		return
 	var libre := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not p.partida.terminada
 	var ejes := Vector2(_eje(KEY_D, KEY_A), _eje(KEY_W, KEY_S)) if libre else Vector2.ZERO
+	p.mover = ejes
+	p.freno = libre and Input.is_physical_key_pressed(KEY_SPACE)
 	if p.auto:
-		p.auto.acelerar = ejes.y
-		p.auto.doblar = ejes.x
-		p.auto.freno = Input.is_physical_key_pressed(KEY_SPACE)
 		p.atacar = false
 		return
-	p.mover = ejes
 	p.correr = Input.is_physical_key_pressed(KEY_SHIFT)
 	p.atacar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	p.apuntar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)

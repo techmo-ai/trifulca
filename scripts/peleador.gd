@@ -19,10 +19,14 @@ var saltar := false
 var rodar := false
 var atacar := false
 var apuntar := false
+var freno := false
+var pide_recargar := false
+var pide_auto := false
 var giro := 0.0
 var inclinacion := 0.0
 var punto_mira := Vector3.ZERO
 # Estado
+var externo := false # lo mueve la red, no su propio _physics_process
 var vida := VIDA_MAX
 var bajas := 0
 var muertes := 0
@@ -122,9 +126,29 @@ func aparecer(pos: Vector3) -> void:
 	proteccion = PROTECCION
 	recargando = 0.0
 	rodando = 0.0
+	llenar_balas()
+	activar(true)
+
+func llenar_balas() -> void:
 	for i in balas.size():
 		balas[i] = Armas.LISTA[i].get("cargador", 0)
-	activar(true)
+
+func soltar_ordenes() -> void:
+	mover = Vector2.ZERO
+	correr = false
+	atacar = false
+	apuntar = false
+	freno = false
+	_soltar_toques()
+
+func _soltar_toques() -> void:
+	saltar = false
+	rodar = false
+	pide_recargar = false
+	pide_auto = false
+
+func animar_golpe() -> void:
+	_golpe = 1.0
 
 func activar(si: bool) -> void:
 	visible = si
@@ -132,7 +156,7 @@ func activar(si: bool) -> void:
 	_forma.disabled = not si
 
 func danar(cantidad: int, empuje: Vector3, autor: Peleador) -> void:
-	if not vivo() or proteccion > 0.0 or rodando > 0.12:
+	if partida.red.es_cliente() or not vivo() or proteccion > 0.0 or rodando > 0.12:
 		return
 	vida -= cantidad
 	_empuje += empuje
@@ -146,16 +170,33 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador) -> void:
 		partida.anotar_baja(autor, self)
 
 func _physics_process(delta: float) -> void:
+	if not externo:
+		paso(delta)
+
+# Un tic de simulación con las órdenes actuales.
+func paso(delta: float) -> void:
+	_simular(delta)
+	_soltar_toques()
+
+func _simular(delta: float) -> void:
 	espera_ataque -= delta
 	proteccion -= delta
 	espera_rodar -= delta
 	if not vivo():
 		reaparece -= delta
-		if reaparece <= 0.0 and not partida.terminada:
+		if reaparece <= 0.0 and not partida.red.es_cliente() and not partida.terminada:
 			aparecer(partida.mejor_aparicion(self))
 		return
+	if pide_auto:
+		partida.usar_auto(self)
 	if auto:
+		if not partida.red.es_cliente():
+			auto.acelerar = clampf(mover.y, -1, 1)
+			auto.doblar = clampf(mover.x, -1, 1)
+			auto.freno = freno
 		return
+	if pide_recargar:
+		recargar()
 	if recargando > 0.0:
 		recargando -= delta
 		if recargando <= 0.0:
@@ -168,7 +209,6 @@ func _physics_process(delta: float) -> void:
 		rodando = 0.4
 		espera_rodar = 0.9
 		_dir_rodar = dir.normalized() if dir.length() > 0.1 else base * Vector3.FORWARD
-	rodar = false
 	var rapidez := CORRER if correr and not apuntar else CAMINAR
 	var meta := dir * rapidez
 	if rodando > 0.0:
@@ -184,7 +224,6 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= GRAVEDAD * delta
 	if saltar and is_on_floor():
 		velocity.y = SALTO
-	saltar = false
 	move_and_slide()
 	if global_position.y < -10.0:
 		danar(999, Vector3.ZERO, null)
@@ -197,7 +236,8 @@ func _atacar() -> void:
 	var espacio := get_world_3d().direct_space_state
 	if a.melee:
 		espera_ataque = a.cadencia
-		_golpe = 1.0
+		animar_golpe()
+		partida.red.difundir_ataque(self, Vector3.ZERO, Vector3.ZERO, true)
 		var frente := Basis(Vector3.UP, giro) * Vector3.FORWARD
 		for otro in partida.peleadores:
 			if otro == self or not otro.vivo() or otro.auto:
@@ -223,6 +263,7 @@ func _atacar() -> void:
 	var r := espacio.intersect_ray(q)
 	var fin: Vector3 = r.position if r else q.to
 	partida.efectos.disparo(origen, fin)
+	partida.red.difundir_ataque(self, origen, fin, false)
 	if r:
 		var victima: Peleador = null
 		if r.collider is Peleador:

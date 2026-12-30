@@ -45,7 +45,7 @@ func _terminar() -> void:
 	activa = false
 	partida.auto.acelerar = 0.0
 	partida.auto.doblar = 0.0
-	partida._pausar_bots(true)
+	partida.pausar_bots(true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	var orden := _cuadros.duplicate()
 	orden.sort()

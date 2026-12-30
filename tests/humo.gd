@@ -68,12 +68,12 @@ func _correr() -> void:
 	otro.aparecer(m.auto.global_position + Vector3(0, 0, -14))
 	await cuadros(70)
 	m.auto.subir(yo)
-	m.auto.acelerar = 1.0
+	yo.mover = Vector2(0, 1)
 	await cuadros(45)
 	await foto("3_auto")
 	await cuadros(60)
 	revisar(not otro.vivo() or otro.vida < 100, "el auto atropella (vida %d)" % otro.vida)
-	m.auto.acelerar = 0.0
+	yo.mover = Vector2.ZERO
 	m.auto.bajar()
 	await cuadros(5)
 	revisar(yo.visible and yo.auto == null, "el jugador baja del auto")
