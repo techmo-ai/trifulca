@@ -1,7 +1,7 @@
 class_name Relato
 extends CanvasLayer
 # Lo que se ve de la historia: objetivo, flecha, vida de los jefes, diálogos, títulos y franjas de cine.
-const COLORES := {"DOCTORA": Color(0.5, 0.95, 0.9), "ALMIRANTE": Color(0.6, 0.75, 1.0), "PACIENTE": Color(0.6, 1.0, 0.4), "P8": Color(0.8, 0.5, 1.0), "CARNICERO": Color(1.0, 0.55, 0.5), "FOSFORO": Color(1.0, 0.6, 0.2), "FOSFORA": Color(1.0, 0.8, 0.25), "COLOSO": Color(1.0, 0.4, 0.3), "GENERAL": Color(0.85, 0.75, 0.4), "MAGO": Color(1.0, 0.45, 0.45)}
+const COLORES := {"ZIRA": Color(0.8, 0.65, 1.0), "VISITANTE": Color(0.8, 0.65, 1.0), "TITAN": Color(0.85, 0.75, 0.4), "CARCAJADA": Color(0.8, 0.5, 1.0), "RISOTADA": Color(0.7, 1.0, 0.4), "DOCTORA": Color(0.5, 0.95, 0.9), "ALMIRANTE": Color(0.6, 0.75, 1.0), "PACIENTE": Color(0.6, 1.0, 0.4), "P8": Color(0.8, 0.5, 1.0), "CARNICERO": Color(1.0, 0.55, 0.5), "FOSFORO": Color(1.0, 0.6, 0.2), "FOSFORA": Color(1.0, 0.8, 0.25), "COLOSO": Color(1.0, 0.4, 0.3), "GENERAL": Color(0.85, 0.75, 0.4), "MAGO": Color(1.0, 0.45, 0.45)}
 var c: Campana
 var _lienzo: Control
 var _objetivo: Label

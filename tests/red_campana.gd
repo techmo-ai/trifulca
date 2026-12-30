@@ -146,6 +146,23 @@ func _otras(id: int) -> void:
 	var antes := m.autos[4].global_position
 	revisar(await hasta(func(): return m.autos[4].global_position.distance_to(antes) > 6.0, 8.0), "el cliente anda en dinosaurio")
 	await create_timer(0.6).timeout
+	c.empezar(9)
+	c.mision.queue_free()
+	c.mision = null
+	c.ver("fin_plano", [])
+	c.cambiar("cine", false)
+	m.peleadores[0].aparecer(Vector3(-6, 0.1, 62))
+	amigo.aparecer(Vector3(0, 0.1, 62))
+	var n := m.autos[5] as Nave
+	n.salir(Vector3(0, 24, 20))
+	n.tranquila = true
+	n.quieta = Vector3(0, 21, 20)
+	var v := c.poner("VISITANTE", Vector3(0, 0.1, 57), Armas.LASER)
+	m.pausar_bots(true)
+	v.proteccion = 0.0
+	amigo.recibir_arma(Armas.GRAVEDAD, 6, 6, true)
+	revisar(await hasta(func(): return v.global_position.z < 52.0, 9.0), "el cliente manda a volar a un enemigo")
+	await create_timer(1.0).timeout
 
 func _cliente() -> void:
 	m.red.unirse("127.0.0.1", "Ana", PUERTO)
@@ -202,6 +219,20 @@ func _cliente() -> void:
 	m.local.mover = Vector2(0, 1)
 	revisar(await hasta(func(): return m.local.auto and absf(m.local.auto.rapidez) > 5.0, 5.0), "y lo hace correr")
 	m.local.mover = Vector2.ZERO
-	revisar(await hasta(func(): return not c.activa and m.numero_mapa == 0, 8.0) and c.hechas == 9, "al ganar también le queda a él, y vuelve la partida común")
+	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 9 and c.maquinas.size() == 8, 9.0), "pasa a la misión del observatorio")
+	revisar(await hasta(func(): return m.autos[5].visible and m.autos[5].global_position.distance_to(Vector3(0, 21, 20)) < 6.0, 6.0), "ve la nave grande")
+	revisar(await hasta(func(): return m.local.slots.has(Armas.GRAVEDAD), 5.0), "recibe el impulsor")
+	m.local.slot = 3
+	m.local.revisar_slot()
+	await create_timer(0.8).timeout
+	m.local.giro = 0.0
+	m.local.inclinacion = 0.0
+	m.local.punto_mira = Vector3(0, 1.2, 50)
+	m.local.atacar = true
+	await create_timer(0.1).timeout
+	m.local.atacar = false
+	var ene := c.enemigos()
+	revisar(ene.size() == 1 and await hasta(func(): return ene[0].global_position.z < 52.5, 4.0), "y ve volar al que empujó")
+	revisar(await hasta(func(): return not c.activa and m.numero_mapa == 0, 8.0) and c.hechas == 10, "al ganar también le queda a él, y vuelve la partida común")
 	m.red.salir()
 	completo = true

@@ -86,6 +86,20 @@ func explosion(pos: Vector3, escala := 1.0) -> void:
 		var dir := Vector3(randf_range(-1, 1), randf_range(-0.1, 1), randf_range(-1, 1)).normalized()
 		_nube(pos + dir * 0.5 * escala, dir * randf_range(3, 7) * escala, randf_range(1.2, 2.4) * escala, (0.8 if k % 4 == 3 else 0.45) * sqrt(escala), colores[k % 4])
 
+# Papelitos de colores que salen para adelante y caen.
+func confeti(desde: Vector3, hasta: Vector3) -> void:
+	var d := (hasta - desde).limit_length(16.0)
+	for k in 2:
+		_nube(desde + d * 0.1 * k, d / 0.6 * randf_range(0.5, 1.1) + Vector3(randf_range(-1, 1), randf_range(-1, 2), randf_range(-1, 1)), 0.2, 0.6, [Color(0.95, 0.25, 0.3), Color(1.0, 0.85, 0.25), Color(0.3, 0.75, 0.95), Color(0.7, 0.4, 0.95), Color(0.4, 0.9, 0.45)].pick_random())
+
+# Onda violeta que se abre.
+func pulso(desde: Vector3, hasta: Vector3) -> void:
+	var d := hasta - desde
+	var b := Basis.looking_at(d, Vector3.RIGHT if absf(d.normalized().y) > 0.98 else Vector3.UP)
+	for k in 14:
+		var g := TAU * k / 14.0
+		_nube(desde, d / 0.35 * 0.8 + b * Vector3(cos(g), sin(g), 0) * d.length() * 0.75, 0.5, 0.35, Color(0.8, 0.5, 1.0) if k % 2 else Color(0.95, 0.85, 1.0))
+
 func disparo(desde: Vector3, hasta: Vector3) -> void:
 	var largo := desde.distance_to(hasta)
 	if largo < 0.1:

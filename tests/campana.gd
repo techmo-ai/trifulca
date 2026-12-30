@@ -37,7 +37,7 @@ func _initialize() -> void:
 		await _reglas()
 	for k: int in cuales:
 		await _jugar(k)
-	for s in (["gancho", "motosierra", "triunfo"] if reglas else ([] if cuales in [[3], [4]] else (["quejido"] if cuales == [6] else (["chillido"] if cuales == [8] else ["aviso", "rugido"])))):
+	for s in (["gancho", "motosierra", "triunfo"] if reglas else ([] if cuales in [[3], [4]] else (["quejido"] if cuales == [6] else (["chillido"] if cuales == [8] else (["laser", "triunfo"] if cuales == [9] else ["aviso", "rugido"]))))):
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s" % s)
 	c.hechas = hechas
 	c.guardada = guardada
@@ -156,6 +156,25 @@ func _reglas() -> void:
 		m.pausar_bots(true)
 		await cuadros(20)
 		revisar(m.misiles.lista.is_empty() and not pisa.vivo(), "explota cuando pasa un enemigo")
+	# Impulsor y cañón de confeti
+	for arma in [Armas.GRAVEDAD, Armas.CONFETI]:
+		yo.aparecer(Vector3(0, 0.1, 58))
+		var e := c.poner("MIMO", Vector3(0, 0.1, 53))
+		m.pausar_bots(true)
+		e.proteccion = 0.0
+		yo.recibir_arma(arma, 4, 4, true)
+		yo.slot = 3
+		yo.revisar_slot()
+		yo.giro = 0.0
+		yo.punto_mira = Vector3(0, 1.2, 48)
+		await cuadros(35)
+		var vida_e := e.vida
+		yo.atacar = true
+		await cuadros(3)
+		yo.atacar = false
+		await cuadros(45)
+		revisar(e.vida < vida_e and (e.global_position.z < 50.0 or arma == Armas.CONFETI), "%s pega (le quedan %d, terminó en z %.1f)" % [Armas.LISTA[arma].nombre, e.vida, e.global_position.z])
+		c.retirar(e)
 	# Mochila cohete
 	var alto := [0.0, 0.0]
 	for con in 2:

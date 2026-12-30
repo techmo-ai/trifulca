@@ -5,7 +5,7 @@ class_name Armas
 # prioridad: si dos se cruzan pegando, gana la más alta y el golpe del otro no entra (ver Peleador._le_gana).
 # sierra: pega todo el tiempo mientras se aprieta. premio: hay que ganarla en la campaña.
 # cadencia = segundos entre disparos; dispersion en radianes.
-enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA, LANZALLAMAS, MOTOSIERRA, MOLOTOV, BALLESTA, LASER, MINA }
+enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA, LANZALLAMAS, MOTOSIERRA, MOLOTOV, BALLESTA, LASER, MINA, GRAVEDAD, CONFETI }
 # La del helicóptero: balas infinitas.
 const TORRETA := {"nombre": "Minigun", "sonido": "minigun", "dano": 9, "cadencia": 0.075, "alcance": 140.0, "empuje": 0.6, "dispersion": 0.013}
 const CABEZA := 2.0 # cuánto se multiplica el daño de una bala en la cabeza
@@ -28,4 +28,6 @@ const LISTA: Array[Dictionary] = [
 	{"nombre": "Ballesta", "slot": 2, "modelo": "ballesta", "sonido": "ballesta", "melee": false, "silenciosa": true, "premio": "ballesta", "dano": 62, "mira": 0.13, "ojo": 0.45, "fov": 46.0, "cadencia": 0.3, "alcance": 90.0, "empuje": 3.0, "cargador": 1, "reserva": 14, "recarga": 0.85, "dispersion": 0.004, "pos": Vector3(0.12, 0.3, -0.3), "apoyo": Vector3(0, 0.02, -0.3)},
 	{"nombre": "Rifle láser", "slot": 3, "modelo": "laser", "sonido": "laser", "melee": false, "premio": "laser", "dano": 7, "mira": 0.15, "ojo": 0.42, "fov": 50.0, "cadencia": 0.06, "alcance": 110.0, "empuje": 0.2, "cargador": 100, "reserva": 200, "recarga": 2.0, "dispersion": 0.0, "pos": Vector3(0.12, 0.3, -0.28), "apoyo": Vector3(0, 0.04, -0.34)},
 	{"nombre": "Minas", "slot": 3, "modelo": "mina", "sonido": "aire", "melee": false, "dano": 0, "misil": true, "granada": true, "mina": true, "premio": "mina", "mira": 0.3, "ojo": 0.5, "fov": 66.0, "cadencia": 0.7, "alcance": 14.0, "empuje": 0.0, "cargador": 1, "reserva": 5, "recarga": 0.7, "dispersion": 0.01, "dispersion_mira": 0.005, "pos": Vector3(0.2, 0.2, -0.36), "apoyo": Vector3(-0.2, 0, 0)},
+	{"nombre": "Impulsor", "slot": 3, "modelo": "gravedad", "sonido": "gravedad", "melee": false, "dano": 16, "pulso": true, "premio": "gravedad", "mira": 0.2, "ojo": 0.45, "fov": 62.0, "cadencia": 1.0, "alcance": 13.0, "empuje": 0.0, "cargador": 6, "reserva": 18, "recarga": 1.8, "dispersion": 0.0, "pos": Vector3(0.14, 0.26, -0.3), "apoyo": Vector3(0, 0.0, -0.34)},
+	{"nombre": "Cañón de confeti", "slot": 3, "modelo": "confeti", "sonido": "confeti", "melee": false, "dano": 9, "perdigones": 10, "confeti": true, "premio": "confeti", "mira": 0.18, "ojo": 0.45, "fov": 62.0, "cadencia": 0.95, "alcance": 24.0, "empuje": 1.6, "cargador": 4, "reserva": 16, "recarga": 1.7, "dispersion": 0.085, "dispersion_mira": 0.06, "pos": Vector3(0.14, 0.26, -0.3), "apoyo": Vector3(0, -0.02, -0.36)},
 ]

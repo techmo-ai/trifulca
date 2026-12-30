@@ -470,7 +470,7 @@ func poner_cupula(c: Vector3, radio: float) -> void:
 		var t: Array = caras[i]
 		if maxf(t[0].y, maxf(t[1].y, t[2].y)) * radio + c.y < 0.0:
 			continue
-		st.set_color(cielo.lerp(Color(0.9, 0.99, 1.0), 0.75)) # sólida: lo transparente a pantalla completa es caro
+		st.set_color(cielo.lerp(Color(0.9, 0.99, 1.0), 0.75 if cielo.get_luminance() > 0.15 else 0.2)) # sólida: lo transparente a pantalla completa es caro
 		for k in 3:
 			var a: Vector3 = t[k]
 			var b: Vector3 = t[(k + 1) % 3]

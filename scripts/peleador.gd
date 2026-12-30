@@ -1178,6 +1178,11 @@ func _disparar(a: Dictionary) -> void:
 	if a.has("misil"):
 		_lanzar_misil(a, desde, hacia, disp)
 		return
+	if a.has("pulso"):
+		_empujar(a, desde, hacia, origen)
+		if balas[arma] == 0:
+			recargar()
+		return
 	if a.has("fuego"):
 		_escupir(a, desde, hacia, origen)
 		if balas[arma] == 0:
@@ -1220,6 +1225,35 @@ func _escupir(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) ->
 	if balas[arma] % 5 == 0:
 		partida.rompibles._poner_zona(fin - hacia * 0.4 + Vector3.UP * 0.2, 1.1, Rompibles.Z.FUEGO, self, 5.0, 4.0)
 
+# Impulsor: manda a volar todo lo que está adelante, sin apuntar fino. A los jefes solo los frena.
+func _empujar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) -> void:
+	var fin: Vector3 = desde + hacia * a.alcance
+	partida.efectos.pulso(origen, origen + hacia * 7.0)
+	partida.sonidos.en(a.sonido, origen)
+	partida.red.difundir_ataque(self, origen, PackedVector3Array([origen + hacia * 7.0]))
+	if partida.red.es_cliente():
+		return
+	for o in partida.peleadores:
+		if o == self or not o.vivo() or o.adentro() or aliado(o):
+			continue
+		var d := partida.red.posicion_vista(self, o) + (o.pecho() - o.global_position) - desde
+		if d.length() > a.alcance or (d.length() > 1.5 and d.normalized().dot(hacia) < 0.72) or not _llega(o):
+			continue
+		var fuerza: float = 1.0 - 0.45 * d.length() / a.alcance
+		if o.danar(a.dano * (3 if o.rol.has("jefe") else 1), Vector3.ZERO, self, "explosion"):
+			partida.acierto(self, false, not o.vivo(), o)
+			if o.derribable():
+				o.derribar((Vector3(hacia.x, 0, hacia.z).normalized() * 15.0 + Vector3.UP * 11.0) * fuerza)
+	for v in partida.autos:
+		var d := v.global_position + Vector3.UP - desde
+		if v != auto and v.visible and d.length() < a.alcance and d.normalized().dot(hacia) > 0.72 and not (v.conductor and aliado(v.conductor)):
+			v.impulso(hacia * 9.0 / v.masa + Vector3.UP * 4.0, v.global_position)
+			v.danar(30, self)
+	partida.campana.pegar_maquina(self, hacia, a.alcance, 40)
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, fin, 1))
+	if r and r.collider is Pieza:
+		partida.rompibles.golpear(r.collider, 60, "explosion", r.position, r.normal, hacia, self)
+
 func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp: float, ayuda: float) -> void:
 	var fines := PackedVector3Array()
 	var pinchazos := [] # [vehículo, rueda]
@@ -1249,7 +1283,10 @@ func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp
 	if desde.distance_to(fines[0]) < desde.distance_to(origen) + 1.0:
 		origen = desde.lerp(fines[0], 0.6)
 	for fin in fines:
-		partida.efectos.disparo(origen, fin)
+		if a.has("confeti"):
+			partida.efectos.confeti(origen, fin)
+		else:
+			partida.efectos.disparo(origen, fin)
 	partida.sonidos.en(a.sonido, origen)
 	partida.red.difundir_ataque(self, origen, fines)
 	partida.campana.ruido(self, a)

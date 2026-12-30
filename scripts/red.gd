@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 14
+const PROTOCOLO := 15
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -333,6 +333,10 @@ func ataque(i: int, desde: Vector3, hasta: PackedVector3Array) -> void:
 	for fin in hasta:
 		if a.has("fuego") and not p.pilotea():
 			partida.efectos.fuego(desde, fin)
+		elif a.has("pulso"):
+			partida.efectos.pulso(desde, fin)
+		elif a.has("confeti"):
+			partida.efectos.confeti(desde, fin)
 		else:
 			partida.efectos.disparo(desde, fin)
 	p._t_tiro = 0.0
@@ -608,7 +612,7 @@ func _mandar_foto() -> void:
 	for p: Peleador in partida.peleadores.slice(0, partida.lugares()):
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64 + int(p.volando) * 128, p.chaleco, p.quema, partida.autos.find(p.sobre)])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 32 + (p.slots[3] + 1) * 1024, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64 + int(p.volando) * 128, p.chaleco, p.quema, partida.autos.find(p.sobre)])
 	f.append_array([partida.tiempo, float(partida.terminada), partida.numero_mapa])
 	for a in partida.autos:
 		var x := a.global_position
@@ -854,8 +858,8 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 func _aplicar_slots(p: Peleador, codigo: int, propio: bool) -> void:
 	var pinas := p.arma == Armas.PUNOS
 	for s in [1, 2, 3]:
-		var n := codigo % 16 - 1
-		codigo /= 16
+		var n := codigo % 32 - 1
+		codigo /= 32 # hasta 31 armas
 		if n >= Armas.LISTA.size() or p.slots[s] == n:
 			continue
 		p.slots[s] = n
