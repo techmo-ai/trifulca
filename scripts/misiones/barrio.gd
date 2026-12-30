@@ -66,6 +66,7 @@ func _plaza() -> void:
 	musica("calle")
 	await objetivo_llegar("Los hermanos Fósforo están en la plaza", Vector3(0, 0, -27), 7.0)
 	c.cerrar("plaza")
+	traer(-21.0)
 	var el := c.actor("FOSFORO", Vector3(-1.6, 0.1, -36), PI)
 	var ella := c.actor("FOSFORA", Vector3(1.6, 0.1, -36), PI)
 	await cine([

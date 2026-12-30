@@ -49,6 +49,7 @@ func _matadero() -> void:
 	musica("calle")
 	await objetivo_llegar("Entren al matadero", Vector3(0, 0, -33), 7.0)
 	c.cerrar("corte")
+	traer(-27.0)
 	var a := c.actor("CARNICERO", Vector3(0, 0.1, -58), PI)
 	a.recibir_arma(Armas.MOTOSIERRA, 0, 0, true)
 	await cine([

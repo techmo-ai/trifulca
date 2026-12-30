@@ -68,6 +68,7 @@ func _carpa() -> void:
 	musica("feria")
 	await objetivo_llegar("Entren a la carpa", Vector3(0, 0, -36), 7.0)
 	c.cerrar("carpa")
+	traer(-27.0)
 	var payaso := c.actor("P8", Vector3(3, 2.1, -62), PI)
 	var mago := c.actor("MAGO", Vector3(-1, 2.1, -61), PI)
 	await cine([
