@@ -50,7 +50,8 @@
 | `hud.gd` | Textos en pantalla, vida, chaleco y avisos |
 | `menu.gd` | Menú: partida, personajes, online, opciones y controles |
 | `red.gd` | Online: servidor, clientes y predicción |
-| `puerta.gd` | Código para entrar desde otra casa: pide al router que abra el puerto (UPnP) |
+| `encuentro.gd`, `buzon.gd` | Entrar desde otra casa con un código: averigua la dirección (STUN), la pasa cifrada por un buzón público (MQTT) y las dos PCs se mandan paquetes a la vez |
+| `puerta.gd` | Arma y lee los códigos; además pide al router que abra el puerto (UPnP), por si ayuda |
 | `efectos.gd` | Trazas, impactos, polvo, humo y explosión |
 | `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` y la música de `tools/musica.py` |
 | `campana.gd` | Campaña: lista de misiones y premios, héroes, enemigos, puntos de control y lo que se manda a los clientes |

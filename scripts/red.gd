@@ -16,6 +16,7 @@ enum Modo { LOCAL, SERVIDOR, CLIENTE }
 
 var partida: Partida
 var puerta := Puerta.new()
+var encuentro := Encuentro.new()
 var modo := Modo.LOCAL
 var dedicado := false
 var latencia := 0
@@ -46,11 +47,16 @@ var _espera_conexion := 0.0
 
 func _ready() -> void:
 	add_child(puerta)
+	encuentro.red = self
+	add_child(encuentro)
+	puerta.lista.connect(func(estado, _ip):
+		encuentro.router_abierto = estado == Puerta.Estado.ABIERTA
+		encuentro.cambio.emit())
 	process_physics_priority = -10 # antes que los peleadores
 	process_priority = -5 # y antes que los vehículos
 	multiplayer.peer_disconnected.connect(_se_fue)
 	multiplayer.connected_to_server.connect(func(): saludar.rpc_id(1, PROTOCOLO, _nombre, partida.plantel[0].estilo))
-	multiplayer.connection_failed.connect(func(): salir("No se pudo conectar. Revisa la dirección y que el servidor esté abierto."))
+	multiplayer.connection_failed.connect(func(): if not encuentro.probando: salir("No se pudo conectar. Revisa la dirección y que el servidor esté abierto."))
 	multiplayer.server_disconnected.connect(func(): salir("Se cortó la conexión con el servidor."))
 
 func es_cliente() -> bool:
@@ -93,11 +99,12 @@ func crear(nombre: String, solo_servidor := false, puerto := PUERTO) -> String:
 
 func unirse(direccion: String, nombre: String, puerto := PUERTO) -> String:
 	salir()
-	var de_codigo := Puerta.direccion(direccion)
-	if de_codigo:
-		direccion = de_codigo
-	elif direccion.strip_edges() and not direccion.contains(".") and not direccion.contains(":") and direccion.strip_edges() != "localhost":
-		return "Ese código no es correcto. Revisa que esté bien copiado: son 8 letras y números."
+	if Puerta.direccion(direccion):
+		_nombre = limpiar_nombre(nombre)
+		_entrar(direccion)
+		return ""
+	if direccion.strip_edges() and not direccion.contains(".") and not direccion.contains(":") and direccion.strip_edges() != "localhost":
+		return "Ese código no es correcto. Revisa que esté bien copiado: son 10 letras y números."
 	var par := ENetMultiplayerPeer.new()
 	if direccion.strip_edges() == "" or par.create_client(direccion.strip_edges(), puerto) != OK:
 		return "Dirección no válida."
@@ -106,9 +113,43 @@ func unirse(direccion: String, nombre: String, puerto := PUERTO) -> String:
 	_espera_conexion = 8.0
 	return ""
 
+# Abre la partida para que entren desde cualquier lado. Primero averigua cómo se ve esta PC: el puerto tiene que estar libre.
+func abrir(nombre: String) -> String:
+	salir()
+	var visto := await encuentro.medir(PUERTO)
+	var error := crear(nombre)
+	if error == "":
+		encuentro.recibir(visto)
+		puerta.abrir(PUERTO)
+	return error
+
+func _entrar(codigo: String) -> void:
+	var error := await encuentro.entrar(codigo, func(t): partida.hud.menu.online(t))
+	if error:
+		salir()
+		partida.hud.abrir_menu(error)
+	elif multiplayer.multiplayer_peer is ENetMultiplayerPeer and modo == Modo.LOCAL:
+		_espera_conexion = 8.0
+
+func conexion() -> ENetConnection:
+	var par := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	return par.host if par and modo == Modo.SERVIDOR else null
+
+func probar(ip: String, puerto: int, desde: int) -> ENetMultiplayerPeer:
+	var par := ENetMultiplayerPeer.new()
+	if par.create_client(ip, puerto, 0, 0, 0, desde) != OK:
+		return null
+	multiplayer.multiplayer_peer = par
+	return par
+
+func soltar() -> void:
+	multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+
 func salir(motivo := "") -> void:
 	var estaba := en_linea()
 	puerta.cerrar()
+	encuentro.cerrar()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	modo = Modo.LOCAL
 	dedicado = false

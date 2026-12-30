@@ -22,7 +22,7 @@ Prueba de humo: `godot --path . -s tests/humo.gd`
 3. Los demás presionan **F2**, escriben el código o la dirección que muestra el servidor y eligen **Unirme a esa partida**.
 
 - **Misma casa:** usar la dirección que empieza con 192.168 o 10.
-- **Casas distintas:** usar el código de 8 letras. Al crear la partida, el juego le pide al router (UPnP) que abra el puerto UDP 7777 y lo cierra al salir. Si el router no deja, el menú lo dice: abrir el puerto a mano, que cree la partida otro, o usar una red privada como Tailscale (dirección que empieza con 100).
+- **Casas distintas:** usar el código de 10 letras que aparece al crear la partida. No hay que tocar el router. Las dos PCs averiguan su dirección con un servidor STUN público y se la pasan, cifrada con el código, por un servidor MQTT público; la partida va directo entre ellas. Con algunas conexiones muy cerradas no alcanza: probar que la cree otra persona del grupo o usar una red privada como Tailscale.
 - **Solo servidor, sin jugar en esa PC:** `Trifulca.exe --headless -- --servidor`
 
 ## Etapas

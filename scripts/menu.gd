@@ -37,6 +37,8 @@ var _en_casa := ""
 var _nombre: LineEdit
 var _direccion: LineEdit
 var _salir: Button
+var _abriendo := false
+var _avisado := false
 var _codigo: Button # muestra el código y lo copia
 var _resultado: Label
 var _muestra: SubViewport
@@ -335,7 +337,7 @@ func _pagina_online(panel: Control) -> void:
 	_direccion = _campo(v, "Código o dirección de quien creó la partida", 80)
 	_boton(v, "Unirme a esa partida", _unirse)
 	_hueco(v, 10)
-	partida.red.puerta.lista.connect(_llego_codigo)
+	partida.red.encuentro.cambio.connect(_ver_codigo)
 	_salir = _boton(v, "Salir de la partida online", func(): partida.red.salir("Saliste de la partida."))
 	var c := ConfigFile.new()
 	if c.load("user://online.cfg") == OK:
@@ -492,7 +494,12 @@ func _guardar_datos() -> void:
 
 func _crear() -> void:
 	_guardar_datos()
-	var error := partida.red.crear(_nombre.text)
+	if _abriendo:
+		return
+	_abriendo = true
+	online("Abriendo la partida...")
+	var error := await partida.red.abrir(_nombre.text)
+	_abriendo = false
 	var ips := "\n".join(partida.direcciones())
 	if ips == "":
 		ips = "(no encontré ninguna: revisa la conexión de red)"
@@ -501,22 +508,28 @@ func _crear() -> void:
 		online(error)
 		return
 	_en_casa = "En la misma casa entran con esta dirección:  " + ips.replace("\n", "  o  ")
-	online("Partida abierta.\n%s\n\nPidiendo un código para los que están en otra casa..." % _en_casa)
-	partida.red.puerta.abrir(Red.PUERTO)
+	abrir("online")
+	_avisado = false
+	_ver_codigo()
 
-# Respuesta del router. Puede llegar cuando ya está jugando.
-func _llego_codigo(estado: Puerta.Estado, codigo: String) -> void:
-	if partida.red.modo != Red.Modo.SERVIDOR:
+# El código sale enseguida, pero sirve recién cuando esta PC está escuchando a los que quieren entrar.
+func _ver_codigo() -> void:
+	var e := partida.red.encuentro
+	if partida.red.modo != Red.Modo.SERVIDOR or e.codigo == "":
 		return
-	_codigo.visible = codigo != ""
-	_codigo.text = "CÓDIGO:  %s   (clic para copiarlo)" % codigo
-	_codigo.set_meta("codigo", codigo)
-	if codigo:
-		_mensaje.text = "Partida abierta.\n%s\n\nDesde otra casa entran con el código de abajo. Pásalo solo a quienes quieras que entren." % _en_casa
-	else:
-		_mensaje.text = "Partida abierta.\n%s\n\nPara entrar desde otra casa no hay código. %s" % [_en_casa, Puerta.EXPLICA[estado]]
-	if not visible:
-		partida.hud.aviso("Código para entrar: " + codigo if codigo else "No hay código para otras casas: mira F2", 8.0)
+	var sirve := e.conectado() or e.router_abierto
+	_codigo.visible = sirve
+	_codigo.text = "CÓDIGO:  %s   (clic para copiarlo)" % e.codigo
+	_codigo.set_meta("codigo", e.codigo)
+	if not sirve:
+		_mensaje.text = "Partida abierta.\n%s\n\nPreparando el código para los que están en otra casa... Si no aparece en un minuto, revisa que haya internet y que el firewall no bloquee Trifulca." % _en_casa
+		return
+	_mensaje.text = "Partida abierta. Los demás van a F2 → Jugar online, escriben el código de abajo y eligen «Unirme a esa partida».\n%s" % _en_casa
+	if e.yo.cerrada and not e.router_abierto:
+		_mensaje.text += "\n\nTu conexión a internet es de las cerradas: si alguien no puede entrar, prueben que la partida la cree otro."
+	if not visible and not _avisado:
+		partida.hud.aviso("Código para entrar: " + e.codigo, 8.0)
+	_avisado = true
 
 func _copiar() -> void:
 	DisplayServer.clipboard_set(_codigo.get_meta("codigo", ""))
@@ -525,4 +538,7 @@ func _copiar() -> void:
 func _unirse() -> void:
 	_guardar_datos()
 	var error := partida.red.unirse(_direccion.text, _nombre.text)
-	online(error if error else "Conectando...")
+	if error:
+		online(error)
+	elif not partida.red.encuentro.probando:
+		online("Conectando...")
