@@ -138,5 +138,68 @@ func rendir() -> void:
 func sin_jefes() -> void:
 	c.cambiar("jefes", [])
 
+# Torretas fijas (Maquina): tiran por ráfagas al que tengan cerca, hasta que las rompan.
+func torretas(cuales: Array, alcance := 48.0, dano := 6) -> void:
+	var gira := 0.0
+	while cuales.any(func(i): return c.maquinas[i].sana()):
+		for i in cuales:
+			var q := c.maquinas[i]
+			var o := c.cercano(q.global_position)
+			if q.sana() and not q.tapada and not c.en_cine and o and fmod(gira + i * 1.3, 3.2) < 1.0 and o.global_position.distance_to(q.global_position) < alcance:
+				c.tirar(q.centro() + (o.pecho() - q.centro()).normalized() * 1.8, o.pecho() + o.velocity * 0.1, dano, [q.get_rid()], 0.05)
+		gira += 0.14
+		await esperar(0.14)
+
+# Antes de un jefe: los que quedaron del otro lado del portón (z más grande) o caídos entran con el resto.
+func traer(z: float) -> void:
+	var guia: Peleador = null
+	for h in c.heroes():
+		if h.vivo() and h.global_position.z < z and (guia == null or m.es_persona(h)):
+			guia = h
+	if guia == null:
+		return
+	for h in c.heroes():
+		if not h.vivo():
+			c._levantar(h)
+		elif h.global_position.z < z:
+			continue
+		if h.auto:
+			h.auto.bajar(h)
+		h.global_position = c.lugar_libre(guia.global_position, 1.5, 3.5)
+		h.velocity = Vector3.ZERO
+
+# Nadie se queda sin vehículo: si pasa un rato a pie (o nadando), le acercan uno de esos. Se llama cada medio segundo.
+var _t_pie := {}
+func acercar_vehiculo(cuales: Array, espera := 4.0) -> void:
+	for h in c.heroes():
+		if not h.vivo(): # arriba de algo no lo pueden levantar: al rato vuelve con el que maneja
+			_t_pie[h] = _t_pie.get(h, 0.0) + 0.5
+			var con := c.lider(h)
+			if _t_pie[h] >= 7.0 and con and con.auto and con.auto.lugar_para(h) >= 0:
+				_t_pie[h] = 0.0
+				c._levantar(h)
+				h.global_position = con.global_position
+				con.auto.subir(h)
+			continue
+		if not m.es_persona(h) or not h.vivo() or h.auto or cuales.any(func(i): return m.autos[i].sano() and m.autos[i].lugar_para(h) >= 0 and m.autos[i].global_position.distance_to(h.global_position) < 24.0):
+			_t_pie[h] = 0.0
+			continue
+		_t_pie[h] = _t_pie.get(h, 0.0) + 0.5
+		if _t_pie[h] < espera:
+			continue
+		_t_pie[h] = 0.0
+		for i in cuales:
+			var a: Auto = m.autos[i]
+			if a.ocupantes().is_empty():
+				a.reponer()
+				if a.flota:
+					a.global_position = h.global_position + Vector3(4, 0, 0).rotated(Vector3.UP, randf() * TAU)
+					a.global_position.y = 0.1
+				else:
+					a.global_position = c.lugar_libre(h.global_position, 5.0, 9.0) + Vector3.UP * 0.4
+					a.rumbo = mirada(c.etapa)
+				c.humo(a.global_position)
+				break
+
 func musica(cual: String) -> void:
 	c.cambiar("musica", cual)

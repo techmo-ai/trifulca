@@ -27,6 +27,13 @@ func empezar() -> void:
 	_ultimo = {}
 	_o = null
 
+func atontar(seg: float) -> void:
+	p.velocity = Vector3.ZERO
+	p.estado = Peleador.E.ATONTADO
+	p.t_estado = 0.0
+	_paso = ""
+	_t = seg
+
 func _vida() -> float:
 	return p.vida / float(p.vida_max)
 
@@ -41,6 +48,9 @@ func paso(delta: float) -> void:
 		_o = _elegir()
 		_cambia = randf_range(4.0, 7.0)
 	if _o == null:
+		return
+	if p.has_meta("caza"):
+		_cazar(delta)
 		return
 	var f := 0 if _vida() > 0.66 else (1 if _vida() > 0.33 else 2)
 	if f > fase:
@@ -64,6 +74,40 @@ func paso(delta: float) -> void:
 				_t = _a.get("dura", 0.0)
 				_hacer()
 		"hace": _seguir(delta)
+
+# Persigue a los que escapan en auto por Mapa.circuito. Va más rápido si se le alejan: siempre está cerca, y a veces muerde.
+func _cazar(delta: float) -> void:
+	var c := p.partida.campana
+	var camino: Array = p.partida.mapa.circuito
+	_o = c.cercano(p.global_position)
+	if _o == null:
+		return
+	var d := _lejos()
+	var meta := _o.global_position
+	if d > 13.0:
+		for w in camino:
+			if w.z < p.global_position.z - 3.0 and w.z > _o.global_position.z:
+				meta = w
+				break
+	var l := meta - p.global_position
+	p.giro = lerp_angle(p.giro, atan2(-l.x, -l.z), minf(1.0, 5.0 * delta))
+	p.mover = Vector2(0, 1)
+	p.correr = true
+	if p.rol.is_read_only():
+		p.rol = p.rol.duplicate()
+	p.rol.vel = clampf(remap(d, 6.0, 26.0, 1.4, 5.0), 1.4, 5.0) * p.get_meta("caza")
+	_t -= delta
+	if d < 4.8 and _t <= 0.0:
+		_t = 2.6
+		p.estado = Peleador.E.GIRA
+		p.t_estado = 0.0
+		p.partida.sonar("rugido", p.pecho())
+		c.golpear_area(p, _o.global_position, 3.0, 16)
+		for a in p.partida.autos:
+			if a.sano() and a.global_position.distance_to(_o.global_position) < 4.0:
+				a.danar(75, null)
+	elif p.estado == Peleador.E.GIRA and p.t_estado > 0.4:
+		p.estado = Peleador.E.NORMAL
 
 func _elegir() -> Peleador:
 	var mejor: Peleador = null
@@ -147,8 +191,8 @@ func _hacer() -> void:
 			_descansar()
 		"lluvia":
 			for q in _puntos:
-				if _a.has("fuego"):
-					p.partida.rompibles._poner_zona(q + Vector3.UP * 0.1, _a.radio, Rompibles.Z.FUEGO, p, 5.0)
+				if _a.has("fuego") or _a.has("acido"):
+					p.partida.rompibles._poner_zona(q + Vector3.UP * 0.1, _a.radio * 0.8, Rompibles.Z.FUEGO if _a.has("fuego") else Rompibles.Z.ACIDO, p, 5.0)
 				p.partida.explotar(q + Vector3.UP * 0.3, _a.radio, dano, p, 0.7)
 			_descansar()
 		"embestida":

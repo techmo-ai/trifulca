@@ -1,6 +1,6 @@
 class_name Disfraces
 # Cuerpos de los enemigos y jefes de la campaña. Usan el mismo esqueleto que los demás personajes.
-const TIPOS := ["MIMO", "FORZUDO", "MATARIFE", "PIRO", "MAGO", "CARNICERO", "FOSFORO", "FOSFORA", "FORAJIDO", "GUARDIA", "SOLDADO", "ROBOT", "GENERAL", "COLOSO"]
+const TIPOS := ["MIMO", "FORZUDO", "MATARIFE", "PIRO", "MAGO", "CARNICERO", "FOSFORO", "FOSFORA", "FORAJIDO", "GUARDIA", "SOLDADO", "ROBOT", "GENERAL", "COLOSO", "ENFERMO", "CORREDOR", "INFLADO", "PACIENTE", "DOCTORA", "MARINERO", "ALMIRANTE", "RAPTOR", "REX"]
 const PIEL := Color(0.87, 0.63, 0.47)
 const NEGRO := Color(0.12, 0.11, 0.14)
 const BLANCO := Color(0.95, 0.94, 0.92)
@@ -19,6 +19,15 @@ static func vestir(c: Cuerpo, e: String) -> void:
 		"ROBOT": _robot(c)
 		"GENERAL": _general(c)
 		"COLOSO": _coloso(c)
+		"ENFERMO": _enfermo(c, Color(0.45, 0.42, 0.55), Color(0.3, 0.28, 0.26))
+		"CORREDOR": _enfermo(c, Color(0.75, 0.32, 0.2), Color(0.25, 0.32, 0.45))
+		"INFLADO": _inflado(c)
+		"PACIENTE": _paciente(c)
+		"DOCTORA": _doctora(c)
+		"MARINERO": _marinero(c)
+		"ALMIRANTE": _almirante(c)
+		"RAPTOR": _dino(c, false)
+		"REX": _dino(c, true)
 		"FOSFORO": _fosforo(c, true)
 		"FOSFORA": _fosforo(c, false)
 
@@ -261,3 +270,141 @@ static func _coloso(c: Cuerpo) -> void:
 	c._c("cabeza", Vector3(0.34, 0.24, 0.32), Vector3(0, 0.08, -0.04), chapa)
 	c._c("cabeza", Vector3(0.28, 0.06, 0.03), Vector3(0, 0.1, -0.205), fuego)
 	c._c("cabeza", Vector3(0.36, 0.05, 0.1), Vector3(0, 0.19, -0.14), aviso)
+
+const VERDE := Color(0.56, 0.72, 0.46)
+
+# Vecino intoxicado: verde, ojeroso y con la ropa rota.
+static func _enfermo(c: Cuerpo, ropa: Color, pantalon: Color) -> void:
+	c._miembros(0.11, 0.092, 0.095, 0.088, pantalon, NEGRO, ropa, VERDE, VERDE, 0.06, 0.086)
+	c._t("cadera", [[-0.09, 0.17, 0.13], [0.08, 0.175, 0.135]], pantalon)
+	c._tronco(ropa)
+	for k in 5: # agujeros
+		c._c("torso", Vector3(0.05 + 0.03 * (k % 2), 0.06, 0.012), Vector3(-0.14 + 0.07 * k, 0.12 + 0.09 * (k % 4), -0.165 - 0.012 * (k % 3)), VERDE.darkened(0.15), Vector3(-5, 0, 25 * k))
+	c._cabeza_base(VERDE, Color(0.25, 0.3, 0.2), -16)
+	for l in [-1.0, 1.0]:
+		c._c("cabeza", Vector3(0.06, 0.03, 0.012), Vector3(0.053 * l, 0.115, -0.138), Color(0.3, 0.22, 0.35))
+	c._boca(Color(0.2, 0.32, 0.12), 0.09)
+	for k in 5: # pelos parados
+		c._t("cabeza", [[0.0, 0.04, 0.04], [0.11, 0.004, 0.004]], Color(0.26, 0.22, 0.2), 5, Vector3(-0.09 + 0.045 * k, 0.27, 0.02 * (k % 2)), Vector3(8 * (k % 3), 0, 18 - 9 * k))
+	c._t("cabeza", [[0.12, 0.146, 0.13, 0.025], [0.3, 0.11, 0.11, 0.02]], Color(0.26, 0.22, 0.2))
+
+static func _inflado(c: Cuerpo) -> void:
+	var gas := Color(0.62, 0.85, 0.3)
+	var tela := Color(0.6, 0.55, 0.45)
+	c._miembros(0.15, 0.12, 0.13, 0.12, tela, NEGRO, gas, VERDE, VERDE, 0.06, 0.1)
+	c._t("cadera", [[-0.12, 0.27, 0.25], [0.12, 0.38, 0.36, -0.03]], tela)
+	c._t("torso", [[0.0, 0.38, 0.36, -0.03], [0.22, 0.46, 0.44, -0.05], [0.44, 0.4, 0.34, -0.02], [0.58, 0.24, 0.2], [c.m.torso + 0.02, 0.12, 0.12]], gas)
+	for k in 9: # ampollas
+		var g := TAU * k / 9.0
+		c._t("torso", [[-0.05, 0.02, 0.02], [0.0, 0.07, 0.07], [0.05, 0.02, 0.02]], Color(0.9, 1.0, 0.45), 6, Vector3(cos(g) * 0.4, 0.14 + 0.1 * (k % 4), sin(g) * 0.38 - 0.03))
+	c._cabeza_base(VERDE, NEGRO, -20)
+	c._boca(Color(0.2, 0.3, 0.1), 0.1)
+
+static func _paciente(c: Cuerpo) -> void:
+	var carne := Color(0.5, 0.68, 0.42)
+	var bata := Color(0.72, 0.85, 0.86)
+	c._miembros(0.15, 0.12, 0.17, 0.17, carne, carne.darkened(0.2), carne, carne.darkened(0.08), carne.darkened(0.25), 0.05, 0.14)
+	c._t("cadera", [[-0.22, 0.27, 0.23], [0.12, 0.24, 0.2]], bata)
+	c._t("torso", [[0.0, 0.26, 0.21], [0.25, 0.35, 0.27, -0.02], [0.46, 0.47, 0.29, 0.02], [0.6, 0.36, 0.24, 0.04], [c.m.torso + 0.04, 0.15, 0.15]], carne)
+	c._t("torso", [[0.0, 0.27, 0.22], [0.2, 0.34, 0.265, -0.02], [0.32, 0.38, 0.28, -0.01]], bata)
+	for l in [-1.0, 1.0]: # tanques de veneno en la espalda, con mangueras
+		c._t("torso", [[0.1, 0.09, 0.09], [0.55, 0.09, 0.09], [0.6, 0.04, 0.04]], Color(0.55, 1.0, 0.3), 8, Vector3(0.14 * l, 0, 0.32))
+		c._t("torso", [[0.3, 0.095, 0.095], [0.36, 0.095, 0.095]], NEGRO, 8, Vector3(0.14 * l, 0, 0.32))
+		c._c("torso", Vector3(0.045, 0.045, 0.42), Vector3(0.27 * l, 0.6, 0.12), Color(0.4, 0.75, 0.25), Vector3(20, 30 * l, 0))
+		for k in 3: # huesos
+			c._t("torso", [[0.0, 0.04, 0.04], [0.2, 0.004, 0.004]], Color(0.9, 0.88, 0.75), 5, Vector3((0.24 + 0.09 * k) * l, 0.52 - 0.02 * k, 0.05), Vector3(0, 0, -20 * l))
+	c._cabeza_base(carne, NEGRO, 26)
+	c._c("cabeza", Vector3(0.3, 0.05, 0.3), Vector3(0, 0.22, 0.0), Color(0.92, 0.9, 0.82), Vector3(0, 0, 8)) # venda
+	c._c("cabeza", Vector3(0.15, 0.07, 0.03), Vector3(0, 0.05, -0.14), Color(0.18, 0.05, 0.06))
+	for k in 4:
+		c._c("cabeza", Vector3(0.02, 0.035, 0.02), Vector3(-0.05 + 0.034 * k, 0.065, -0.156), Color(0.95, 0.93, 0.8))
+	c.puntos.append([c._marca(0.15), 0.2])
+
+static func _doctora(c: Cuerpo) -> void:
+	var guardapolvo := Color(0.95, 0.97, 0.98)
+	var pelo := Color(0.42, 0.2, 0.12)
+	c._miembros(0.105, 0.088, 0.088, 0.09, Color(0.25, 0.3, 0.42), NEGRO, guardapolvo, guardapolvo, PIEL, 0.06, 0.078)
+	c._saco(guardapolvo, Color(0.35, 0.7, 0.72), 0.34, guardapolvo.darkened(0.1))
+	c._c("torso", Vector3(0.07, 0.09, 0.012), Vector3(0.13, 0.36, -0.185), Color(0.3, 0.6, 0.9))
+	c._cabeza_base(PIEL, pelo, 4)
+	c._lentes(NEGRO, Color(0.75, 0.9, 0.95))
+	c._boca(Color(0.7, 0.25, 0.25), 0.05)
+	c._t("cabeza", [[0.02, 0.13, 0.1, 0.06], [0.2, 0.158, 0.155, 0.022], [0.3, 0.14, 0.14, 0.01], [0.35, 0.05, 0.05, 0.01]], pelo)
+	c._t("cabeza", [[-0.07, 0.07, 0.07], [0.0, 0.09, 0.09], [0.07, 0.05, 0.05]], pelo, 8, Vector3(0, 0.3, 0.12)) # rodete
+
+static func _marinero(c: Cuerpo) -> void:
+	var azul := Color(0.13, 0.22, 0.45)
+	c._miembros(0.12, 0.1, 0.105, 0.1, azul, NEGRO, BLANCO, PIEL, PIEL, 0.1, 0.09)
+	c._t("cadera", [[-0.09, 0.18, 0.14], [0.08, 0.185, 0.145]], azul)
+	c._tronco(BLANCO)
+	_rayas(c, BLANCO, azul)
+	c._c("torso", Vector3(0.34, 0.2, 0.03), Vector3(0, 0.44, 0.17), azul)
+	c._c("torso", Vector3(0.1, 0.12, 0.04), Vector3(0, 0.38, -0.2), Color(0.85, 0.18, 0.15), Vector3(0, 0, 45))
+	c._cabeza_base(PIEL, NEGRO, 16)
+	c._t("cabeza", [[-0.02, 0.11, 0.12, -0.012], [0.09, 0.142, 0.15, -0.008]], Color(0.3, 0.2, 0.14)) # barba
+	c._t("cabeza", [[0.24, 0.155, 0.155], [0.29, 0.175, 0.175], [0.33, 0.17, 0.17], [0.35, 0.1, 0.1]], BLANCO, 10)
+	c._t("cabeza", [[0.235, 0.16, 0.16], [0.265, 0.162, 0.162]], azul, 10)
+
+static func _almirante(c: Cuerpo) -> void:
+	var tela := Color(0.1, 0.13, 0.28)
+	var oro := Color(0.95, 0.76, 0.25)
+	var pelo := Color(0.85, 0.85, 0.9)
+	c._miembros(0.115, 0.1, 0.1, 0.1, BLANCO, NEGRO, tela, tela, BLANCO, 0.3, 0.085)
+	c._saco(tela, BLANCO, 0.42, oro)
+	c._cinto(oro, BLANCO)
+	for l in [-1.0, 1.0]:
+		c._t("torso", [[0.5, 0.13, 0.12], [0.56, 0.12, 0.11]], oro, 8, Vector3(0.28 * l, 0, 0))
+		for k in 4: # flecos
+			c._c("torso", Vector3(0.02, 0.07, 0.02), Vector3((0.3 + 0.03 * k) * l, 0.47, -0.08 + 0.05 * k), oro)
+		for k in 3:
+			c._c("torso", Vector3(0.035, 0.035, 0.02), Vector3(0.09 * l, 0.14 + 0.11 * k, -0.19), oro)
+		c._t("codo_" + ("i" if l < 0 else "d"), [[-0.24, 0.115, 0.115], [-0.18, 0.12, 0.12]], oro)
+	c._cabeza_base(PIEL.darkened(0.1), pelo, 24)
+	c._boca(Color(0.75, 0.1, 0.15), 0.07)
+	c._c("cabeza", Vector3(0.012, 0.13, 0.012), Vector3(0.075, 0.13, -0.142), Color(0.6, 0.3, 0.26), Vector3(0, 0, 14)) # cicatriz
+	c._t("cabeza", [[-0.12, 0.05, 0.05, 0.12], [0.04, 0.1, 0.09, 0.07], [0.24, 0.155, 0.155, 0.02]], pelo)
+	c._t("cabeza", [[0.22, 0.3, 0.12], [0.3, 0.28, 0.13], [0.42, 0.13, 0.08], [0.45, 0.03, 0.03]], tela, 8) # bicornio
+	c._t("cabeza", [[0.22, 0.31, 0.13], [0.245, 0.31, 0.13]], oro, 8)
+	c._c("cabeza", Vector3(0.08, 0.08, 0.03), Vector3(0, 0.33, -0.12), Color(0.85, 0.15, 0.15), Vector3(0, 0, 45))
+
+# Dinosaurio en dos patas: el cuerpo va acostado sobre la cadera, y el cuello y la cabeza cuelgan del torso.
+static func _dino(c: Cuerpo, rex: bool) -> void:
+	var piel := Color(0.42, 0.34, 0.24) if rex else Color(0.3, 0.52, 0.36)
+	var panza := Color(0.78, 0.7, 0.5) if rex else Color(0.85, 0.82, 0.55)
+	var raya := piel.darkened(0.4) if rex else Color(0.9, 0.42, 0.14)
+	var g := 1.3 if rex else 1.0 # más macizo
+	var acostado := Vector3(-90, 0, 0)
+	c._t("cadera", [[-1.25, 0.015, 0.015], [-0.8, 0.055 * g, 0.06 * g], [-0.35, 0.11 * g, 0.13 * g], [0.0, 0.17 * g, 0.2 * g], [0.25, 0.165 * g, 0.19 * g], [0.45, 0.11 * g, 0.13 * g]], piel, 8, Vector3(0, 0.06, 0), acostado)
+	c._t("cadera", [[-0.2, 0.1 * g, 0.08], [0.1, 0.13 * g, 0.12], [0.42, 0.08 * g, 0.07]], panza, 7, Vector3(0, -0.06 * g, 0), acostado)
+	for k in 9: # rayas o cresta del lomo
+		c._c("cadera", Vector3(0.05 if rex else 0.2 - 0.014 * k, 0.1 if rex else 0.03, 0.07), Vector3(0, 0.06 + (0.2 - 0.02 * absf(k - 2.0)) * g * (1.0 if k < 5 else 0.62 - 0.08 * (k - 5)), -0.28 + 0.13 * k), raya, Vector3(20, 0, 0))
+	# Cuello y cabeza
+	c._t("torso", [[-0.1, 0.13 * g, 0.12 * g], [0.2, 0.1 * g, 0.1 * g], [0.42, 0.095 * g, 0.09 * g]], piel, 7, Vector3(0, 0.02, -0.34), Vector3(-34, 0, 0))
+	var y := -0.02
+	var z := -0.56
+	c._c("cabeza", Vector3(0.2 * g, 0.17 * g, 0.24 * g), Vector3(0, y + 0.04, z), piel)
+	c._c("cabeza", Vector3(0.15 * g, 0.1 * g, 0.3 * g), Vector3(0, y + 0.03, z - 0.24 * g), piel)
+	c._c("cabeza", Vector3(0.13 * g, 0.05, 0.34 * g), Vector3(0, y - 0.09 * g, z - 0.17 * g), panza, Vector3(10, 0, 0)) # mandíbula
+	c._c("cabeza", Vector3(0.11 * g, 0.03, 0.26 * g), Vector3(0, y - 0.045 * g, z - 0.2 * g), Color(0.6, 0.15, 0.15))
+	for l in [-1.0, 1.0]:
+		c._c("cabeza", Vector3(0.02, 0.05, 0.055), Vector3(0.1 * g * l, y + 0.075 * g, z - 0.06), Color(1.0, 0.85, 0.2) if not rex else Color(1.0, 0.35, 0.12))
+		c._c("cabeza", Vector3(0.022, 0.045, 0.02), Vector3(0.102 * g * l, y + 0.075 * g, z - 0.07), NEGRO)
+		c._c("cabeza", Vector3(0.05, 0.035, 0.12), Vector3(0.075 * g * l, y + 0.13 * g, z - 0.05), raya, Vector3(-12, 0, 0))
+		for k in 5: # dientes
+			c._c("cabeza", Vector3(0.018, 0.045 * g, 0.022), Vector3(0.066 * g * l, y - 0.035 * g, z - (0.12 + 0.06 * k) * g), Color(0.96, 0.95, 0.85))
+	if not rex:
+		for k in 3:
+			c._t("cabeza", [[0.0, 0.025, 0.025], [0.16, 0.004, 0.004]], raya, 5, Vector3(0, y + 0.1, z + 0.05 - 0.05 * k), Vector3(50, 0, 0))
+	for l in ["i", "d"]:
+		c._t("pierna_" + l, [[-c.m.muslo - 0.02, 0.06 * g, 0.07 * g], [-0.12, 0.1 * g, 0.13 * g], [0.08, 0.09 * g, 0.12 * g]], piel, 7)
+		c._t("rodilla_" + l, [[-c.m.canilla, 0.035 * g, 0.04 * g], [0.03, 0.06 * g, 0.07 * g]], piel, 6)
+		for k in 3:
+			c._c("pie_" + l, Vector3(0.04 * g, 0.05, 0.17 * g), Vector3((k - 1) * 0.055 * g, -0.055, -0.08 * g), piel.darkened(0.15), Vector3(0, -(k - 1) * 16, 0))
+			c._c("pie_" + l, Vector3(0.022, 0.03, 0.05), Vector3((k - 1) * 0.082 * g, -0.06, -0.18 * g), Color(0.9, 0.88, 0.75))
+		c._t("brazo_" + l, [[-c.m.brazo, 0.03, 0.03], [0.02, 0.04, 0.04]], piel, 5, Vector3(0, -0.2, -0.36))
+		c._t("codo_" + l, [[-c.m.ante, 0.018, 0.018], [0.02, 0.03, 0.03]], piel, 5, Vector3(0, -0.36 * 0.0, -0.0))
+	for l in ["i", "d"]: # los bracitos salen del pecho
+		c.j["brazo_" + l].position += Vector3(0, -0.2, -0.36)
+		for h in c.j["brazo_" + l].get_children():
+			if h is MeshInstance3D:
+				h.position = Vector3.ZERO

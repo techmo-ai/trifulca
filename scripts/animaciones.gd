@@ -61,6 +61,20 @@ static func pedalear(f: float) -> Dictionary:
 		"pierna_d": Vector3(48 - 24 * sin(f), 0, 5), "rodilla_d": Vector3(-62 + 26 * sin(f + 0.9), 0, 0),
 		"brazo_i": Vector3(70, 0, -10), "codo_i": Vector3(20, 0, 0), "brazo_d": Vector3(70, 0, 10), "codo_d": Vector3(20, 0, 0)}
 
+# Dinosaurio: patas de correr, brazos quietos. muerde: segundos desde que tiró el mordisco.
+static func bestia(f: float, v: float, muerde: float, aire := false) -> Dictionary:
+	var k := clampf(v / 9.0, 0.0, 1.0)
+	var s := sin(f)
+	var m := sin(PI * clampf(muerde / 0.36, 0.0, 1.0))
+	var paso := 14.0 * minf(1.0, v) + 32.0 * k
+	var p := {"alto": 0.95 - 0.05 * k, "torso": Vector3(-6.0 * k - 30.0 * m, 5.0 * s * k, 0), "cabeza": Vector3(4.0 * k + 34.0 * sin(PI * clampf(muerde / 0.16, 0.0, 1.0)), -4.0 * s * k, 0), "cadera": Vector3(0, 4.0 * s * k, 0),
+		"pierna_i": Vector3(22 + paso * s, 0, -4), "rodilla_i": Vector3(-46 - paso * 0.7 * cos(f), 0, 0), "pierna_d": Vector3(22 - paso * s, 0, 4), "rodilla_d": Vector3(-46 + paso * 0.7 * cos(f), 0, 0),
+		"brazo_i": Vector3(34, 0, -6), "codo_i": Vector3(70, 0, 0), "brazo_d": Vector3(34, 0, 6), "codo_d": Vector3(70, 0, 0)}
+	if aire:
+		p.pierna_i = Vector3(60, 0, -6)
+		p.pierna_d = Vector3(20, 0, 6)
+	return p
+
 # Crol, boca abajo en la superficie. Quieto, se mantiene a flote pataleando.
 static func nadar(f: float, k: float) -> Dictionary:
 	var s := sin(f)

@@ -115,6 +115,37 @@ func _otras(id: int) -> void:
 	await create_timer(3.6).timeout
 	revisar(c.estado.alarma, "suena la alarma")
 	await create_timer(0.6).timeout
+	c.empezar(7)
+	c.mision.queue_free()
+	c.mision = null
+	c.ver("fin_plano", [])
+	c.cambiar("cine", false)
+	c.estado.premios = ["mochila", "mina"]
+	c._mandar()
+	m.peleadores[0].aparecer(Vector3(-3, 1.3, 98))
+	amigo.aparecer(Vector3(3, 1.3, 98))
+	var h := m.autos[7] as Nave
+	h.salir(Vector3(0, 12, 60))
+	h.tranquila = true
+	h.quieta = Vector3(0, 12, 60)
+	var top := [0.0]
+	revisar(await hasta(func():
+		top[0] = maxf(top[0], amigo.global_position.y)
+		return top[0] > 4.5, 12.0), "el cliente vuela con la mochila (%.1f m)" % top[0])
+	m.misiles.lanzar(m.peleadores[0], Vector3(0, 2.0, 96), Vector3(0, -0.2, -1), true, false, true)
+	await create_timer(3.0).timeout
+	c.empezar(8)
+	c.mision.queue_free()
+	c.mision = null
+	c.ver("fin_plano", [])
+	c.cambiar("cine", false)
+	m.peleadores[0].aparecer(Vector3(-3, 0.1, -14))
+	amigo.aparecer(Vector3(0, 0.1, -19))
+	await create_timer(1.0).timeout
+	m.autos[4].subir(amigo)
+	var antes := m.autos[4].global_position
+	revisar(await hasta(func(): return m.autos[4].global_position.distance_to(antes) > 6.0, 8.0), "el cliente anda en dinosaurio")
+	await create_timer(0.6).timeout
 
 func _cliente() -> void:
 	m.red.unirse("127.0.0.1", "Ana", PUERTO)
@@ -153,6 +184,24 @@ func _cliente() -> void:
 	revisar(await hasta(func(): return c.maquinas[4].vida < motor, 3.0), "le tira al motor manejando, y ve que le baja la vida")
 	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 4 and c.estado.sigilo and c.conos.visible, 8.0), "en la misión de sigilo ve lo que miran los guardias")
 	revisar(await hasta(func(): return c.enemigos().any(func(p): return c.alertado(p)), 6.0) and await hasta(func(): return c.estado.alarma, 6.0), "ve al guardia alertado y la alarma")
-	revisar(await hasta(func(): return not c.activa and m.numero_mapa == 0, 8.0) and c.hechas == 5, "al ganar también le queda a él, y vuelve la partida común")
+	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 7 and c.maquinas.size() == 6, 9.0), "pasa a la misión del mar")
+	revisar(await hasta(func(): return m.autos[7].visible and m.autos[7].global_position.distance_to(Vector3(0, 12, 60)) < 6.0, 6.0), "ve volar al helicóptero jefe")
+	revisar(await hasta(func(): return c.tiene("mochila") and m.local.global_position.distance_to(Vector3(3, 1.3, 98)) < 1.5, 4.0), "recibe la mochila")
+	await create_timer(1.2).timeout
+	m.local.saltar = true
+	m.local.freno = true
+	var top := [0.0, false]
+	await hasta(func():
+		top[0] = maxf(top[0], m.local.global_position.y)
+		top[1] = top[1] or m.local.volando
+		return false, 1.6)
+	m.local.freno = false
+	revisar(top[0] > 4.5 and top[1], "vuela con la mochila (%.1f m)" % top[0])
+	revisar(await hasta(func(): return m.misiles._minas.any(func(x): return x.visible), 5.0), "ve la mina en el piso")
+	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 8 and m.local.auto is Dino, 9.0), "se sube al dinosaurio")
+	m.local.mover = Vector2(0, 1)
+	revisar(await hasta(func(): return m.local.auto and absf(m.local.auto.rapidez) > 5.0, 5.0), "y lo hace correr")
+	m.local.mover = Vector2.ZERO
+	revisar(await hasta(func(): return not c.activa and m.numero_mapa == 0, 8.0) and c.hechas == 9, "al ganar también le queda a él, y vuelve la partida común")
 	m.red.salir()
 	completo = true

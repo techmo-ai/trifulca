@@ -57,6 +57,11 @@ var primera := false # el jugador local está mirando desde sus ojos
 var externo := false # lo mueve la red, no su propio _physics_process
 var vida := VIDA_MAX
 var vida_max := VIDA_MAX
+var nafta := 1.0 # de la mochila cohete
+var volando := false
+var _planea := false # salió con la mochila: al caer frena sola
+var _t_voz := 2.0
+var _mochila: MeshInstance3D
 var rol := {} # enemigo de la campaña: ver enemigos.gd
 var escala := 1.0
 var vel_embiste := 14.0
@@ -514,6 +519,7 @@ func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 		rumbo += PI
 	collision_layer = 0
 	partida.anotar_baja(autor, self)
+	partida.campana.murio(self)
 
 # Cambio de estado que decide otro. El cuerpo queda mirando a quien lo empujó.
 func imponer(e: E, vel: Vector3, mirando := true) -> void:
@@ -750,6 +756,8 @@ func _deslizar(meta: Vector3, acel: float, delta: float) -> void:
 		_pico = global_position.y
 		if partida.rompibles.pisar(self, caida):
 			return
+		if _planea:
+			caida = minf(caida, CAIDA_LIBRE)
 		if caida > CAIDA_LIBRE and vivo():
 			_aterrizar(caida)
 
@@ -840,6 +848,16 @@ func _normal(delta: float) -> void:
 			velocity.y = maxf(velocity.y, -3.5 + GRAVEDAD * delta)
 	if not piso and dir.length() > 0.3 and velocity.y < 1.5 and e.is_empty() and _buscar_borde(dir.normalized()):
 		return
+	volando = false
+	if piso:
+		nafta = minf(1.0, nafta + delta / 1.1)
+		_planea = false
+	elif freno and nafta > 0.0 and velocity.y < 3.5 and partida.campana.tiene("mochila") and rol.is_empty(): # mochila cohete
+		volando = true
+		_planea = true
+		nafta -= delta / 1.7
+		velocity.y = move_toward(velocity.y, 7.0, 46.0 * delta) + GRAVEDAD * delta
+		_pico = global_position.y
 	_deslizar(dir * rapidez, 70.0 if piso else 28.0, delta)
 	_arranque = move_toward(_arranque, 1.0 if atacar and recargando <= 0.0 else 0.0, delta)
 	if _arranque < a.get("arranque", 0.0):
@@ -919,7 +937,7 @@ func _aserrar(a: Dictionary) -> void:
 		if o == self or not o.vivo() or o.adentro() or aliado(o) or absf(d.y) > 1.8:
 			continue
 		d.y = 0
-		if d.length() < a.alcance and (d.length() < 0.8 or frente.dot(d.normalized()) > 0.45) and _llega(o) and o.danar(a.dano, frente * 0.6, self, "melee", M.CORTE):
+		if d.length() - 0.38 * (o.escala - 1.0) < a.alcance and (d.length() < 0.8 or frente.dot(d.normalized()) > 0.45) and _llega(o) and o.danar(a.dano, frente * 0.6, self, "melee", M.CORTE):
 			partida.golpe(o.pecho(), false)
 
 # Jefe corriendo derecho: rompe lo que encuentra. Contra quién choca lo ve jefe.gd.
@@ -1057,7 +1075,7 @@ func _pegar() -> void:
 			continue
 		d.y = 0
 		# El último hachazo gira y pega para todos lados
-		if d.length() > a.alcance or (estado != E.HACHA3 and d.length() > 0.9 and _dir.dot(d.normalized()) < 0.35) or not _llega(o):
+		if d.length() - 0.38 * (o.escala - 1.0) > a.alcance or (estado != E.HACHA3 and d.length() > 0.9 and _dir.dot(d.normalized()) < 0.35) or not _llega(o):
 			continue
 		if o._le_gana(self):
 			partida.golpe(o.pecho(), false)
@@ -1280,7 +1298,7 @@ func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Di
 			continue
 		var pie := partida.red.posicion_vista(self, o)
 		var c := Geometry3D.get_closest_points_between_segments(desde, t.fin, pie + Vector3.UP * 0.3, pie + Vector3.UP * o.alto())
-		if c[0].distance_to(c[1]) < 0.36 + ayuda:
+		if c[0].distance_to(c[1]) < 0.36 * maxf(1.0, o.escala * 0.85) + ayuda:
 			t.victima = o
 			t.fin = c[0]
 			t.cabeza = partida.es_persona(self) and c[0].y - pie.y > o.alto() - 0.1 and not o.en_piso()
@@ -1296,7 +1314,7 @@ func _lanzar_misil(a: Dictionary, desde: Vector3, hacia: Vector3, disp: float) -
 	var dir := (meta - boca).normalized() if boca.distance_to(meta) > 0.5 else hacia
 	dir = (dir + Vector3(randfn(0, disp), randfn(0, disp * 0.6), randfn(0, disp))).normalized()
 	if not partida.red.es_cliente():
-		partida.misiles.lanzar(self, boca, dir, a.has("granada"), a.has("molotov"))
+		partida.misiles.lanzar(self, boca, dir, a.has("granada"), a.has("molotov"), a.has("mina"))
 	partida.efectos.humo(desde - hacia * 0.8)
 	partida.sonidos.en(a.sonido, boca)
 	partida.red.difundir_ataque(self, boca, PackedVector3Array())
@@ -1391,6 +1409,7 @@ func _animar(delta: float) -> void:
 	var p: Dictionary
 	_cuerpo.transform = Transform3D(Basis(Vector3.UP, rumbo).scaled(Vector3.ONE * escala), Vector3.ZERO)
 	_ver_paracaidas()
+	_ver_mochila(delta)
 	if auto and estado == E.NORMAL:
 		if pasajero() or al_volante():
 			_animar_pasajero(a, delta)
@@ -1534,6 +1553,22 @@ func _animar(delta: float) -> void:
 				var golpe := maxf(0.0, 1.0 - _t_tiro / 0.1) * 5.0
 				p.torso = Vector3(rad_to_deg(inclinacion) * 0.85 + golpe, 0, 0)
 				p.cabeza = Vector3(rad_to_deg(inclinacion) * 0.15, 0, 0)
+	if rol.has("bestia") and estado not in [E.MUERTO, E.CAIDO, E.AGARRADO, E.GOLPEADO, E.ATONTADO]:
+		if estado != E.EMBISTE:
+			_fase += delta * v * (0.35 if estado == E.NORMAL else 0.0)
+		p = A.bestia(_fase * 0.8, v, t if estado in [E.GOLPE1, E.GOLPE2, E.GOLPE3, E.GIRA] else 9.0, not piso)
+		if estado == E.AVISO: # ruge con la cabeza en alto
+			p.torso = Vector3(13, 5.0 * sin(t * 40.0), 0)
+			p.cabeza = Vector3(10, 0, 0)
+		pegar_piso = piso
+	elif rol.has("zombi") and estado == E.NORMAL and piso: # los brazos para adelante
+		p = p.duplicate()
+		p.brazo_i = Vector3(84 + 7.0 * sin(_fase), 0, -5)
+		p.codo_i = Vector3(8, 0, 0)
+		p.brazo_d = Vector3(76 + 7.0 * cos(_fase * 0.8), 0, 5)
+		p.codo_d = Vector3(14, 0, 0)
+		p.torso = Vector3(-14, 0, 9.0 * sin(_fase * 0.5))
+		p.cabeza = Vector3(6, 0, 16)
 	if _dolor > 0.0 and estado == E.NORMAL:
 		p = p.duplicate()
 		p.torso = p.get("torso", Vector3.ZERO) + Vector3(16, 14, 0) * _dolor
@@ -1580,7 +1615,7 @@ func _animar_bici(a: Dictionary, delta: float) -> void:
 		_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	else:
 		for s in [["i", -0.26], ["d", 0.26]]:
-			_cuerpo.alcanzar(s[0], b.dibujo() * Vector3(s[1], 1.06, -0.2), b.dibujo().basis * Vector3(s[1] * 3.0, -0.6, 0.3))
+			_cuerpo.alcanzar(s[0], b.dibujo() * Vector3(signf(s[1]) * b.manos.x, b.manos.y, b.manos.z), b.dibujo().basis * Vector3(s[1] * 3.0, -0.6, 0.3))
 	_cuerpo.copiar_huesos()
 
 # Sentado o parado en su asiento: la cadera y las piernas quietas, y el torso gira para donde apunta.
@@ -1612,6 +1647,31 @@ func _animar_pasajero(a: Dictionary, delta: float) -> void:
 		if tira:
 			_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	_cuerpo.copiar_huesos()
+
+# Mochila cohete: se ve solo mientras empuja.
+func _ver_mochila(delta: float) -> void:
+	if (rol.has("zombi") or rol.has("bestia")) and vivo():
+		_t_voz -= delta
+		if _t_voz <= 0.0:
+			_t_voz = randf_range(3.0, 9.0)
+			partida.sonidos.en("quejido" if rol.has("zombi") else ("rugido" if rol.has("jefe") else "chillido"), pecho())
+	if volando and not visible:
+		volando = false
+	if _mochila:
+		_mochila.visible = volando
+	if not volando:
+		return
+	if _mochila == null:
+		_mochila = Modelo.arma_unida("mochila")
+		add_child(_mochila)
+	_mochila.transform = Transform3D(Basis(Vector3.UP, rumbo), Vector3(0, 1.12, 0) + Basis(Vector3.UP, rumbo) * Vector3(0, 0, 0.27))
+	_t_llama -= delta
+	if _t_llama <= 0.0:
+		_t_llama = 0.03
+		for s in [-0.12, 0.12]:
+			partida.efectos.llama(global_position + Basis(Vector3.UP, rumbo) * Vector3(s, 0.72, 0.3), 0.45)
+		if randf() < 0.3:
+			partida.sonidos.en("propulsor", global_position)
 
 func _ver_paracaidas() -> void:
 	if not paracaidas:

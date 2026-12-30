@@ -39,6 +39,9 @@ const LISTA := {
 	"laser": preload("res://sonidos/laser.wav"),
 	"ballesta": preload("res://sonidos/ballesta.wav"),
 	"alarma": preload("res://sonidos/alarma.wav"),
+	"chillido": preload("res://sonidos/chillido.wav"),
+	"quejido": preload("res://sonidos/quejido.wav"),
+	"propulsor": preload("res://sonidos/propulsor.wav"),
 }
 # Las hace tools/musica.py. Se repiten sin corte.
 const MUSICAS := {
@@ -49,6 +52,9 @@ const MUSICAS := {
 	"ruta": preload("res://sonidos/musica_ruta.wav"),
 	"sigilo": preload("res://sonidos/musica_sigilo.wav"),
 	"fabrica": preload("res://sonidos/musica_fabrica.wav"),
+	"pueblo": preload("res://sonidos/musica_pueblo.wav"),
+	"mar": preload("res://sonidos/musica_mar.wav"),
+	"selva": preload("res://sonidos/musica_selva.wav"),
 }
 const MUSICA_DB := -13.0
 static var con_musica := true

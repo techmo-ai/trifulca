@@ -131,7 +131,7 @@ func _mapa(m, k: int) -> void:
 				mal.append(a)
 	revisar(mal.is_empty(), "%s: apariciones libres y unidas entre sí %s" % [nombre, str(mal.slice(0, 6)) if mal else ""])
 	mal = []
-	for a in m.autos:
+	for a in m.autos.filter(func(x): return not x is Nave): # esas vuelan solas
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = a._forma.shape
 		q.transform = Transform3D(Basis(Vector3.UP, a.giro_inicial), a.lugar) * a._forma.transform

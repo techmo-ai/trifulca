@@ -20,6 +20,7 @@ static func malla(tipo: String) -> MeshInstance3D:
 			"torreta": _torreta(n)
 			"buggy": _buggy(n)
 			"camion": _camion(n)
+			"halcon": _halcon(n)
 		_mallas[tipo] = Rompibles._fundir(n)
 	var m := MeshInstance3D.new()
 	m.mesh = _mallas[tipo]
@@ -374,6 +375,24 @@ static func _torreta(n: Node3D) -> void:
 	for s in [-1.0, 1.0]:
 		_c(n, Vector3(0.34, 0.6, 0.04), Vector3(0.28 * s, 1.0, -0.42), Barco.GRIS, Vector3(0, 0.35 * s, 0))
 		_barra(n, Vector3(0.08 * s, 0.95, 0.35), Vector3(0.15 * s, 0.95, 0.45), 0.03, negro)
+
+# Helicóptero de La Almirante: más grande, negro y dorado.
+static func _halcon(n: Node3D) -> void:
+	var negro := Color(0.13, 0.15, 0.22)
+	var oro := Color(0.92, 0.74, 0.25)
+	var rojo := Color(0.8, 0.14, 0.12)
+	perfil(n, [[-3.6, 0.75, 0.3], [-3.0, 0.4, 0.7], [-1.4, 0.2, 1.0], [1.6, 0.3, 1.0], [2.6, 0.9, 0.6], [2.6, 1.9, 0.5], [1.6, 2.4, 0.8], [-1.0, 2.4, 0.86], [-2.2, 1.9, 0.8], [-3.2, 1.15, 0.5]], negro)
+	perfil(n, [[-3.24, 1.12, 0.52], [-2.24, 1.88, 0.82], [-1.3, 2.3, 0.87], [-1.1, 1.4, 1.0], [-2.2, 1.0, 0.9]], Color(0.75, 0.25, 0.2))
+	perfil(n, [[2.4, 1.1, 0.3], [2.4, 1.85, 0.3], [6.4, 1.95, 0.12], [6.4, 1.6, 0.12]], negro)
+	perfil(n, [[5.7, 1.8, 0.07], [6.2, 3.4, 0.07], [6.9, 3.4, 0.07], [6.6, 1.7, 0.07]], rojo)
+	_c(n, Vector3(2.6, 0.08, 0.7), Vector3(0, 1.8, 5.9), oro)
+	_barra(n, Vector3(0, 2.4, 0), Vector3(0, 2.8, 0), 0.12, negro, 6)
+	for s in [-1.0, 1.0]:
+		_c(n, Vector3(0.04, 0.16, 4.2), Vector3(1.01 * s, 1.0, 0.0), oro)
+		_c(n, Vector3(1.1, 0.1, 0.9), Vector3(1.35 * s, 0.9, 0.2), negro.lightened(0.12))
+		_barra(n, Vector3(1.0 * s, 0.0, -2.2), Vector3(1.0 * s, 0.0, 2.0), 0.07, oro)
+		_c(n, Vector3(0.5, 0.5, 0.03), Vector3(0.0, 1.25, 0.0) + Vector3(1.02 * s, 0.2, 1.2), rojo, Vector3(0, PI / 2, PI / 4))
+		_barra(n, Vector3(0.3 * s, 0.3, -2.4), Vector3(0.3 * s, 0.3, -3.9), 0.06, Color(0.5, 0.52, 0.56))
 
 static func _hacer_rotor(n: Node3D) -> void:
 	var negro := Color(0.12, 0.13, 0.13)

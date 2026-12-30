@@ -7,6 +7,7 @@ const VEL_BICI := 14.0
 const SALTO_BICI := 9.6 # casi 2 metros
 var veloz_bici := VEL_BICI
 var fuerza_bici := 9.0
+var manos := Vector3(0.26, 1.06, -0.2)
 var willy := 0.0
 var fase := 0.0
 var _quiere_willy := false
