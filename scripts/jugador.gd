@@ -75,7 +75,7 @@ func _physics_process(_delta: float) -> void:
 	p.mover = ejes
 	p.freno = libre and Input.is_physical_key_pressed(KEY_SPACE)
 	p.agachar = libre and Input.is_physical_key_pressed(KEY_CTRL)
-	var vuela := p.auto is Helicoptero
+	var vuela := p.pilotea()
 	if p.adentro() and not vuela:
 		p.atacar = false
 		return
@@ -90,7 +90,10 @@ func _physics_process(_delta: float) -> void:
 	var inicio := desde + frente * maxf(0.0, ((p.auto as Helicoptero).canon() - desde).dot(frente) if vuela else (p.pecho() - desde).dot(frente))
 	var q := PhysicsRayQueryParameters3D.create(inicio, desde + frente * camara.far, 1 | 2 | 4, [p.get_rid()])
 	if p.auto:
-		q.exclude = [p.get_rid(), p.auto.get_rid()]
+		var sin: Array[RID] = [p.auto.get_rid()]
+		for o in p.auto.ocupantes():
+			sin.append(o.get_rid())
+		q.exclude = sin
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	p.punto_mira = r.position if r else q.to
 
@@ -126,7 +129,7 @@ func _process(delta: float) -> void:
 	var mirada: Basis
 	var meta := 3.6
 	var hombro := 0.55
-	if p.auto is Helicoptero:
+	if p.pilotea():
 		centro = p.auto.global_position + Vector3.UP * 4.4
 		meta = 11.0
 		hombro = 0.0
@@ -134,6 +137,15 @@ func _process(delta: float) -> void:
 		centro = p.global_position + Vector3.UP * 1.9
 		meta = 4.6
 		hombro = 0.6
+	elif p.pasajero() and p.auto is Helicoptero: # corrida para afuera y bien cerca: si no, el fuselaje taparía todo
+		var lado := signf(p.auto.to_local(p.global_position).x)
+		centro = p.global_position + Vector3.UP * 2.25 + p.auto.global_basis.x * lado * 0.95
+		meta = 1.1
+		hombro = 0.35
+	elif p.pasajero():
+		centro = p.global_position + Vector3.UP * 1.95
+		meta = 4.8
+		hombro = 0.7
 	elif p.auto:
 		p.giro = lerp_angle(p.giro, p.auto.rumbo, minf(1.0, 4.0 * delta))
 		p.inclinacion = lerpf(p.inclinacion, -0.22, minf(1.0, 4.0 * delta))

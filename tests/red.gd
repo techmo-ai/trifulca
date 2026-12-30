@@ -100,9 +100,12 @@ func _servidor() -> void:
 	R.empujar(movida, Vector3(4, 0, 0))
 	limite = 26.0
 	var bici := m.autos.filter(func(a): return a is Bici)[0] as Bici
+	var paseo := false
 	var manejo := false
 	var pedaleo := false
 	var salto := false
+	var camion: Auto
+	var bot: Peleador
 	while m.red._lugar_de.size() > 0 and limite > 0.0:
 		manejo = manejo or (m.auto.conductor == ana and m.auto.rapidez > 5.0)
 		if manejo and not pedaleo and ana.auto == null:
@@ -119,6 +122,20 @@ func _servidor() -> void:
 				if b is Bot:
 					b.process_mode = Node.PROCESS_MODE_DISABLED
 			await physics_frame
+			# Primero, de pasajera: maneja un bot del servidor
+			camion = m.autos.filter(func(a): return a.clase == Auto.Clase.MILITAR)[0]
+			bot = m.peleadores.filter(func(p): return p.activo and not m.red.es_humano(m.peleadores.find(p)))[0]
+			bot.aparecer(camion.global_position + Vector3(0, 0, 2.5))
+			camion.subir(bot)
+			bot.mover = Vector2(0, 0.4)
+			camion.global_position = Vector3(-16.5, 0.1, 24)
+			ana.aparecer(Vector3(-17, 0.1, 26.5))
+		if camion and ana.auto == camion:
+			paseo = true
+		elif paseo and camion.conductor:
+			camion.vaciar()
+			bot.mover = Vector2.ZERO
+			camion.global_position = Vector3(-60, 0.2, 40)
 			ana.aparecer(Vector3(-19, 0.1, 21))
 		await espera(0.05)
 		limite -= 0.05
@@ -291,7 +308,23 @@ func _cliente() -> void:
 			limite -= 0.02
 		yo.agachar = false
 		revisar(m.numero_mapa == 5 and m.autos.size() == 13, "pasa a la base militar con sus %d vehículos" % m.autos.size())
-		await espera(1.0)
+		await espera(0.7)
+		yo.pide_auto = true
+		await espera(0.8)
+		var camion := yo.auto
+		revisar(yo.pasajero() and yo.visible and camion.conductor != null and not camion.conductor.visible, "sube de pasajera con otro que maneja")
+		if camion:
+			revisar(yo.global_position.distance_to(camion.asiento(yo)) < 0.1 and yo.global_position.y > camion.global_position.y + 0.2, "va en su asiento")
+			yo.punto_mira = yo.pecho() + Vector3(20, 3, 0)
+			var balas_antes := yo.balas[yo.arma]
+			yo.atacar = true
+			await espera(0.4)
+			yo.atacar = false
+			revisar(yo.balas[yo.arma] < balas_antes or Armas.LISTA[yo.arma].melee, "y dispara desde ahí (%d balas menos)" % (balas_antes - yo.balas[yo.arma]))
+			yo.pide_auto = true
+			await espera(0.6)
+			revisar(yo.auto == null, "se baja del vehículo")
+		await espera(0.4)
 		yo.pide_auto = true
 		await espera(0.4)
 		revisar(yo.auto is Helicoptero and not yo.visible, "sube al helicóptero")

@@ -155,8 +155,7 @@ func cambiar_lugar(i: int, estilo: String, equipo: int) -> void:
 # Los vehículos del mapa, en el mismo orden en todas las PCs.
 func _armar_vehiculos() -> void:
 	for a in autos:
-		if a.conductor:
-			a.bajar()
+		a.vaciar()
 		a.free()
 	autos.clear()
 	auto = null
@@ -315,8 +314,7 @@ func guardar_opciones() -> void:
 func poner_mapa(i: int) -> void:
 	numero_mapa = clampi(i, 0, Mapa.LISTA.size() - 1)
 	for a in autos:
-		if a.conductor:
-			a.bajar()
+		a.vaciar()
 	if mapa:
 		mapa.free()
 	mapa = Mapa.crear(numero_mapa)
@@ -457,7 +455,7 @@ func dolor(victima: Peleador, autor: Peleador) -> void:
 # E: baja del auto, cambia de arma o sube al auto.
 func usar(p: Peleador) -> void:
 	if p.auto:
-		p.auto.bajar()
+		p.auto.bajar(p)
 		return
 	if not p.vivo():
 		return
@@ -486,8 +484,7 @@ func reiniciar() -> void:
 	tiempo = DURACION
 	terminada = false
 	for a in autos:
-		if a.conductor:
-			a.bajar()
+		a.vaciar()
 		a.reponer()
 	rompibles.reiniciar()
 	if red.modo == Red.Modo.SERVIDOR:

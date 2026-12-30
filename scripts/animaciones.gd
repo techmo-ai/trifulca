@@ -45,6 +45,15 @@ const SUBIENDO := {"alto": 0.9, "pie_plano": 0.0, "torso": Vector3(-52, 0, 0), "
 
 const PARACAIDAS := {"alto": 1.0, "pie_plano": 0.0, "torso": Vector3(-4, 0, 0), "cabeza": Vector3(-6, 0, 0), "pierna_i": Vector3(24, 0, -7), "rodilla_i": Vector3(-34, 0, 0), "pierna_d": Vector3(10, 0, 7), "rodilla_d": Vector3(-46, 0, 0), "brazo_i": Vector3(150, 0, -26), "codo_i": Vector3(24, 0, 0), "brazo_d": Vector3(150, 0, 26), "codo_d": Vector3(24, 0, 0)}
 
+# Piernas de los pasajeros, y brazos cuando no llevan arma de fuego.
+const ASIENTOS := {
+	"manubrio": {"pie_plano": 0.4, "pierna_i": Vector3(64, 0, -7), "rodilla_i": Vector3(-62, 0, 0), "pierna_d": Vector3(64, 0, 7), "rodilla_d": Vector3(-62, 0, 0), "brazo_i": Vector3(30, 0, -14), "codo_i": Vector3(40, 0, 0), "brazo_d": Vector3(30, 0, 14), "codo_d": Vector3(40, 0, 0)},
+	"hombros": {"pie_plano": 0.3, "pierna_i": Vector3(82, 0, -9), "rodilla_i": Vector3(-92, 0, 0), "pierna_d": Vector3(82, 0, 9), "rodilla_d": Vector3(-92, 0, 0), "brazo_i": Vector3(36, 0, -12), "codo_i": Vector3(54, 0, 0), "brazo_d": Vector3(36, 0, 12), "codo_d": Vector3(54, 0, 0)},
+	"ventana": {"pie_plano": 0.4, "pierna_i": Vector3(76, 0, 0), "rodilla_i": Vector3(-80, 0, 0), "pierna_d": Vector3(76, 0, 0), "rodilla_d": Vector3(-80, 0, 0), "brazo_i": Vector3(30, 0, -14), "codo_i": Vector3(50, 0, 0), "brazo_d": Vector3(30, 0, 14), "codo_d": Vector3(50, 0, 0)},
+	"techo": {"pierna_i": Vector3(4, 0, -4), "rodilla_i": Vector3(-6, 0, 0), "pierna_d": Vector3(4, 0, 4), "rodilla_d": Vector3(-6, 0, 0), "brazo_i": Vector3(34, 0, -14), "codo_i": Vector3(60, 0, 0), "brazo_d": Vector3(34, 0, 14), "codo_d": Vector3(60, 0, 0)},
+	"puerta": {"pie_plano": 0.6, "pierna_i": Vector3(74, 0, -6), "rodilla_i": Vector3(-58, 0, 0), "pierna_d": Vector3(68, 0, 6), "rodilla_d": Vector3(-70, 0, 0), "brazo_i": Vector3(34, 0, -14), "codo_i": Vector3(50, 0, 0), "brazo_d": Vector3(34, 0, 14), "codo_d": Vector3(50, 0, 0)},
+}
+
 static func pedalear(f: float) -> Dictionary:
 	return {"alto": 1.27, "pie_plano": 0.6, "torso": Vector3(-34, 0, 0), "cabeza": Vector3(24, 0, 0),
 		"pierna_i": Vector3(48 + 24 * sin(f), 0, -5), "rodilla_i": Vector3(-62 - 26 * sin(f + 0.9), 0, 0),

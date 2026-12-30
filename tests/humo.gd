@@ -548,6 +548,126 @@ func _novedades(m, yo, otro) -> void:
 	m.reiniciar()
 	m.pausar_bots(true)
 
+# Varios en un mismo vehículo, disparando todos.
+func _pasajeros(m, yo, otro) -> void:
+	m.pausar_bots(true)
+	m.reiniciar()
+	var p := [] # cuatro que viajan, y un blanco
+	var estaban := []
+	for k in 6:
+		estaban.append(m.peleadores[k].activo)
+		m.peleadores[k].poner_activo(true)
+		if k != 1:
+			p.append(m.peleadores[k])
+	for q in m.peleadores:
+		q.aparecer(Vector3(-28, 0.1, 28))
+	m.mapa.vehiculos = [[Auto.Clase.BICI, Vector3(0, 0.1, 20), 0.0], [Auto.Clase.HELICOPTERO, Vector3(24, 0.1, 20), 0.0]]
+	m._armar_vehiculos()
+	var bici: Auto = m.autos[1]
+	var heli: Helicoptero = m.autos[2]
+	var auto: Auto = m.auto
+	for caso in [[bici, 3], [auto, 4], [heli, 5]]:
+		var v: Auto = caso[0]
+		for k in caso[1]:
+			p[k].aparecer(v.global_position + Vector3(2.0, 0, 0))
+			p[k].recibir_arma(Armas.RIFLE, 30, 60, true)
+			p[k].giro = 0.0
+		await cuadros(3)
+		for k in caso[1]:
+			m.usar(p[k])
+		revisar(v.conductor == p[0] and v.ocupantes().size() == caso[1] and p.slice(1, caso[1]).all(func(q): return q.auto == v and q.visible), "suben %d (%s) y se ve a los pasajeros" % [caso[1], v.nombre])
+		if caso[1] < 5:
+			p[caso[1]].aparecer(v.global_position + Vector3(2.0, 0, 0))
+			m.usar(p[caso[1]])
+			revisar(p[caso[1]].auto == null, "completo no deja subir a otro (%s)" % v.nombre)
+			p[caso[1]].aparecer(Vector3(-28, 0.1, 28))
+		p[0].mover = Vector2(0, 1) if v != heli else Vector2.ZERO
+		p[0].freno = v == heli
+		await cuadros(100 if v == heli else 40)
+		p[0].mover = Vector2.ZERO
+		p[0].freno = false
+		revisar(p.slice(1, caso[1]).all(func(q): return q.global_position.distance_to(v.global_position) < 2.2) and v.global_position.distance_to(v.lugar) > 2.0, "viajan con el vehículo (%s)" % v.nombre)
+		for k in caso[1]:
+			if k == 0 and v.cerrado:
+				continue # el que maneja, no dispara; el piloto usa la minigun
+			for q in p:
+				q.proteccion = 0.0
+			otro.aparecer(v.global_position + Vector3(0, 0.3 if v != heli else -v.global_position.y + 0.1, -7))
+			otro.proteccion = 0.0
+			p[k].espera_ataque = 0.0
+			p[k].punto_mira = otro.pecho()
+			p[k].atacar = true
+			for i in 20:
+				p[k].punto_mira = otro.pecho()
+				await physics_frame
+			p[k].atacar = false
+			revisar(otro.vida < 100, "el número %d le pega a un rival desde el vehículo (%s, vida %d)" % [k + 1, v.nombre, otro.vida])
+		revisar(p.slice(0, caso[1]).all(func(q): return q.vida == 100 and q.auto == v) and v.vida == v.VIDA_MAX, "y no se lastiman entre ellos ni al vehículo (%s)" % v.nombre)
+		if v == bici: # el misil de un pasajero no explota contra los suyos
+			otro.aparecer(Vector3(-28, 0.1, 28))
+			p[1].recibir_arma(Armas.BAZOOCA, 1, 0, true)
+			p[1].punto_mira = v.global_position + Vector3(0, 9, 30)
+			p[1].atacar = true
+			await cuadros(12)
+			p[1].atacar = false
+			revisar(p.slice(0, 3).all(func(q): return q.vida == 100), "tira la bazooca por encima de los otros sin volarlos")
+			m.misiles.reiniciar()
+		# A un pasajero sí le pueden dar
+		p[1].danar(30, Vector3.ZERO, otro)
+		revisar(p[1].vida == 70 and p[1].auto == v, "a un pasajero le pueden dar (%s)" % v.nombre)
+		if v == heli:
+			m.usar(p[1])
+			revisar(p[1].auto == null and p[1].paracaidas and not heli.cayendo, "un pasajero salta en paracaídas y el helicóptero sigue")
+			m.usar(p[0])
+			revisar(p[0].paracaidas and not heli.cayendo and heli.conductor == p[2] and not p[2].visible, "si salta el piloto, un pasajero toma los mandos")
+			heli.danar(9999, otro)
+			revisar(heli.cayendo, "derribado, cae con los que quedan")
+			var tics := 0
+			while heli.cayendo and tics < 600:
+				await physics_frame
+				tics += 1
+			revisar(p.slice(2, 5).all(func(q): return not q.vivo()), "los que no saltaron mueren al estrellarse")
+			continue
+		m.usar(p[0])
+		revisar(p[0].auto == null and v.conductor == p[1] and p[1].visible == not v.cerrado, "si baja el que maneja, sigue un pasajero (%s)" % v.nombre)
+		if v == auto:
+			v.danar(9999, otro)
+			revisar(v.ocupantes().is_empty() and p[1].visible, "al explotar el auto quedan todos afuera")
+		else:
+			v.vaciar()
+			revisar(v.ocupantes().is_empty() and p.all(func(q): return q.auto == null), "bajan todos (%s)" % v.nombre)
+		for q in p:
+			q.aparecer(Vector3(-28, 0.1, 28))
+	# Por equipos: solo suben compañeros, y los bots amigos acompañan
+	m.reiniciar()
+	m.con_equipos = true
+	for q in m.peleadores:
+		q.aparecer(Vector3(-28, 0.1, 28))
+	var eran: Array = m.peleadores.map(func(q): return q.equipo)
+	for q in m.peleadores:
+		q.equipo = 1
+	otro.equipo = 2
+	yo.aparecer(auto.global_position + Vector3(2, 0, 0))
+	otro.aparecer(auto.global_position + Vector3(-2, 0, 0))
+	m.usar(yo)
+	m.usar(otro)
+	revisar(auto.conductor == yo and otro.auto == null, "un rival no puede subirse con el otro equipo")
+	p[1].aparecer(auto.global_position + Vector3(2, 0, 1))
+	var b: Bot = m._bots[m.peleadores.find(p[1])]
+	b._acompanar()
+	revisar(p[1].auto == auto, "un bot compañero se sube a acompañar")
+	auto.bajar(yo)
+	b._acompanar()
+	revisar(auto.ocupantes().is_empty(), "y baja si se queda sin quien maneje")
+	m.con_equipos = false
+	for k in m.peleadores.size():
+		m.peleadores[k].equipo = eran[k]
+	for k in 6:
+		m.peleadores[k].poner_activo(estaban[k])
+	m.poner_mapa(0)
+	m.reiniciar()
+	m.pausar_bots(true)
+
 func _initialize() -> void:
 	_correr()
 
@@ -1101,6 +1221,7 @@ func _correr() -> void:
 	await _pelea(m, yo, otro)
 	await _vehiculos(m, yo, otro)
 	await _novedades(m, yo, otro)
+	await _pasajeros(m, yo, otro)
 	# Combate automático entre los 4
 	m.prueba.duracion = 25.0
 	m._empezar_prueba()

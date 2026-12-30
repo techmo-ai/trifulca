@@ -16,6 +16,8 @@ func _armar() -> void:
 	VIDA_MAX = 420
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	masa = 1.4
+	# Sentados en las puertas, con los pies para afuera
+	asientos = [[Vector3(0.98, 0.72, -0.5), -PI / 2, "puerta"], [Vector3(-0.98, 0.72, -0.5), PI / 2, "puerta"], [Vector3(0.98, 0.72, 1.0), -PI / 2, "puerta"], [Vector3(-0.98, 0.72, 1.0), PI / 2, "puerta"]]
 	_forma.shape.size = Vector3(1.8, 2.12, 4.2)
 	_forma.position = Vector3(0, 1.07, -0.2)
 	ruedas = []
@@ -70,29 +72,31 @@ func altura() -> float:
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 80.0, 1 | 4, [get_rid()]))
 	return global_position.y - r.position.y if r else 80.0
 
-func bajar() -> void:
-	var p := conductor
+func bajar(p: Peleador = null) -> void:
+	if p == null:
+		p = conductor
 	if altura() < 4.0:
-		super()
+		super(p)
 		return
-	conductor = null
-	p.auto = null
-	p.global_position = global_transform * Vector3(-2.4, -0.4, 0)
+	var lado := 1.0 if to_local(asiento(p)).x > 0.1 else -1.0
+	_dejar(p)
+	p.global_position = global_transform * Vector3(2.4 * lado, -0.4, 0)
 	p.velocity = velocity * 0.4 + Vector3.UP * 2.0
 	p._pico = p.global_position.y
 	p.paracaidas = true
 	p.activar(true)
-	if not cayendo: # sin piloto, se viene abajo
+	if conductor == null and not cayendo: # sin nadie que lo maneje, se viene abajo
 		_caer()
 
 func _reventar(autor: Peleador) -> void:
-	var p := conductor
+	var todos := ocupantes()
 	cayendo = false
 	super(ultimo if ultimo else autor)
-	if p and p.vivo(): # se estrelló con el piloto adentro
-		p.paracaidas = false
-		p.proteccion = 0.0
-		p.danar(999, Vector3.UP * 5.0, ultimo, "explosion")
+	for p in todos: # se estrelló con ellos adentro
+		if p.vivo():
+			p.paracaidas = false
+			p.proteccion = 0.0
+			p.danar(999, Vector3.UP * 5.0, ultimo, "explosion")
 
 # Al caer es la explosión más grande del juego.
 func _estallar(autor: Peleador) -> void:

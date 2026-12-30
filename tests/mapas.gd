@@ -114,7 +114,8 @@ func _mapa(m, k: int) -> void:
 		q.collision_mask = 1
 		var abajo := PhysicsRayQueryParameters3D.create(a.lugar + Vector3.UP * 0.3, a.lugar + Vector3.DOWN * 0.8, 1)
 		var c: PackedVector3Array = m.rutas.camino(ap[0], a.lugar)
-		if m.get_world_3d().direct_space_state.intersect_shape(q, 1) or m.get_world_3d().direct_space_state.intersect_ray(abajo).is_empty() or c.is_empty() or c[-1].distance_to(a.lugar) > 4.0:
+		var saltando: bool = m.mapa.recorridos.any(func(r): return r[-1].distance_to(a.lugar) < 12.0) # se llega solo por los saltos, que se prueban más abajo
+		if m.get_world_3d().direct_space_state.intersect_shape(q, 1) or m.get_world_3d().direct_space_state.intersect_ray(abajo).is_empty() or not (saltando or c and c[-1].distance_to(a.lugar) < 4.0):
 			mal.append([a.nombre, a.lugar])
 	revisar(mal.is_empty(), "%s: %d vehículos libres, apoyados y alcanzables %s" % [nombre, m.autos.size(), str(mal) if mal else ""])
 	mal = []

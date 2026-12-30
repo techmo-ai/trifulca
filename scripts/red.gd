@@ -4,11 +4,11 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 9
+const PROTOCOLO := 10
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
-const POR_AUTO := 13
+const POR_AUTO := 14
 const GENERAL := 3 # tiempo, terminada y mapa
 const POR_MISIL := 8
 const TIRON := 2.5 # error en metros a partir del cual se corrige de golpe
@@ -113,6 +113,7 @@ func salir(motivo := "") -> void:
 			p.externo = false
 		for a in partida.autos:
 			a.conductor = null
+			a.pasajeros.fill(null)
 			a.set_physics_process(true)
 		partida.jugador.set_physics_process(true)
 		partida.nombres_iniciales()
@@ -145,7 +146,7 @@ func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 	_datos[id] = {"cola": [], "credito": 4.0, "seq": 0, "saltos": 0, "rodadas": 0, "recargas": 0, "autos": 0, "soltadas": 0}
 	var p := partida.peleadores[lugar]
 	if p.auto:
-		p.auto.bajar()
+		p.auto.bajar(p)
 	p.nombre = limpiar_nombre(nombre)
 	p.poner_estilo(estilo)
 	p.externo = true
@@ -177,7 +178,7 @@ func _se_fue(id: int) -> void:
 	partida.avisar("%s salió de la partida" % p.nombre, 3.0)
 	print("Salió %s" % p.nombre)
 	if p.auto:
-		p.auto.bajar()
+		p.auto.bajar(p)
 	p.externo = false
 	p.soltar_ordenes()
 	partida.vestir(i)
@@ -267,12 +268,12 @@ func ataque(i: int, desde: Vector3, hasta: PackedVector3Array) -> void:
 	var p := partida.peleadores[i]
 	var a := Armas.LISTA[p.arma]
 	for fin in hasta:
-		if a.has("fuego") and not p.auto is Helicoptero:
+		if a.has("fuego") and not p.pilotea():
 			partida.efectos.fuego(desde, fin)
 		else:
 			partida.efectos.disparo(desde, fin)
 	p._t_tiro = 0.0
-	partida.sonidos.en("minigun" if p.auto is Helicoptero else ("pistola" if a.melee else a.sonido), desde)
+	partida.sonidos.en("minigun" if p.pilotea() else ("pistola" if a.melee else a.sonido), desde)
 
 @rpc("authority", "unreliable")
 func golpe(pos: Vector3, fuerte: bool) -> void:
@@ -496,11 +497,18 @@ func _mandar_foto() -> void:
 	for a in partida.autos:
 		var x := a.global_position
 		var q := a.global_basis.orthonormalized().get_rotation_quaternion()
-		f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor), a.vida, a.marcas(), a.doblar])
+		f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor), a.vida, a.marcas(), a.doblar, _pasajeros(a)])
 	f.append_array(partida.misiles.empaquetar())
 	var t := _tic / float(Engine.physics_ticks_per_second)
 	for id in _lugar_de:
 		foto.rpc_id(id, t, _datos[id].seq, f)
+
+# Hasta cuatro pasajeros en un solo número.
+func _pasajeros(a: Auto) -> int:
+	var n := 0
+	for s in range(a.pasajeros.size() - 1, -1, -1):
+		n = n * 16 + partida.peleadores.find(a.pasajeros[s]) + 1
+	return n
 
 @rpc("authority", "unreliable_ordered")
 func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
@@ -526,6 +534,13 @@ func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
 		a.conductor = partida.peleadores[i] if i >= 0 and i < partida.peleadores.size() else null
 		if a.conductor:
 			maneja[i] = a
+		var van := int(f[n + 13])
+		for s in a.pasajeros.size():
+			var q := van % 16 - 1
+			van /= 16
+			a.pasajeros[s] = partida.peleadores[q] if q >= 0 and q < partida.peleadores.size() else null
+			if a.pasajeros[s]:
+				maneja[q] = a
 		a.vida = int(f[n + 10])
 		a.poner_marcas(int(f[n + 11]))
 		a.doblar = f[n + 12]

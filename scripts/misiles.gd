@@ -41,7 +41,7 @@ func lanzar(autor: Peleador, pos: Vector3, dir: Vector3, granada := false) -> vo
 	if lista.size() >= MAX:
 		return
 	_id = (_id + 1) % 10000
-	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0})
+	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0, "sin": [autor.auto.get_rid()] if autor.auto else []})
 
 func _physics_process(delta: float) -> void:
 	if partida.red.es_cliente():
@@ -59,7 +59,7 @@ func _physics_process(delta: float) -> void:
 func _rebotar(m: Dictionary, delta: float) -> void:
 	m.vel.y -= GRANADA_CAE * delta
 	var fin: Vector3 = m.pos + m.vel * delta
-	var r := _choque(m.pos, fin)
+	var r := _choque(m.pos, fin, m.sin)
 	if r:
 		fin = r.position + r.normal * 0.06
 		if r.collider is Auto:
@@ -87,7 +87,7 @@ func _volar(m: Dictionary, delta: float) -> void:
 	# Se bambolea un poco: la bazooca no es un arma de precisión.
 	var dir: Vector3 = (m.dir + Vector3(sin(m.t * 17.0 + m.id), cos(m.t * 13.0 + m.id) * 0.6, cos(m.t * 15.0 + m.id * 2.0)) * 0.018).normalized()
 	var fin: Vector3 = m.pos + dir * RAPIDO * delta
-	var r := _choque(m.pos, fin)
+	var r := _choque(m.pos, fin, m.sin)
 	if r:
 		fin = r.position
 	var tocado: Peleador = null
@@ -131,7 +131,7 @@ func _llevar(m: Dictionary, delta: float) -> void:
 		elif ang > 0.001:
 			m.dir = m.dir.slerp(meta, minf(1.0, GIRO * delta / ang)).normalized()
 	var paso: Vector3 = m.dir * LLEVADO * delta
-	var r := _choque(m.pos, m.pos + paso + m.dir * 0.7)
+	var r := _choque(m.pos, m.pos + paso + m.dir * 0.7, m.sin)
 	m.pos += paso
 	o.global_position = m.pos + m.dir * 0.4 + Vector3.DOWN * 0.95
 	o.velocity = m.dir * LLEVADO
@@ -144,8 +144,9 @@ func _llevar(m: Dictionary, delta: float) -> void:
 	if choca:
 		_explotar(m, r.get("collider") as Auto)
 
-func _choque(desde: Vector3, hasta: Vector3) -> Dictionary:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hasta, 1 | 4))
+# sin: el vehículo desde el que se tiró, que no lo frena
+func _choque(desde: Vector3, hasta: Vector3, sin: Array) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hasta, 1 | 4, sin))
 
 func _explotar(m: Dictionary, contra: Auto = null) -> void:
 	lista.erase(m)
