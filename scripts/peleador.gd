@@ -857,6 +857,11 @@ func _pegar() -> void:
 		# El último hachazo gira y pega para todos lados
 		if d.length() > a.alcance or (estado != E.HACHA3 and d.length() > 0.9 and _dir.dot(d.normalized()) < 0.35) or not _llega(o):
 			continue
+		if o._le_gana(self):
+			partida.golpe(o.pecho(), false)
+			if a.prioridad > 0:
+				partida.sonar("metal", o.pecho())
+			continue
 		var tapado := o.bloqueando() and _dir.dot(Basis(Vector3.UP, o.giro) * Vector3.FORWARD) < 0.0
 		var fuerte := tira or arma in [Armas.BATE, Armas.HACHA]
 		if o.danar(dano, _dir * (4.0 if fuerte else 1.5), self, "melee", M.CORTE if filo else -1):
@@ -867,6 +872,15 @@ func _pegar() -> void:
 						o.derribar(_dir * 6.5 + Vector3.UP * 4.0)
 					else:
 						o.imponer(E.GOLPEADO, _dir * (5.0 if fuerte else 2.2))
+
+# Ya está tirando su golpe contra q, con un arma más fuerte: el de q no lo lastima ni lo corta.
+# Después de pegar, o si erra, queda abierto como cualquiera.
+func _le_gana(q: Peleador) -> bool:
+	if not COMBO.has(estado) or _hecho or Armas.LISTA[arma].prioridad <= Armas.LISTA[q.arma].prioridad:
+		return false
+	var d := q.global_position - global_position
+	d.y = 0
+	return d.length() < Armas.LISTA[arma].alcance + 0.4 and (estado == E.HACHA3 or d.length() < 0.9 or _dir.dot(d.normalized()) > 0.35)
 
 func _llega(o: Peleador) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(pecho(), o.pecho(), 1)
