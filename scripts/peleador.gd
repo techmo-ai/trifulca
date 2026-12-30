@@ -32,6 +32,7 @@ var giro := 0.0
 var inclinacion := 0.0
 var punto_mira := Vector3.ZERO
 # Estado
+var primera := false # el jugador local está mirando desde sus ojos
 var externo := false # lo mueve la red, no su propio _physics_process
 var vida := VIDA_MAX
 var bajas := 0
@@ -96,6 +97,13 @@ func vivo() -> bool:
 
 func pecho() -> Vector3:
 	return global_position + Vector3(0, 0.5 if en_piso() else 1.2, 0)
+
+func ojo() -> Vector3:
+	return global_position + Vector3(0, 1.62, 0)
+
+# Apunta con la mira del arma: tiro exacto desde el ojo.
+func en_mira() -> bool:
+	return apuntar and estado == E.NORMAL and auto == null and not Armas.LISTA[arma].melee
 
 func en_piso() -> bool:
 	return estado in [E.CAIDO, E.AGARRADO, E.AGARRE, E.MUERTO] and t_estado > 0.3 and t_estado < 0.95
@@ -525,19 +533,47 @@ func _disparar(a: Dictionary) -> void:
 	balas[arma] -= 1
 	espera_ataque = a.cadencia
 	_t_tiro = 0.0
-	var origen := pecho() + Basis(Vector3.UP, giro) * Vector3(0.18, 0.12, -0.75)
-	var hacia := (punto_mira - pecho()).normalized()
-	var disp: float = a.dispersion * (0.5 if apuntar else 1.4)
-	hacia = (hacia + Vector3(randfn(0, disp), randfn(0, disp), randfn(0, disp))).normalized()
-	# El rayo nace en el pecho para no disparar a través de paredes pegadas al arma.
-	var q := PhysicsRayQueryParameters3D.create(pecho(), pecho() + hacia * a.alcance, 1 | 2 | 4, [get_rid()])
+	var persona := partida.es_persona(self)
+	var desde := pecho()
+	var hacia := (punto_mira - desde).normalized()
+	var origen := desde + Basis(Vector3.UP, giro) * Vector3(0.18, 0.12, -0.75)
+	var disp: float = a.dispersion
+	var ayuda := 0.18 if persona else 0.0 # metros que se le perdonan a la puntería
+	if en_mira():
+		var vista := Basis.from_euler(Vector3(inclinacion, giro, 0))
+		desde = ojo()
+		hacia = vista * Vector3.FORWARD
+		if primera:
+			# El trazo nace lejos del ojo, para no tapar la mira.
+			origen = desde + vista * (Vector3(0, -0.4, -9.0) if a.get("telescopica", false) else Vector3(0, -0.16, -3.0))
+		disp = 0.0
+		ayuda = 0.07
+	if disp > 0.0:
+		hacia = (hacia + Vector3(randfn(0, disp), randfn(0, disp), randfn(0, disp))).normalized()
+	var q := PhysicsRayQueryParameters3D.create(desde, desde + hacia * a.alcance, 1 | 4)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	var fin: Vector3 = r.position if r else q.to
+	# A los rivales se les apunta donde el tirador los ve, no donde ya están en el servidor.
+	var victima: Peleador = null
+	var cabeza := false
+	for o in partida.peleadores:
+		if o == self or not o.vivo() or o.auto:
+			continue
+		var pie := partida.red.posicion_vista(self, o)
+		var alto := 0.4 if o.en_piso() else 1.55
+		var c := Geometry3D.get_closest_points_between_segments(desde, fin, pie + Vector3.UP * 0.3, pie + Vector3.UP * alto)
+		if c[0].distance_to(c[1]) < 0.36 + ayuda:
+			victima = o
+			fin = c[0]
+			cabeza = persona and en_mira() and c[0].y - pie.y > 1.45 and not o.en_piso()
+	if desde.distance_to(fin) < desde.distance_to(origen) + 1.0:
+		origen = desde.lerp(fin, 0.6)
 	partida.efectos.disparo(origen, fin)
 	partida.sonidos.en(a.sonido, origen)
 	partida.red.difundir_ataque(self, origen, fin)
-	if r and r.collider is Peleador:
-		r.collider.danar(a.dano, hacia * a.empuje, self)
+	if victima:
+		if victima.danar(roundi(a.dano * (1.6 if cabeza else 1.0)), hacia * a.empuje, self):
+			partida.acierto(self, cabeza, not victima.vivo())
 	elif r and r.collider is Auto:
 		if r.collider.conductor:
 			r.collider.conductor.danar(a.dano, Vector3.ZERO, self)
@@ -566,7 +602,7 @@ func _process(delta: float) -> void:
 		_arma_vista = arma if estado != E.MUERTO else -1
 	_animar(delta)
 	# Parpadeo mientras dura la protección al reaparecer
-	_cuerpo.visible = proteccion <= 0.0 or fmod(proteccion, 0.16) > 0.05
+	_cuerpo.visible = not primera and (proteccion <= 0.0 or fmod(proteccion, 0.16) > 0.05)
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 12.0, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	_sombra.visible = not r.is_empty()

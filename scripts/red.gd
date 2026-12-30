@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 2
+const PROTOCOLO := 3
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 21
@@ -30,6 +30,8 @@ var _saltos := 0
 var _rodadas := 0
 var _recargas := 0
 var _autos := 0
+const PASADO := 0.4 # cuánto retrocede el servidor, como máximo, para juzgar un tiro
+var _pasado: Array[Dictionary] = [] # posiciones recientes: {t, pos}
 var _pidio := 0.0 # segundos desde que apretó E
 var _impuestos := 0 # último cambio de estado recibido del servidor
 var _fotos: Array[Dictionary] = []
@@ -99,6 +101,7 @@ func salir(motivo := "") -> void:
 	_yo = -1
 	_historia.clear()
 	_fotos.clear()
+	_pasado.clear()
 	if estaba:
 		for p in partida.peleadores:
 			p.auto = null
@@ -254,6 +257,45 @@ func objetos(f: PackedFloat32Array) -> void:
 	if modo == Modo.CLIENTE:
 		partida.objetos.desempaquetar(f)
 
+func avisar_acierto(tirador: int, cabeza: bool, mato: bool) -> void:
+	for id in _lugar_de:
+		if _lugar_de[id] == tirador:
+			acierto.rpc_id(id, cabeza, mato)
+
+@rpc("authority", "unreliable")
+func acierto(cabeza: bool, mato: bool) -> void:
+	partida.hud.acierto(cabeza, mato)
+
+# Dónde estaba "o" en la pantalla de quien dispara. Sin esto, online hay que tirar adelantado.
+func posicion_vista(tirador: Peleador, o: Peleador) -> Vector3:
+	if modo != Modo.SERVIDOR or _pasado.is_empty():
+		return o.global_position
+	var t := -1.0
+	for id in _lugar_de:
+		if partida.peleadores[_lugar_de[id]] == tirador:
+			t = _datos[id].get("vista", -1.0)
+	var ahora: float = _pasado.back().t
+	if t < 0.0 or t >= ahora:
+		return o.global_position
+	t = maxf(t, ahora - PASADO)
+	var i := partida.peleadores.find(o)
+	for k in range(_pasado.size() - 1, 0, -1):
+		if _pasado[k - 1].t <= t:
+			var a: Vector3 = _pasado[k - 1].pos[i]
+			var b: Vector3 = _pasado[k].pos[i]
+			if a.distance_to(b) > 2.0: # reapareció
+				return o.global_position
+			return a.lerp(b, (t - _pasado[k - 1].t) / maxf(0.001, _pasado[k].t - _pasado[k - 1].t))
+	return o.global_position
+
+func _anotar_posiciones() -> void:
+	var pos := PackedVector3Array()
+	for p in partida.peleadores:
+		pos.append(p.global_position)
+	_pasado.append({"t": _tic / float(Engine.physics_ticks_per_second), "pos": pos})
+	if _pasado.size() > 30:
+		_pasado.pop_front()
+
 func avisar_dolor(victima: int, desde: Vector3) -> void:
 	for id in _lugar_de:
 		if _lugar_de[id] == victima:
@@ -266,9 +308,9 @@ func dolor(desde: Vector3) -> void:
 # --- Órdenes: cliente -> servidor, una por tic de física ---
 
 @rpc("any_peer", "unreliable_ordered")
-func orden(seq: int, n: PackedFloat32Array, botones: int, contadores: PackedByteArray) -> void:
+func orden(seq: int, n: PackedFloat32Array, botones: int, contadores: PackedByteArray, vista: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if modo != Modo.SERVIDOR or not _datos.has(id) or n.size() != 7 or contadores.size() != 4:
+	if modo != Modo.SERVIDOR or not _datos.has(id) or n.size() != 7 or contadores.size() != 4 or not is_finite(vista):
 		return
 	for v in n:
 		if not is_finite(v) or absf(v) > 10000.0:
@@ -277,7 +319,7 @@ func orden(seq: int, n: PackedFloat32Array, botones: int, contadores: PackedByte
 	var ultima: int = cola.back().seq if cola else _datos[id].seq
 	if seq <= ultima:
 		return
-	cola.append({"seq": seq, "n": n, "botones": botones, "contadores": contadores})
+	cola.append({"seq": seq, "n": n, "botones": botones, "contadores": contadores, "vista": vista})
 	if cola.size() > 12:
 		cola.pop_front()
 
@@ -303,6 +345,7 @@ func _aplicar(p: Peleador, d: Dictionary, o: Dictionary) -> void:
 	d.recargas = c[2]
 	d.autos = c[3]
 	d.seq = o.seq
+	d.vista = o.vista
 
 func _physics_process(delta: float) -> void:
 	if _espera_conexion > 0.0:
@@ -312,6 +355,7 @@ func _physics_process(delta: float) -> void:
 			return
 	if modo == Modo.SERVIDOR:
 		_tic += 1
+		_anotar_posiciones()
 		if _tic % 2 == 0:
 			_mandar_foto()
 		for id in _datos:
@@ -340,7 +384,7 @@ func _mandar_orden() -> void:
 	p.pide_auto = false # subir y bajar lo decide el servidor
 	var m := p.punto_mira
 	var botones := int(p.correr) | int(p.atacar) << 1 | int(p.apuntar) << 2 | int(p.freno) << 3 | p.slot << 4
-	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos]))
+	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos]), _reloj - RETRASO)
 
 # --- Fotos del estado: servidor -> clientes, 30 por segundo ---
 

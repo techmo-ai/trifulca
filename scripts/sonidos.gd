@@ -14,6 +14,7 @@ const LISTA := {
 	"kill": preload("res://sonidos/kill.wav"),
 	"muerte": preload("res://sonidos/muerte.wav"),
 	"recarga": preload("res://sonidos/recarga.wav"),
+	"acierto": preload("res://sonidos/acierto.wav"),
 	"explosion": preload("res://sonidos/explosion.wav"),
 }
 var partida: Partida
@@ -30,7 +31,7 @@ var _volumen := 0
 func _ready() -> void:
 	for n in VOCES:
 		_voces.append(_voz(self))
-	for nombre in ["dano", "kill", "recarga"]:
+	for nombre in ["dano", "kill", "recarga", "acierto"]:
 		var v := AudioStreamPlayer.new()
 		v.stream = LISTA[nombre]
 		add_child(v)

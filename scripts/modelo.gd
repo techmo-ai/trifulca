@@ -81,8 +81,9 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 			for z in [0.0, 0.02, 0.04]:
 				caja(n, Vector3(0.066, 0.036, 0.008), Vector3(0, 0.11, z), metal)
 			tubo(n, 0.016, 0.016, -0.235, -0.2, 0.11, goma)
-			caja(n, Vector3(0.012, 0.025, 0.016), Vector3(0, 0.146, -0.195), goma)
-			caja(n, Vector3(0.04, 0.02, 0.016), Vector3(0, 0.143, 0.045), goma)
+			caja(n, Vector3(0.007, 0.022, 0.012), Vector3(0, 0.142, -0.2), Color(1, 0.55, 0.1))
+			for x in [-0.0135, 0.0135]:
+				caja(n, Vector3(0.011, 0.022, 0.014), Vector3(x, 0.143, 0.045), goma)
 			caja(n, Vector3(0.018, 0.012, 0.085), Vector3(0, -0.005, -0.075), metal)
 			caja(n, Vector3(0.018, 0.05, 0.012), Vector3(0, 0.018, -0.115), metal)
 		"subfusil":
@@ -96,8 +97,9 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 			for y in [0.06, 0.13]:
 				caja(n, Vector3(0.02, 0.018, 0.2), Vector3(0, y, 0.17), claro)
 			caja(n, Vector3(0.045, 0.15, 0.025), Vector3(0, 0.08, 0.27), goma, Vector3.ZERO, borde)
-			caja(n, Vector3(0.03, 0.03, 0.05), Vector3(0, 0.16, 0.02), goma)
-			caja(n, Vector3(0.012, 0.045, 0.014), Vector3(0, 0.15, -0.42), goma)
+			for x in [-0.017, 0.017]:
+				caja(n, Vector3(0.01, 0.036, 0.03), Vector3(x, 0.16, 0.02), goma)
+			caja(n, Vector3(0.009, 0.04, 0.012), Vector3(0, 0.153, -0.42), Color(1, 0.55, 0.1))
 		"rifle":
 			caja(n, Vector3(0.05, 0.14, 0.07), Vector3(0, -0.03, 0.02), madera, Vector3(-18, 0, 0), borde)
 			caja(n, Vector3(0.07, 0.1, 0.34), Vector3(0, 0.085, -0.1), metal, Vector3.ZERO, borde)
@@ -221,6 +223,35 @@ static func arma_unida(tipo: String) -> MeshInstance3D:
 	m.mesh = _armas[tipo]
 	m.material_override = material_unido()
 	return m
+
+# Arma con los dos antebrazos del personaje, para la vista en primera persona. Una sola malla.
+static var _vistas := {}
+static func arma_en_mano(tipo: String, estilo: String, apoyo: Vector3) -> Mesh:
+	var clave := tipo + estilo
+	if _vistas.has(clave):
+		return _vistas[clave]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := arma(tipo)
+	for p in n.get_children():
+		if p is MeshInstance3D and p.position.z < 0.1: # sin culata: taparía la mira
+			sumar(st, p, p.transform)
+	n.free()
+	var c := Cuerpo.new(estilo)
+	for l in [["_d", Vector3(0.005, -0.03, 0.035), Vector3(-0.45, 0.5, -0.75)], ["_i", apoyo, Vector3(0.55, 0.45, -0.7)]]:
+		# El antebrazo va del codo a la mano: su -Y local apunta en esa dirección.
+		var y: Vector3 = -l[2].normalized()
+		var x := y.cross(Vector3.FORWARD).normalized()
+		var base := Basis(x, y, x.cross(y))
+		var codo := Transform3D(base, l[1] + y * c.m.ante)
+		for nombre in ["codo", "mano"]:
+			var t := codo if nombre == "codo" else codo * Transform3D(Basis(), Vector3(0, -c.m.ante, 0))
+			for p in c.j[nombre + l[0]].get_children():
+				if p is MeshInstance3D:
+					sumar(st, p, t * p.transform)
+	c.free()
+	_vistas[clave] = st.commit()
+	return _vistas[clave]
 
 static func _botiquin() -> Node3D:
 	var n := Node3D.new()

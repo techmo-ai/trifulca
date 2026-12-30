@@ -71,7 +71,7 @@ func disparo(desde: Vector3, hasta: Vector3) -> void:
 func golpe(pos: Vector3) -> void:
 	_impactos[_i].global_position = pos
 	_impactos[_i].show()
-	_vida[_i] = 0.07
+	_vida[_i] = 0.1
 	_i = (_i + 1) % CANTIDAD
 
 func _process(delta: float) -> void:

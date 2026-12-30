@@ -6,14 +6,27 @@ var camara: Camera3D
 var _sens := 0.0025
 var _dist := 3.6
 var _sacudon := 0.0
+var _mira := 0.0 # 0 = tercera persona, 1 = primera persona con la mira
+var _vista: MeshInstance3D # el arma y las manos, pegadas a la cámara
+var _paso := 0.0
 var _marca: MeshInstance3D # flecha sobre el rival al que llega el golpe
 
 func _ready() -> void:
 	camara = Camera3D.new()
 	camara.fov = 72
 	camara.far = 120.0
+	camara.near = 0.03
+	process_physics_priority = -10 # las órdenes se leen antes de mover al personaje
 	add_child(camara)
 	camara.current = true
+	_vista = MeshInstance3D.new()
+	var mate := StandardMaterial3D.new()
+	mate.vertex_color_use_as_albedo = true
+	mate.vertex_color_is_srgb = true
+	mate.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	_vista.material_override = mate
+	_vista.hide()
+	camara.add_child(_vista)
 	_marca = MeshInstance3D.new()
 	_marca.mesh = Modelo.torno([[0.0, 0.01, 0.01], [0.26, 0.17, 0.17]], 4)
 	_marca.material_override = Util.material(Color(1, 0.85, 0.2), true)
@@ -27,7 +40,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if p.partida.prueba.activa or p.partida.hud.panel_abierto():
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var s := _sens * (0.55 if p.apuntar else 1.0)
+		# Con más zoom, el mouse va más lento en la misma proporción.
+		var s: float = _sens * (Armas.LISTA[p.arma].fov / 85.0 if p.en_mira() else 1.0)
 		p.giro -= e.relative.x * s
 		p.inclinacion = clampf(p.inclinacion - e.relative.y * s, -1.2, 1.1)
 	elif e is InputEventMouseButton and e.pressed:
@@ -62,7 +76,7 @@ func _physics_process(_delta: float) -> void:
 	p.atacar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	p.apuntar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var desde := camara.global_position
-	var frente := -camara.global_basis.z
+	var frente := Basis.from_euler(Vector3(p.inclinacion, p.giro, 0)) * Vector3.FORWARD
 	# Empieza a la altura del personaje para no apuntar a algo que está detrás de él.
 	var inicio := desde + frente * maxf(0.0, (p.pecho() - desde).dot(frente))
 	var q := PhysicsRayQueryParameters3D.create(inicio, desde + frente * 120.0, 1 | 2 | 4, [p.get_rid()])
@@ -72,6 +86,8 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	_marca.hide()
 	if p.partida.prueba.activa:
+		_mira = 0.0
+		_apuntar(delta)
 		return
 	var melee: bool = Armas.LISTA[p.arma].melee
 	if melee and p.vivo() and p.auto == null:
@@ -96,12 +112,10 @@ func _process(delta: float) -> void:
 			meta = 4.7
 			hombro = 0.95
 			centro += Vector3.UP * 0.6
-		elif p.apuntar:
-			meta = 1.9
 		if p.estado == Peleador.E.MUERTO:
 			meta = 5.5
 	mirada = Basis.from_euler(Vector3(p.inclinacion, p.giro, 0))
-	camara.fov = lerpf(camara.fov, 52.0 if p.apuntar and not p.auto and not melee else (78.0 if Vector2(p.velocity.x, p.velocity.z).length() > 7.0 else 72.0), minf(1.0, 14.0 * delta))
+	camara.fov = lerpf(camara.fov, 78.0 if Vector2(p.velocity.x, p.velocity.z).length() > 7.0 else 72.0, minf(1.0, 14.0 * delta))
 	_dist = lerpf(_dist, meta, minf(1.0, 12.0 * delta))
 	var destino := centro + mirada * Vector3(hombro, 0.1, _dist)
 	var q := PhysicsRayQueryParameters3D.create(centro, destino, 1)
@@ -112,3 +126,29 @@ func _process(delta: float) -> void:
 	var tiempo := Time.get_ticks_msec() * 0.001
 	destino += mirada * Vector3(sin(tiempo * 71.0), cos(tiempo * 93.0), 0) * _sacudon * _sacudon * 0.22
 	camara.global_transform = Transform3D(mirada, destino)
+	_apuntar(delta)
+
+# Pasa la cámara al ojo del personaje y le pone el arma adelante, con la mira en el centro.
+func _apuntar(delta: float) -> void:
+	_mira = move_toward(_mira, float(p.en_mira()), delta / 0.12)
+	p.primera = _mira > 0.45
+	var a := Armas.LISTA[p.arma]
+	var telescopica: bool = p.primera and _mira > 0.9 and a.get("telescopica", false) and p.recargando <= 0.0
+	p.partida.hud.telescopica(telescopica)
+	_vista.visible = p.primera and not telescopica and not a.melee
+	if _mira <= 0.0:
+		return
+	var k := smoothstep(0.0, 1.0, _mira)
+	camara.global_position = camara.global_position.lerp(p.ojo(), k)
+	if a.melee:
+		return
+	var zoom: float = a.fov if telescopica or not a.get("telescopica", false) else 55.0
+	camara.fov = lerpf(camara.fov, zoom, k)
+	_vista.mesh = Modelo.arma_en_mano(a.modelo, p.estilo, a.apoyo)
+	var tiro := maxf(0.0, 1.0 - p._t_tiro / 0.12)
+	var v := Vector2(p.velocity.x, p.velocity.z).length()
+	_paso += delta * v * 1.9
+	var baja := smoothstep(0.0, 0.2, p.recargando) * 0.2 + (1.0 - k) * 0.25
+	var pos := Vector3(sin(_paso) * 0.0015 * v / 5.0, -a.mira - baja + absf(cos(_paso)) * 0.0015 * v / 5.0, -a.ojo + tiro * 0.05)
+	# A mitad de tamaño y a mitad de distancia se ve igual, y el arma no atraviesa las paredes.
+	_vista.transform = Transform3D(Basis.from_euler(Vector3(tiro * 0.03 - baja * 1.5, 0, baja * 1.5)) * Basis.from_scale(Vector3.ONE * 0.5), pos * 0.5)

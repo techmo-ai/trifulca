@@ -134,10 +134,17 @@ func _cliente() -> void:
 		limite = 6.0
 		while yo.bajas == 0 and limite > 0.0:
 			yo.punto_mira = otro.pecho()
+			var hacia := otro.pecho() - yo.ojo()
+			yo.giro = atan2(-hacia.x, -hacia.z)
+			yo.inclinacion = atan2(hacia.y, Vector2(hacia.x, hacia.z).length())
 			yo.atacar = true
 			await espera(0.03)
 			limite -= 0.03
 		yo.atacar = false
+		await espera(0.2)
+		var tiros: int = m.sonidos.veces.get("pistola", 0)
+		var aciertos: int = m.sonidos.veces.get("acierto", 0)
+		revisar(aciertos >= tiros * 0.6, "acierta apuntando a un rival que corre (%d de %d)" % [aciertos, tiros])
 		revisar(yo.bajas == 1 and not otro.vivo(), "ve su kill")
 		revisar(m.sonidos.veces.has("kill"), "escucha su kill")
 		await espera(2.6)
@@ -180,8 +187,13 @@ func _cliente() -> void:
 		limite = 9.0
 		while yo.vivo() and limite > 0.0:
 			movido = maxf(movido, absf(otro.global_position.x - x))
+			if movido > 2.0: # le tiran mientras corre de lado a lado
+				yo.correr = true
+				yo.mover = Vector2(1.0 if fmod(limite, 1.0) > 0.5 else -1.0, 0)
 			await espera(0.02)
 			limite -= 0.02
+		yo.soltar_ordenes()
+		yo.correr = false
 		revisar(movido > 2.0, "ve moverse a Ana (%.1f m)" % movido)
 		revisar(not yo.vivo(), "se entera de que lo eliminaron")
 		revisar(m.sonidos.veces.has("pistola") and m.sonidos.veces.has("dano"), "escucha los disparos de Ana y su propio daño")

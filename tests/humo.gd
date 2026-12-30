@@ -83,10 +83,13 @@ func _correr() -> void:
 	m.reiniciar()
 	m.peleadores[2].aparecer(Vector3(-27, 0.1, 27))
 	m.peleadores[3].aparecer(Vector3(27, 0.1, -27))
+	for capa in [m.hud._rojo, m.hud._lente, m.hud._marca]:
+		revisar(capa.size.x > 100.0, "la capa de pantalla ocupa toda la ventana")
 	# Disparo
 	await poner(yo, otro, 4.0)
 	yo.apuntar = true
 	yo.punto_mira = otro.pecho()
+	yo.inclinacion = -0.12
 	yo.atacar = true
 	var tics := 0
 	while otro.vivo() and tics < 400:
@@ -96,7 +99,7 @@ func _correr() -> void:
 			await foto("2_disparo")
 	yo.atacar = false
 	yo.apuntar = false
-	revisar(tics > 90 and tics < 200, "con la pistola se tarda %.1f s en matar" % (tics / 60.0))
+	revisar(tics > 70 and tics < 200, "con la pistola se tarda %.1f s en matar" % (tics / 60.0))
 	revisar(yo.bajas == 1 and not otro.vivo(), "la baja suma una kill")
 	revisar(m.objetos.lista.any(func(o): return o.lugar < 0 and o.tipo == Armas.PISTOLA), "al morir se le cae el arma")
 	await cuadros(20)
@@ -105,6 +108,27 @@ func _correr() -> void:
 	revisar(otro.vivo() and otro.vida == 100, "reaparece a los 2 segundos")
 	otro.danar(50, Vector3.ZERO, yo)
 	revisar(otro.vida == 100, "al reaparecer está protegido")
+	# Mira en primera persona
+	for caso in [[Armas.PISTOLA, 20.0, 0.0], [Armas.RIFLE, 25.0, 0.0], [Armas.SUBFUSIL, 6.0, -0.07]]:
+		await poner(yo, otro, caso[1])
+		if caso[0] != Armas.PISTOLA:
+			yo.recibir_arma(caso[0], 20, 20, true)
+		yo.inclinacion = caso[2]
+		yo.apuntar = true
+		await cuadros(20)
+		revisar(yo.primera and m.jugador.camara.global_position.distance_to(yo.ojo()) < 0.05, "al apuntar, la cámara va al ojo (%s)" % Armas.LISTA[caso[0]].nombre)
+		revisar(m.hud._lente.visible == (caso[0] == Armas.RIFLE), "la mira telescópica es solo del rifle")
+		await foto("mira_%d" % caso[0])
+		yo.atacar = true
+		await cuadros(1)
+		yo.atacar = false
+		var d: int = Armas.LISTA[caso[0]].dano
+		revisar(otro.vida == 100 - (roundi(d * 1.6) if caso[2] == 0.0 else d), "el tiro va justo al centro de la mira, a %d m (vida %d)" % [caso[1], otro.vida])
+		revisar(m.hud._t_marca > 0.0, "avisa que la bala pegó")
+		yo.apuntar = false
+		await cuadros(15)
+		revisar(not yo.primera and not m.jugador._vista.visible, "al soltar, vuelve a tercera persona")
+	yo.inclinacion = 0.0
 	# Combo: tres golpes desde lejos, el tercero tira
 	await poner(yo, otro, 3.0)
 	yo.elegir_slot(1)
