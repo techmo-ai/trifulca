@@ -206,6 +206,49 @@ def selva():  # tambores
             for q, d in [(0, 36), (0.5, 39), (1, 43), (2, 41), (3, 38)]: t.nota(c * 4 + q, b + d, 0.7, "tri", 0.14, ataque=0.03, caida=0.35, vib=1.8)
     return t.x
 
+def espacio():  # sintetizador que sube y baja, con un silbido de otro mundo
+    t = Tema(60 / 112, 64)
+    for c, b in enumerate([36, 36, 32, 34] * 4):
+        for k in (0, 2): t.bombo(c * 4 + k, 0.8)
+        for k in (1, 3): t.caja(c * 4 + k, 0.28)
+        for k in range(16):
+            t.nota(c * 4 + k / 4, b + 24 + [0, 3, 7, 10, 12, 10, 7, 3][k % 8], 0.24, "cuad", 0.09, caida=0.1, corte=900 + 90 * (k + 4 * (c % 4)))
+        t.nota(c * 4, b, 4, "sierra", 0.26, ataque=0.05, caida=2.0, sost=0.6, corte=420)
+        t.nota(c * 4, b + 31, 4, "sierra", 0.04, ataque=0.9, caida=3, sost=0.7, corte=1200, vib=1.0)
+    for q, n, d in [(8, 79, 3), (11, 75, 1), (12, 74, 4), (24, 80, 3), (27, 79, 1), (28, 72, 4), (40, 84, 3), (43, 82, 1), (44, 79, 4), (56, 75, 2), (58, 74, 2), (60, 72, 4)]:
+        t.nota(q, n, d, "seno", 0.2, ataque=0.12, caida=1.8, sost=0.7, vib=5.0)
+    return t.x
+
+def palacio():  # marcha del régimen
+    t = Tema(60 / 126, 64)
+    for c, b in enumerate([36, 36, 41, 43, 36, 36, 44, 43] * 2):
+        for k in range(4): t.bombo(c * 4 + k, 1.0 if k % 2 == 0 else 0.6)
+        for k in (0.5, 0.75, 1, 1.5, 2.5, 2.75, 3, 3.25, 3.5, 3.75): t.caja(c * 4 + k, 0.4 if k in (1, 3) else 0.17)
+        for k in range(4): t.nota(c * 4 + k, b + (0 if k % 2 == 0 else 7), 0.8, "sierra", 0.36, caida=0.3, corte=700)
+        for a in (24, 27, 31): t.nota(c * 4, b + a, 3.6, "sierra", 0.05, ataque=0.1, caida=2, sost=0.6, corte=1500)
+    for q, n in [(0, 60), (1.5, 60), (2, 67), (4, 65), (5, 63), (6, 62), (8, 65), (9.5, 65), (10, 72), (12, 71), (14, 67), (16, 72), (17.5, 72), (18, 75), (20, 74), (21, 72), (22, 70), (24, 68), (26, 72), (28, 71), (30, 67)]:
+        for v in (0, 32):
+            t.nota(q + v, n, 1.4, "sierra", 0.17, ataque=0.03, caida=0.6, sost=0.5, corte=2200)
+            t.nota(q + v, n - 12, 1.4, "cuad", 0.06, ataque=0.03, caida=0.6, corte=1500)
+    return t.x
+
+def final():  # el organito de la feria, pero furioso
+    t = Tema(60 / 172, 72)
+    for c, b in enumerate([38, 45, 38, 45, 43, 38, 45, 38] * 3):
+        t.bombo(c * 3, 1.0); t.bombo(c * 3 + 1.5, 0.6)
+        for k in (1, 2): t.caja(c * 3 + k, 0.4)
+        for k in range(6): t.plato(c * 3 + k / 2, 0.13)
+        t.nota(c * 3, b, 1.0, "sierra", 0.42, caida=0.35, corte=1000)
+        t.nota(c * 3 + 1.5, b, 0.6, "sierra", 0.3, caida=0.25, corte=1000)
+        for k in (1, 2):
+            for a in (24, 27, 31): t.nota(c * 3 + k, b + a, 0.4, "cuad", 0.07, caida=0.1, corte=2600)
+    frase = [74, 73, 74, 77, 76, 74, 73, 69, 73, 76, 74, 69, 74, 73, 74, 77, 81, 82, 81, 79, 77, 76, 74, 73]
+    for k in range(72):
+        n = frase[k % 24] + (12 if k >= 48 else 0)
+        t.nota(k, n, 0.9, "cuad", 0.13, caida=0.25, corte=3800)
+        if k % 2 == 0: t.nota(k + 0.5, n - 5, 0.4, "tri", 0.12, caida=0.12)
+    return t.x
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -225,6 +268,13 @@ def main():
     guardar("musica_pueblo", pueblo(), 0.78)
     guardar("musica_mar", mar(), 0.8)
     guardar("musica_selva", selva(), 0.85)
+    guardar("musica_espacio", espacio(), 0.8)
+    guardar("musica_palacio", palacio(), 0.82)
+    guardar("musica_final", final(), 0.85)
+    n = int(0.6 * R); t = np.arange(n) / R
+    guardar("gravedad", (np.sin(2 * np.pi * (60 * t + 260 * t * np.exp(-5 * t))) + desliza(0.6, 900, 70) * 0.5 * env(n, 0.002, 0.12)) * env(n, 0.004, 0.22), 0.8)
+    n = int(0.55 * R)
+    guardar("confeti", ruido(0.55, 0.05, 1800) * 1.4 + desliza(0.55, 240, 60) * env(n, 0.001, 0.09) + desliza(0.55, 500, 1500, "cuad") * env(n, 0.05, 0.12) * 0.22, 0.8)
     n = int(0.7 * R); t = np.arange(n) / R
     guardar("chillido", (np.tanh(3 * desliza(0.7, 620, 1150, "sierra") * (1 + 0.8 * np.sin(2 * np.pi * 44 * t))) * 0.6 + ruido(0.7, 0.25, 5000) * 0.6) * env(n, 0.03, 0.25, 0.1), 0.6)
     n = int(0.9 * R); t = np.arange(n) / R

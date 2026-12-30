@@ -125,6 +125,25 @@ static func malla(tipo_: String, t: Vector3) -> MeshInstance3D:
 				Modelo.poner(n, Modelo.torno([[t.z * 0.42, t.y * 0.3, t.x * 0.3], [t.z * 0.52, t.y * 0.24, t.x * 0.24]], 10), Vector3(0, t.y * 0.5, 0), Color(1.0, 0.5, 0.15), Vector3(90, 0, 0))
 				for z in [-0.2, 0.1]:
 					Modelo.poner(n, Modelo.torno([[-0.05, t.y * 0.5, t.x * 0.5], [0.05, t.y * 0.5, t.x * 0.5]], 10), Vector3(0, t.y * 0.5, z * t.z), rojo, Vector3(90, 0, 0))
+			"nucleo": # bola de energía entre dos aros
+				Modelo.poner(n, Modelo.torno([[0.0, t.x * 0.1, t.z * 0.1], [t.y * 0.25, t.x * 0.36, t.z * 0.36], [t.y * 0.5, t.x * 0.44, t.z * 0.44], [t.y * 0.75, t.x * 0.36, t.z * 0.36], [t.y, t.x * 0.1, t.z * 0.1]], 9), Vector3.ZERO, Color(1.0, 0.45, 0.85))
+				for y in [0.3, 0.7]:
+					Modelo.poner(n, Modelo.torno([[t.y * (y - 0.05), t.x * 0.5, t.z * 0.5], [t.y * (y + 0.05), t.x * 0.5, t.z * 0.5]], 10), Vector3.ZERO, oscuro)
+			"caja": # caja sorpresa gigante
+				Modelo.caja(n, Vector3(t.x, t.y * 0.42, t.z), Vector3(0, t.y * 0.21, 0), Color(0.55, 0.25, 0.75))
+				for k in 4:
+					var g := k * PI / 2
+					Modelo.caja(n, Vector3(t.x * 0.5, t.y * 0.26, 0.12), Vector3(sin(g), 0, cos(g)) * t.x * 0.5 + Vector3(0, t.y * 0.21, 0), Color(1.0, 0.82, 0.25), Vector3(0, rad_to_deg(g), 45))
+				for y in [0.0, 0.42]:
+					Modelo.caja(n, Vector3(t.x * 1.06, t.y * 0.04, t.z * 1.06), Vector3(0, t.y * y, 0), Color(0.95, 0.25, 0.3))
+				for k in 5: # resorte
+					Modelo.poner(n, Modelo.torno([[0.0, t.x * 0.2, t.z * 0.2], [t.y * 0.035, t.x * 0.2, t.z * 0.2]], 9), Vector3(0, t.y * (0.45 + 0.055 * k), 0), Color(0.75, 0.78, 0.82), Vector3(8 if k % 2 else -8, 0, 0))
+				Modelo.poner(n, Modelo.torno([[t.y * 0.72, t.x * 0.1, t.z * 0.1], [t.y * 0.78, t.x * 0.28, t.z * 0.28], [t.y * 0.88, t.x * 0.3, t.z * 0.3], [t.y * 0.98, t.x * 0.14, t.z * 0.14]], 10), Vector3.ZERO, Color(0.97, 0.95, 0.92))
+				for s in [-1.0, 1.0]:
+					Modelo.poner(n, Modelo.torno([[-t.x * 0.1, 0.05, 0.05], [0.0, t.x * 0.13, t.x * 0.13], [t.x * 0.1, 0.05, 0.05]], 7), Vector3(t.x * 0.3 * s, t.y * 0.9, 0), Color(0.3, 0.8, 0.4))
+					Modelo.caja(n, Vector3(t.x * 0.07, t.y * 0.04, 0.08), Vector3(t.x * 0.1 * s, t.y * 0.88, -t.z * 0.29), oscuro)
+				Modelo.poner(n, Modelo.torno([[-t.x * 0.06, 0.03, 0.03], [0.0, t.x * 0.07, t.x * 0.07], [t.x * 0.06, 0.03, 0.03]], 7), Vector3(0, t.y * 0.85, -t.z * 0.31), rojo)
+				Modelo.caja(n, Vector3(t.x * 0.3, t.y * 0.03, 0.08), Vector3(0, t.y * 0.79, -t.z * 0.28), rojo)
 			"incubadora": # cápsula con un huevo adentro
 				Modelo.poner(n, Modelo.torno([[0.0, t.x * 0.5, t.z * 0.5], [t.y * 0.2, t.x * 0.5, t.z * 0.5], [t.y * 0.21, t.x * 0.4, t.z * 0.4]], 10), Vector3.ZERO, oscuro)
 				Modelo.poner(n, Modelo.torno([[t.y * 0.2, t.x * 0.16, t.z * 0.16], [t.y * 0.36, t.x * 0.3, t.z * 0.3], [t.y * 0.6, t.x * 0.22, t.z * 0.22], [t.y * 0.74, t.x * 0.04, t.z * 0.04]], 9), Vector3.ZERO, Color(0.95, 0.9, 0.72))

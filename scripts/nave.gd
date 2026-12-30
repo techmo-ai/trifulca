@@ -4,6 +4,8 @@ extends Auto
 # Mientras no aparece está guardada en su lugar, sin dibujarse ni chocar.
 const DATOS := {
 	Clase.HALCON: {"nombre": "El Halcón", "chasis": "halcon", "tam": Vector3(2.4, 2.4, 7.0), "alto": 9.0, "radio": 20.0, "vel": 13.0, "dano": 5, "cada": 0.12, "tira": 1.1, "pausa": 1.9, "bomba": 4.6, "sonido": "minigun"},
+	Clase.PLATILLO: {"nombre": "platillo", "chasis": "platillo", "tam": Vector3(5.4, 1.6, 5.4), "alto": 11.0, "radio": 19.0, "vel": 15.0, "dano": 4, "cada": 0.16, "tira": 0.9, "pausa": 2.3, "bomba": 0.0, "sonido": "laser"},
+	Clase.MADRE: {"nombre": "La nave madre", "chasis": "madre", "tam": Vector3(30, 5.0, 30), "alto": 24.0, "radio": 1.0, "vel": 6.0, "dano": 4, "cada": 0.16, "tira": 0.9, "pausa": 3.4, "bomba": 4.4, "sonido": "laser"},
 }
 var d := {}
 var andando := false
@@ -103,6 +105,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var partes_ := partes()
 	if partes_ and not partes_.any(func(q): return q.sana()):
+		if clase == Clase.MADRE: # a esta no la tiran: se queda sin escudo
+			rendida = true
+			tranquila = true
+			return
 		cayendo = true
 		velocity.y = 2.0
 		return
@@ -119,7 +125,7 @@ func _physics_process(delta: float) -> void:
 	global_position += velocity * delta
 	rapidez = velocity.length()
 	var h := o.global_position - global_position
-	rumbo = rotate_toward(rumbo, atan2(-h.x, -h.z), 1.8 * delta)
+	rumbo = rumbo + 0.12 * delta if clase == Clase.MADRE else rotate_toward(rumbo, atan2(-h.x, -h.z), 1.8 * delta)
 	var l := Basis(Vector3.UP, rumbo).inverse() * velocity
 	basis = Basis(Vector3.UP, rumbo) * Basis.from_euler(Vector3(clampf(l.z * 0.016, -0.3, 0.3), 0, clampf(-l.x * 0.02, -0.3, 0.3)))
 	if tranquila or c.en_cine:
@@ -135,7 +141,7 @@ func _atacar(o: Peleador, delta: float) -> void:
 		var sin: Array[RID] = [get_rid()]
 		for q in partes():
 			sin.append(q.get_rid())
-		c.tirar(global_transform * Vector3(0, 0.3, -d.tam.z * 0.4), o.pecho() + o.velocity * 0.08, d.dano, sin, 0.05)
+		c.tirar(global_transform * Vector3(0, -0.6, 0) if clase != Clase.HALCON else global_transform * Vector3(0, 0.3, -d.tam.z * 0.4), o.pecho() + o.velocity * 0.08, d.dano, sin, 0.05)
 	_t_bomba -= delta
 	if _t_bomba <= 0.0 and d.bomba > 0.0:
 		_t_bomba = d.bomba

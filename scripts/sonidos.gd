@@ -42,6 +42,8 @@ const LISTA := {
 	"chillido": preload("res://sonidos/chillido.wav"),
 	"quejido": preload("res://sonidos/quejido.wav"),
 	"propulsor": preload("res://sonidos/propulsor.wav"),
+	"gravedad": preload("res://sonidos/gravedad.wav"),
+	"confeti": preload("res://sonidos/confeti.wav"),
 }
 # Las hace tools/musica.py. Se repiten sin corte.
 const MUSICAS := {
@@ -55,6 +57,9 @@ const MUSICAS := {
 	"pueblo": preload("res://sonidos/musica_pueblo.wav"),
 	"mar": preload("res://sonidos/musica_mar.wav"),
 	"selva": preload("res://sonidos/musica_selva.wav"),
+	"espacio": preload("res://sonidos/musica_espacio.wav"),
+	"palacio": preload("res://sonidos/musica_palacio.wav"),
+	"final": preload("res://sonidos/musica_final.wav"),
 }
 const MUSICA_DB := -13.0
 static var con_musica := true

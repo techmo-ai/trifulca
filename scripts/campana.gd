@@ -19,6 +19,8 @@ const MISIONES := [
 	{"nombre": "Pueblo enfermo", "mapa": preload("res://scripts/mapas/pueblo.gd"), "guion": preload("res://scripts/misiones/pueblo.gd"), "premio": "mina"},
 	{"nombre": "Mar adentro", "mapa": preload("res://scripts/mapas/yate.gd"), "guion": preload("res://scripts/misiones/yate.gd"), "premio": "mochila"},
 	{"nombre": "La isla", "mapa": preload("res://scripts/mapas/isla.gd"), "guion": preload("res://scripts/misiones/isla.gd"), "premio": "dino"},
+	{"nombre": "Visita de arriba", "mapa": preload("res://scripts/mapas/observatorio.gd"), "guion": preload("res://scripts/misiones/observatorio.gd"), "premio": "gravedad"},
+	{"nombre": "La última risa", "mapa": preload("res://scripts/mapas/palacio.gd"), "guion": preload("res://scripts/misiones/palacio.gd"), "premio": "confeti"},
 ]
 const PREMIOS := {
 	"gancho": ["GANCHO", "Q: se clava donde apuntas y te lleva volando"],
@@ -29,6 +31,8 @@ const PREMIOS := {
 	"laser": ["RIFLE LÁSER", "Rayo continuo de 100 cargas. También aparece en los demás mapas"],
 	"mina": ["MINAS", "Se tiran al piso y explotan cuando alguien pasa cerca. También aparecen en los demás mapas"],
 	"mochila": ["MOCHILA COHETE", "Mantén Espacio en el aire. Se recarga sola en el piso"],
+	"gravedad": ["IMPULSOR", "Manda a volar todo lo que está adelante. También aparece en los demás mapas"],
+	"confeti": ["CAÑÓN DE CONFETI", "La fiesta de Carcajada, ahora de tu lado. También aparece en los demás mapas"],
 	"dino": ["PANCHO, EL DINOSAURIO", "Corre, salta y con Ctrl muerde. Te espera en el Salar"],
 }
 var partida: Partida
@@ -318,7 +322,7 @@ func _physics_process(delta: float) -> void:
 				empezar(numero + 1)
 			else:
 				salir()
-				partida.avisar("Continuará...", 5.0)
+				partida.avisar("¡Terminaron la campaña! Las armas y vehículos que ganaron ya están en los mapas", 9.0)
 		return
 	if mision:
 		mision.tic.emit()
@@ -742,6 +746,9 @@ func invocar(quien: String, n: int) -> void:
 
 # Algunos enemigos hacen algo al caer.
 func murio(p: Peleador) -> void:
+	if activa and p.rol.has("papelitos"):
+		for k in 12:
+			partida.efectos.confeti(p.pecho(), p.pecho() + Vector3(randf_range(-3, 3), randf_range(1, 4), randf_range(-3, 3)))
 	if activa and p.rol.has("revienta") and not partida.red.es_cliente():
 		bomba(piso(p.global_position), 3.4, 0.7, 30)
 		partida.rompibles._poner_zona(p.global_position + Vector3.UP * 0.3, 2.0, Rompibles.Z.ACIDO, null, 5.0)

@@ -21,6 +21,8 @@ static func malla(tipo: String) -> MeshInstance3D:
 			"buggy": _buggy(n)
 			"camion": _camion(n)
 			"halcon": _halcon(n)
+			"platillo": _platillo(n)
+			"madre": _madre(n)
 		_mallas[tipo] = Rompibles._fundir(n)
 	var m := MeshInstance3D.new()
 	m.mesh = _mallas[tipo]
@@ -375,6 +377,34 @@ static func _torreta(n: Node3D) -> void:
 	for s in [-1.0, 1.0]:
 		_c(n, Vector3(0.34, 0.6, 0.04), Vector3(0.28 * s, 1.0, -0.42), Barco.GRIS, Vector3(0, 0.35 * s, 0))
 		_barra(n, Vector3(0.08 * s, 0.95, 0.35), Vector3(0.15 * s, 0.95, 0.45), 0.03, negro)
+
+static func _platillo(n: Node3D) -> void:
+	var gris := Color(0.72, 0.75, 0.86)
+	var luz := Color(0.4, 1.0, 0.85)
+	_poner(n, Modelo.torno([[0.1, 0.9, 0.9], [0.45, 2.4, 2.4], [0.7, 2.9, 2.9], [0.95, 2.3, 2.3], [1.25, 1.1, 1.1]], 12), gris)
+	_poner(n, Modelo.torno([[1.2, 1.15, 1.15], [1.7, 0.95, 0.95], [2.05, 0.4, 0.4]], 10), Color(0.7, 0.5, 0.95))
+	_poner(n, Modelo.torno([[0.64, 2.94, 2.94], [0.76, 2.94, 2.94]], 12), Color(0.3, 0.28, 0.45))
+	for k in 8:
+		var g := TAU * k / 8.0
+		_c(n, Vector3(0.36, 0.2, 0.36), Vector3(cos(g) * 2.45, 0.92, sin(g) * 2.45), luz, Vector3(0, -g, 0))
+	for k in 3:
+		var g := TAU * k / 3.0
+		_barra(n, Vector3(cos(g) * 1.6, 0.3, sin(g) * 1.6), Vector3(cos(g) * 2.0, -0.4, sin(g) * 2.0), 0.08, gris.darkened(0.4))
+
+static func _madre(n: Node3D) -> void:
+	var gris := Color(0.5, 0.52, 0.68)
+	var oscuro := Color(0.2, 0.2, 0.34)
+	var luz := Color(0.4, 1.0, 0.85)
+	_poner(n, Modelo.torno([[0.0, 5.0, 5.0], [1.0, 13.0, 13.0], [2.2, 17.0, 17.0], [3.2, 15.0, 15.0], [4.6, 8.0, 8.0], [5.2, 7.0, 7.0]], 18), gris)
+	_poner(n, Modelo.torno([[5.1, 6.6, 6.6], [7.4, 5.0, 5.0], [9.0, 2.0, 2.0]], 12), Color(0.55, 0.35, 0.8))
+	_poner(n, Modelo.torno([[2.0, 17.1, 17.1], [2.45, 17.1, 17.1]], 18), oscuro)
+	_poner(n, Modelo.torno([[-0.5, 3.6, 3.6], [0.1, 5.2, 5.2]], 14), oscuro)
+	for k in 18:
+		var g := TAU * k / 18.0
+		_c(n, Vector3(1.3, 0.5, 0.5), Vector3(cos(g) * 14.6, 3.35, sin(g) * 14.6), luz if k % 2 else Color(1.0, 0.5, 0.85), Vector3(0, -g, 0))
+		if k % 3 == 0:
+			_c(n, Vector3(11.0, 0.25, 0.5), Vector3(cos(g) * 9.5, 0.72, sin(g) * 9.5), oscuro, Vector3(0, -g, 0.12))
+			_c(n, Vector3(1.0, 0.4, 1.0), Vector3(cos(g) * 7.4, 0.2, sin(g) * 7.4), luz, Vector3(0, -g, 0))
 
 # Helicóptero de La Almirante: más grande, negro y dorado.
 static func _halcon(n: Node3D) -> void:
