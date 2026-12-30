@@ -2,7 +2,7 @@ class_name Auto
 extends CharacterBody3D
 # Vehículo base y auto. Arcade: un solo cuerpo, sin simular ruedas ni suspensión.
 # El que va adentro no recibe daño: lo recibe el vehículo. La bici (bici.gd) es la excepción.
-enum Clase { AUTO, BICI, HELICOPTERO, MILITAR }
+enum Clase { AUTO, BICI, HELICOPTERO, MILITAR, MOTO_AGUA, LANCHA, YATE, YATE_GRANDE }
 const VEL_MAX := 24.0
 const ACELERACION := 17.0
 const VUELVE := 30.0 # cuánto queda el vehículo roto; después espera a que no haya nadie cerca
@@ -13,6 +13,10 @@ var partida: Partida
 var clase := Clase.AUTO
 var nombre := "auto"
 var cerrado := true # protege al que va adentro
+var tapado := true # si no se ve al que maneja; en una lancha se lo ve y le pueden dar
+var puesto: Array = [] # asiento del que maneja, cuando se lo ve
+var flota := false
+var camara: Array = [1.8, 7.0] # altura y distancia de la cámara del que maneja
 var lugar := Vector3.ZERO
 var giro_inicial := 0.0
 var conductor: Peleador = null
@@ -43,6 +47,8 @@ var empuje := Vector3.ZERO # lo que le dieron choques y explosiones: se gasta co
 var _trompo := 0.0
 var _alza := 0.0
 var _t_tope := 0.0
+var _inercia := Vector3.ZERO # en el agua no dobla en seco: sigue de largo un poco
+var _atropella_desde := -0.8
 var _cabina: CollisionShape3D
 var _chasis: MeshInstance3D
 var _roto := false # si ya se lo dibuja quemado
@@ -107,6 +113,7 @@ func reponer() -> void:
 	global_position = lugar
 	velocity = Vector3.ZERO
 	empuje = Vector3.ZERO
+	_inercia = Vector3.ZERO
 	_trompo = 0.0
 	_alza = 0.0
 	rapidez = 0.0
@@ -306,7 +313,7 @@ func ordenes(p: Peleador) -> void:
 # Dónde va esa persona. Los pasajeros se inclinan con el vehículo.
 func asiento(p: Peleador) -> Vector3:
 	if p == conductor:
-		return global_position
+		return global_position if puesto.is_empty() else dibujo() * Vector3(puesto[0]) + Vector3.DOWN * 0.82
 	return dibujo() * Vector3(asientos[pasajeros.find(p)][0]) + Vector3.DOWN * 0.82
 
 func _sentar() -> void:
@@ -315,7 +322,7 @@ func _sentar() -> void:
 			p.global_position = asiento(p)
 			p.velocity = velocity
 	if conductor:
-		conductor.global_position = global_position
+		conductor.global_position = asiento(conductor)
 		conductor.velocity = velocity
 
 # Posición con que se dibuja (la bici la inclina).
@@ -341,7 +348,7 @@ func _physics_process(delta: float) -> void:
 		_solo = 0.0
 	elif global_position.distance_to(lugar) > 6.0:
 		_solo += delta
-		if _solo > OLVIDADO:
+		if _solo > OLVIDADO and not partida.peleadores.any(func(p): return p.sobre == self):
 			reponer()
 
 # Roto: solo lo mueven los empujones y su peso.
@@ -384,6 +391,8 @@ func _cuesta() -> float:
 
 # Mueve el cuerpo según rapidez y rumbo, choca y devuelve hacia dónde mira.
 func _avanzar(delta: float, se_endereza: float) -> Vector3:
+	if flota:
+		return _navegar(delta)
 	var normal := get_floor_normal() if is_on_floor() else Vector3.UP
 	var frente := Basis(Vector3.UP, rumbo) * Vector3.FORWARD
 	frente = (frente - normal * frente.dot(normal)).normalized()
@@ -427,6 +436,55 @@ func _avanzar(delta: float, se_endereza: float) -> Vector3:
 			break
 	return frente
 
+func en_agua() -> bool:
+	return global_position.y < partida.mapa.agua_en(global_position) + 0.2
+
+# Flota, patina al doblar y se queda varado en la playa.
+func _navegar(delta: float) -> Vector3:
+	var sup := partida.mapa.agua_en(global_position)
+	var moja := en_agua() and velocity.y < 4.0 # saltando, no
+	_trompo = move_toward(_trompo, 0.0, 3.0 * delta)
+	rumbo += _trompo * delta
+	basis = Basis(Vector3.UP, rumbo)
+	var frente := -basis.z
+	if not moja and is_on_floor(): # varado: solo sale despacio
+		rapidez = move_toward(rapidez, clampf(rapidez, -3.0, 2.0), 40.0 * delta)
+	_inercia = _inercia.lerp(frente * rapidez, 1.0 - exp(-(2.6 if moja else 0.6) * delta))
+	empuje = empuje.move_toward(Vector3.ZERO, 8.0 * delta)
+	var y := clampf((sup - global_position.y) * 6.0, -3.0, 3.0) if moja else velocity.y - 24.0 * delta
+	if _alza > 0.0:
+		y = _alza
+		_alza = 0.0
+	velocity = _inercia + empuje + partida.mapa.corriente(global_position)
+	velocity.y = y
+	floor_snap_length = 0.0 if moja else 0.3
+	var antes := rapidez
+	var iba := velocity
+	move_and_slide()
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var n := c.get_normal()
+		var o := c.get_collider() as Auto
+		if o and absf(n.y) < 0.7:
+			_topar(o, n, c.get_position(), iba)
+			_inercia = Vector3(velocity.x, 0, velocity.z) * 0.6
+			break
+		if absf(n.y) < 0.5 and iba.normalized().dot(n) < -0.4:
+			rapidez *= 0.4
+			_inercia = _inercia.bounce(Vector3(n.x, 0, n.z).normalized()) * 0.3
+			_chocar(absf(antes), n)
+			break
+	return frente
+
+# Estela de espuma. Devuelve cuánto falta para la próxima.
+func espumar(delta: float, falta: float, atras: float) -> float:
+	falta -= delta
+	if falta > 0.0 or absf(rapidez) < 4.0 or partida.red.dedicado or not en_agua():
+		return falta
+	for s in [-0.6, 0.6]:
+		partida.efectos.espuma(global_transform * Vector3(s, 0.1, atras))
+	return 0.05
+
 # Los choques abollan: a fondo contra una pared saca más de un tercio de la vida, y puede explotar.
 func _chocar(fuerza: float, _n: Vector3) -> void:
 	if fuerza < 9.0:
@@ -442,7 +500,7 @@ func _atropellar(delta: float, minimo: float, dano: float) -> void:
 			continue
 		var l := to_local(p.global_position)
 		var medio: Vector3 = _forma.shape.size * 0.5
-		if absf(l.x) < medio.x + 0.45 and absf(l.z) < medio.z + 0.6 and l.y > -0.8 and l.y < 1.3:
+		if absf(l.x) < medio.x + 0.45 and absf(l.z) < medio.z + 0.6 and l.y > _atropella_desde and l.y < 1.3:
 			_espera_golpe[p] = 0.6
 			var lanza := velocity * 0.6 + Vector3.UP * (6.0 if cerrado else 3.5)
 			if p.danar(int(absf(rapidez) * dano), lanza, conductor, "auto"):

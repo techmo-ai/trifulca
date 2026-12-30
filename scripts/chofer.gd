@@ -29,15 +29,16 @@ func decidir(o: Peleador) -> void:
 		_espera = 5.0
 	if quiere or p.auto or not p.partida.mapa.bots_manejan or _espera > 0.0 or p.estado != Peleador.E.NORMAL or o == null:
 		return
-	if o.global_position.distance_to(p.global_position) < 22.0:
+	var mar := not p.partida.mapa.aguas.is_empty()
+	if o.global_position.distance_to(p.global_position) < (14.0 if mar else 22.0):
 		return
-	var record := 32.0
+	var record := 70.0 if mar else 32.0
 	for a in p.partida.autos:
 		var d := a.global_position.distance_to(p.global_position)
-		if d < record and _sirve(a) and absf(a.global_position.y - p.global_position.y) < 2.5:
+		if d < record and _sirve(a) and absf(a.global_position.y - p.global_position.y) < (6.0 if mar else 2.5):
 			record = d
 			quiere = a
-	_t_quiere = 9.0
+	_t_quiere = 20.0 if mar else 9.0
 	if quiere == null:
 		_espera = 2.0
 
@@ -85,11 +86,15 @@ func manejar(delta: float) -> void:
 	var d := o.global_position - v.global_position
 	var plano := Vector2(d.x, d.z).length()
 	# Arriba de algo no lo va a alcanzar: se baja a buscarlo
-	_lejos = _lejos + delta if absf(d.y) > 3.5 and plano < 18.0 else maxf(0.0, _lejos - delta)
+	var en_tierra := v.flota and o.auto == null and not o.nadando and plano < 26.0 and absf(v.rapidez) < 6.0
+	_lejos = _lejos + delta if absf(d.y) > 3.5 and plano < 18.0 or en_tierra else maxf(0.0, _lejos - delta)
 	if _lejos > 2.5 or _trabas > 3 or (v.cerrado and v.vida < v.VIDA_MAX * 0.22) or v.pinchadas() > 2:
 		bajarse()
 		return
 	var tope := TOPE[p.partida.dificultad if p.partida.es_persona(o) else 2]
+	if v is Barco and v.ocupantes().size() > 1 and plano < 30.0: # con tiradores a bordo, da vueltas
+		_seguir(v, o.global_position + Vector3(-d.z, 0, d.x).normalized() * _lado * 16.0, 0.7, delta)
+		return
 	if v.cerrado: # le tira el auto encima, apuntando adonde va a estar
 		var llega := clampf(plano / maxf(8.0, absf(v.rapidez)), 0.0, 1.4)
 		_seguir(v, o.global_position + o.velocity * llega * 0.8, tope, delta)
@@ -112,14 +117,16 @@ func _seguir(v: Auto, meta: Vector3, tope: float, delta: float) -> void:
 	var lejos := v.global_position.distance_to(meta)
 	if _t_camino <= 0.0:
 		_t_camino = randf_range(0.8, 1.2)
-		_camino = p.partida.rutas.camino(v.global_position, meta) if lejos > 16.0 and not _recto(v, meta) else PackedVector3Array()
+		_camino = (p.partida.rutas.camino_mar(v.global_position, meta) if v.flota else p.partida.rutas.camino(v.global_position, meta)) if lejos > 16.0 and not _recto(v, meta) else PackedVector3Array()
 	while _camino.size() > 1 and _camino[0].distance_to(v.global_position) < 9.0 + absf(v.rapidez) * 0.25:
 		_camino.remove_at(0)
 	if _camino.size() > 1:
 		meta = _camino[0]
 	var l := v.to_local(meta)
 	var ang := atan2(l.x, -l.z)
-	var maximo := (Auto.VEL_MAX if v.cerrado else Bici.VEL_BICI) * p.partida.mapa.veloz
+	var maximo := (v as Barco).tope if v is Barco else (24.0 if v is MotoAgua else 0.0)
+	if maximo == 0.0:
+		maximo = (Auto.VEL_MAX if v.cerrado else Bici.VEL_BICI) * p.partida.mapa.veloz
 	if _atras > 0.0: # marcha atrás, doblando para el otro lado
 		_atras -= delta
 		p.mover = Vector2(-_lado, -1)
@@ -127,7 +134,7 @@ func _seguir(v: Auto, meta: Vector3, tope: float, delta: float) -> void:
 	var x := clampf(ang * 2.2, -1.0, 1.0)
 	var quiere_ir := maximo * tope * (1.0 - 0.55 * minf(1.0, absf(ang)))
 	_mirar(v, delta)
-	var frenada := absf(v.rapidez) * 0.42 + 2.0
+	var frenada := absf(v.rapidez) * (1.1 if v.flota else 0.42) + 2.0
 	if _libre[1] < 90.0 or (_libre[0] < frenada and x < 0.0) or (_libre[2] < frenada and x > 0.0):
 		if _libre[1] < 90.0:
 			x = -1.0 if _libre[0] > _libre[2] else 1.0
@@ -145,19 +152,20 @@ func _seguir(v: Auto, meta: Vector3, tope: float, delta: float) -> void:
 		_trabas -= 1
 
 func _recto(v: Auto, meta: Vector3) -> bool:
-	return absf(meta.y - v.global_position.y) < 2.0 and _rayo(v.global_position + Vector3.UP * 0.9, meta + Vector3.UP * 0.9) > 900.0
+	var alto := Vector3.UP * (-0.3 if v.flota else 0.9)
+	return absf(meta.y - v.global_position.y) < 2.0 and _rayo(v.global_position + alto, Vector3(meta.x, v.global_position.y, meta.z) + alto if v.flota else meta + alto) > 900.0
 
 func _rayo(a: Vector3, c: Vector3) -> float:
 	var r := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, c, 1))
-	return 999.0 if r.is_empty() or r.normal.y > 0.6 else a.distance_to(r.position)
+	return 999.0 if r.is_empty() or (r.normal.y > 0.6 and not (p.auto and p.auto.flota)) else a.distance_to(r.position)
 
 func _mirar(v: Auto, delta: float) -> void:
 	_t_mirar -= delta
 	if _t_mirar > 0.0:
 		return
 	_t_mirar = 0.07
-	var desde := v.global_position + Vector3.UP * 0.9
-	var largo := 6.0 + absf(v.rapidez) * 0.75
+	var desde := v.global_position + Vector3.UP * (-0.3 if v.flota else 0.9)
+	var largo := 6.0 + absf(v.rapidez) * (1.4 if v.flota else 0.75)
 	for k in 3:
 		_libre[k] = _rayo(desde, desde + Basis(Vector3.UP, v.rumbo - (k - 1) * 0.32) * Vector3(0, 0, -largo))
 	for s in [-1.0, 1.0]: # el ancho del vehículo

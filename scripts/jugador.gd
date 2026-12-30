@@ -76,7 +76,8 @@ func _physics_process(_delta: float) -> void:
 	p.freno = libre and Input.is_physical_key_pressed(KEY_SPACE)
 	p.agachar = libre and Input.is_physical_key_pressed(KEY_CTRL)
 	var vuela := p.pilotea()
-	if p.adentro() and not vuela:
+	if p.al_volante() and not vuela:
+		p.apuntar = false
 		p.atacar = false
 		return
 	p.correr = Input.is_physical_key_pressed(KEY_SHIFT)
@@ -149,8 +150,8 @@ func _process(delta: float) -> void:
 	elif p.auto:
 		p.giro = lerp_angle(p.giro, p.auto.rumbo, minf(1.0, 4.0 * delta))
 		p.inclinacion = lerpf(p.inclinacion, -0.22, minf(1.0, 4.0 * delta))
-		centro = p.auto.global_position + Vector3.UP * 1.8
-		meta = 7.0
+		centro = p.auto.global_position + Vector3.UP * float(p.auto.camara[0])
+		meta = p.auto.camara[1]
 		hombro = 0.0
 	else:
 		_alto = lerpf(_alto, 1.05 if p.agachado else 1.65, minf(1.0, 12.0 * delta))

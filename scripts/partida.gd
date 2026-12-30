@@ -177,7 +177,13 @@ func _armar_vehiculos() -> void:
 		ruedas.set_instance_color(i, Color.WHITE)
 	_nodo_ruedas.multimesh = ruedas
 	for v in lista:
-		var a: Auto = Bici.new() if v[0] == Auto.Clase.BICI else (Helicoptero.new() if v[0] == Auto.Clase.HELICOPTERO else Auto.new())
+		var a: Auto
+		match v[0]:
+			Auto.Clase.BICI: a = Bici.new()
+			Auto.Clase.HELICOPTERO: a = Helicoptero.new()
+			Auto.Clase.MOTO_AGUA: a = MotoAgua.new()
+			Auto.Clase.LANCHA, Auto.Clase.YATE, Auto.Clase.YATE_GRANDE: a = Barco.new()
+			_: a = Auto.new()
 		a.partida = self
 		a.clase = v[0]
 		a.lugar = v[1]

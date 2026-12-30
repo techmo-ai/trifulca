@@ -15,6 +15,7 @@ const LISTA := {
 	"lanzallamas": preload("res://sonidos/lanzallamas.wav"),
 	"apagar": preload("res://sonidos/apagar.wav"),
 	"pinchazo": preload("res://sonidos/pinchazo.wav"),
+	"chapuzon": preload("res://sonidos/chapuzon.wav"),
 	"aire": preload("res://sonidos/aire.wav"),
 	"golpe": preload("res://sonidos/golpe.wav"),
 	"dano": preload("res://sonidos/dano.wav"),

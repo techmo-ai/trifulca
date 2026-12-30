@@ -2,9 +2,11 @@ class_name Bici
 extends Auto
 # Bicicleta: no tiene vida ni protege. Se puede saltar, hacer willy (Ctrl) y disparar para cualquier lado.
 # Entran tres: el que pedalea, uno en el manubrio y otro sentado en los hombros del que pedalea.
-const HOMBROS := 1 # asiento
+var HOMBROS := 1 # asiento, o -1 si no hay
 const VEL_BICI := 14.0
 const SALTO_BICI := 9.6 # casi 2 metros
+var veloz_bici := VEL_BICI
+var fuerza_bici := 9.0
 var willy := 0.0
 var fase := 0.0
 var _quiere_willy := false
@@ -48,9 +50,9 @@ func bajar(p: Peleador = null) -> void:
 	p._pico = p.global_position.y
 
 func _andar(delta: float) -> void:
-	var piso := is_on_floor()
+	var piso := en_agua() if flota else is_on_floor()
 	if acelerar != 0.0:
-		rapidez = move_toward(rapidez, acelerar * (VEL_BICI * minf(partida.mapa.veloz, 1.2) * _cuesta() if acelerar > 0.0 else 4.0), (9.0 if acelerar * rapidez >= 0.0 else 18.0) * delta)
+		rapidez = move_toward(rapidez, acelerar * (veloz_bici * minf(partida.mapa.veloz, 1.2) * _cuesta() if acelerar > 0.0 else 4.0), fuerza_bici * (1.0 if acelerar * rapidez >= 0.0 else 2.0) * delta)
 	else:
 		rapidez = move_toward(rapidez, 0.0, (4.0 if conductor else 12.0) * delta)
 	willy = move_toward(willy, 0.62 if _quiere_willy and absf(rapidez) > 2.5 else 0.0, 2.4 * delta)
@@ -63,7 +65,7 @@ func _andar(delta: float) -> void:
 
 # Solo se cae si va a fondo y de lleno contra algo. Rozando o más despacio, frena y sigue arriba.
 func _chocar(fuerza: float, n: Vector3) -> void:
-	if conductor == null or fuerza < VEL_BICI * 0.86 or absf(basis.z.dot(n)) < 0.8:
+	if conductor == null or fuerza < veloz_bici * 0.86 or absf(basis.z.dot(n)) < 0.8:
 		return
 	partida.golpe(global_position + Vector3.UP * 0.7, true)
 	var sale := (n * 2.5 - basis.z * 1.5) + Vector3.UP * 4.0
@@ -79,6 +81,9 @@ func _hundirse() -> void:
 	vaciar() # la bici vuelve sola; a la gente la alcanza el agua
 	reponer()
 
+func postura() -> Dictionary:
+	return preload("res://scripts/animaciones.gd").pedalear(fase)
+
 func dibujo() -> Transform3D:
 	return global_transform * Transform3D(Basis(Vector3.BACK, _inclina) * Basis(Vector3.RIGHT, willy), Vector3(0, sin(willy) * 0.52, 0))
 
@@ -90,6 +95,6 @@ func poner_marcas(m: int) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	_inclina = lerpf(_inclina, -doblar * clampf(rapidez / VEL_BICI, 0.0, 1.0) * 0.3, minf(1.0, 8.0 * delta))
+	_inclina = lerpf(_inclina, -doblar * clampf(rapidez / veloz_bici, 0.0, 1.0) * 0.3, minf(1.0, 8.0 * delta))
 	fase = fmod(fase + rapidez * delta * 1.1, TAU)
 	_chasis.global_transform = dibujo()

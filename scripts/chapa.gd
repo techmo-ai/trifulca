@@ -13,6 +13,11 @@ static func malla(tipo: String) -> MeshInstance3D:
 			"rotor": _hacer_rotor(n)
 			"rueda": _rueda(n)
 			"paracaidas": _paracaidas(n)
+			"moto de agua": _moto_agua(n)
+			"lancha": _lancha(n)
+			"yate": _yate(n)
+			"yate grande": _yate_grande(n)
+			"torreta": _torreta(n)
 		_mallas[tipo] = Rompibles._fundir(n)
 	var m := MeshInstance3D.new()
 	m.mesh = _mallas[tipo]
@@ -210,6 +215,119 @@ static func _helicoptero(n: Node3D) -> void:
 	_poner(n, Modelo.torno([[-0.2, 0.14, 0.14], [0.2, 0.14, 0.14]], 8), negro, Vector3(0, 0.36, -1.8), Vector3(PI / 2, 0, 0))
 	for k in 2:
 		_c(n, Vector3(0.03, 1.3, 0.12), Vector3(0.14, 2.35, 5.3), negro, Vector3(k * PI / 2, 0, 0))
+
+# Casco visto de arriba, estirado para arriba. Más angosto abajo. puntos: [x, z] de un solo lado, de la proa a la popa.
+static func _casco(n: Node3D, lado: Array, y0: float, y1: float, color: Color, fondo: float, tapa: Color) -> void:
+	var c := lado.duplicate()
+	for k in range(lado.size() - 1, -1, -1):
+		if lado[k][0] > 0.001:
+			c.append([-lado[k][0], lado[k][1]])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var medio := Vector3(0, y1, (lado[0][1] + lado[-1][1]) * 0.5)
+	for k in c.size():
+		var a := Vector3(c[k][0], y1, c[k][1])
+		var b := Vector3(c[(k + 1) % c.size()][0], y1, c[(k + 1) % c.size()][1])
+		var a0 := Vector3(a.x * fondo, y0, lerpf(medio.z, a.z, 0.94))
+		var b0 := Vector3(b.x * fondo, y0, lerpf(medio.z, b.z, 0.94))
+		for t in [[a, b0, b], [a, a0, b0]]:
+			var normal: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
+			if normal.dot((a + b) * 0.5 - medio) < 0.0:
+				normal = -normal
+				t = [t[0], t[2], t[1]]
+			for v in t:
+				st.set_normal(normal)
+				st.add_vertex(v)
+	_poner(n, st.commit(), color)
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in c.size():
+		for v in [medio, Vector3(c[k][0], y1, c[k][1]), Vector3(c[(k + 1) % c.size()][0], y1, c[(k + 1) % c.size()][1])]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	_poner(n, st.commit(), tapa)
+
+static func _silla(n: Node3D, pos: Vector3, color: Color) -> void:
+	_c(n, Vector3(0.52, 0.16, 0.5), pos + Vector3(0, -0.13, 0.02), color)
+	_c(n, Vector3(0.52, 0.55, 0.12), pos + Vector3(0, 0.2, 0.3), color, Vector3(0.12, 0, 0))
+
+static func _moto_agua(n: Node3D) -> void:
+	var c := Color(0.96, 0.78, 0.12)
+	var negro := Color(0.13, 0.13, 0.15)
+	_casco(n, [[0.0, -1.55], [0.3, -1.2], [0.46, -0.5], [0.46, 1.2]], -0.25, 0.32, c, 0.5, c.lightened(0.25))
+	perfil(n, [[-1.2, 0.3, 0.22], [-0.55, 0.78, 0.2], [-0.2, 0.8, 0.18], [0.0, 0.5, 0.2], [0.0, 0.3, 0.24]], c)
+	perfil(n, [[-0.05, 0.3, 0.2], [0.0, 0.7, 0.18], [0.5, 0.72, 0.2], [1.0, 0.8, 0.18], [1.05, 0.3, 0.22]], negro)
+	_c(n, Vector3(0.3, 0.2, 0.04), Vector3(0, 0.86, -0.42), Color(0.3, 0.45, 0.55), Vector3(-0.6, 0, 0))
+	_barra(n, Vector3(-0.32, 1.02, -0.22), Vector3(0.32, 1.02, -0.22), 0.025, negro)
+	_barra(n, Vector3(0, 0.7, -0.35), Vector3(0, 1.02, -0.22), 0.035, negro)
+	for s in [-1.0, 1.0]:
+		_c(n, Vector3(0.02, 0.1, 1.2), Vector3(0.44 * s, 0.2, 0.3), Color(0.86, 0.2, 0.2))
+
+static func _lancha(n: Node3D) -> void:
+	var rojo := Color(0.86, 0.2, 0.16)
+	var blanco := Color(0.94, 0.94, 0.92)
+	var negro := Color(0.13, 0.13, 0.15)
+	_casco(n, [[0.0, -3.5], [0.5, -2.75], [0.92, -1.7], [1.05, -0.6], [1.05, 2.6]], -0.45, 0.42, rojo, 0.55, Color(0.72, 0.5, 0.3))
+	perfil(n, [[-2.9, 0.4, 0.3], [-1.6, 0.66, 0.82], [-0.75, 0.74, 0.92], [-0.75, 0.4, 0.98]], blanco)
+	perfil(n, [[-0.95, 0.72, 0.84], [-0.55, 1.22, 0.72], [-0.5, 1.22, 0.72], [-0.82, 0.72, 0.84]], Color(0.3, 0.48, 0.56))
+	for s in [-1.0, 1.0]:
+		_c(n, Vector3(0.12, 0.3, 3.4), Vector3(1.0 * s, 0.55, 0.95), blanco)
+		_c(n, Vector3(0.02, 0.12, 3.2), Vector3(1.055 * s, 0.24, 0.9), blanco)
+		_silla(n, Vector3(0.42 * s, 0.72, 0.1), blanco)
+	_c(n, Vector3(1.6, 0.22, 0.5), Vector3(0, 0.62, 1.78), blanco)
+	_c(n, Vector3(1.6, 0.5, 0.12), Vector3(0, 0.9, 2.08), blanco)
+	_poner(n, Modelo.torno([[0.0, 0.17, 0.17], [0.03, 0.17, 0.17]], 10), negro, Vector3(0.42, 1.12, -0.42), Vector3(1.2, 0, 0))
+	for s in [-0.4, 0.4]: # motores
+		_c(n, Vector3(0.36, 0.55, 0.42), Vector3(s, 0.72, 2.75), negro)
+		_c(n, Vector3(0.14, 0.7, 0.2), Vector3(s, 0.1, 2.8), Color(0.5, 0.52, 0.56))
+
+static func _cubiertas(n: Node3D, clase: int) -> void:
+	for c in Barco.DATOS[clase].cajas.slice(1): # el casco se dibuja con forma
+		_c(n, c[0], c[1], c[2], Vector3(c[3], 0, 0))
+
+static func _barandas(n: Node3D, puntos: Array) -> void:
+	for k in puntos.size() - 1:
+		_barra(n, puntos[k] + Vector3.UP * 0.75, puntos[k + 1] + Vector3.UP * 0.75, 0.03, Color(0.8, 0.82, 0.86), 4)
+		_barra(n, puntos[k], puntos[k] + Vector3.UP * 0.75, 0.025, Color(0.8, 0.82, 0.86), 4)
+
+static func _yate(n: Node3D) -> void:
+	_casco(n, [[0.0, -6.7], [0.9, -5.7], [1.55, -4.2], [1.8, -2.2], [1.8, 4.4]], -0.7, 0.9, Barco.BLANCO, 0.6, Barco.MADERA)
+	_cubiertas(n, Auto.Clase.YATE)
+	_c(n, Vector3(2.54, 0.6, 2.9), Vector3(0, 1.95, 0.0), Barco.VIDRIO)
+	_c(n, Vector3(2.2, 0.62, 0.05), Vector3(0, 1.95, -1.82), Barco.VIDRIO)
+	_c(n, Vector3(2.8, 0.12, 4.2), Vector3(0, 2.62, 0.1), Barco.AZUL)
+	for s in [-1.0, 1.0]:
+		_c(n, Vector3(0.02, 0.16, 8.0), Vector3(1.79 * s, 0.5, 0.2), Barco.AZUL)
+		_barandas(n, [Vector3(1.7 * s, 0.9, 4.2), Vector3(1.7 * s, 0.9, 2.0), Vector3(1.7 * s, 0.9, 0.0), Vector3(1.7 * s, 0.9, -2.2), Vector3(1.45 * s, 0.9, -4.2), Vector3(0.8 * s, 0.9, -5.7), Vector3(0, 0.9, -6.5)])
+	_barra(n, Vector3(0, 2.6, 1.6), Vector3(0, 4.4, 1.9), 0.04, Barco.GRIS)
+
+static func _yate_grande(n: Node3D) -> void:
+	_casco(n, [[0.0, -14.2], [1.7, -12.4], [3.0, -9.6], [3.5, -6.0], [3.5, 8.6]], -1.0, 1.7, Barco.BLANCO, 0.62, Barco.MADERA)
+	_cubiertas(n, Auto.Clase.YATE_GRANDE)
+	for s in [-1.0, 1.0]:
+		_c(n, Vector3(0.24, 0.9, 5.8), Vector3(2.4 * s, 3.1, -0.8), Barco.VIDRIO)
+		_c(n, Vector3(1.0, 0.9, 0.24), Vector3(1.75 * s, 3.1, -4.7), Barco.VIDRIO)
+		_c(n, Vector3(0.03, 0.3, 14.0), Vector3(3.45 * s, 1.0, 1.0), Barco.AZUL)
+		for z in [-4.0, -1.0, 2.0, 5.0]: # ojos de buey
+			_poner(n, Modelo.torno([[-0.05, 0.24, 0.24], [0.05, 0.24, 0.24]], 8), Barco.VIDRIO, Vector3(3.3 * s, 0.55, z), Vector3(0, 0, PI / 2))
+		_barandas(n, [Vector3(3.4 * s, 1.7, 8.4), Vector3(3.4 * s, 1.7, 5.4), Vector3(3.4 * s, 1.7, 1.6), Vector3(3.4 * s, 1.7, -2.2), Vector3(3.4 * s, 1.7, -6.0), Vector3(2.9 * s, 1.7, -9.6), Vector3(1.6 * s, 1.7, -12.4), Vector3(0, 1.7, -14.0)])
+		_barandas(n, [Vector3(2.4 * s, 4.4, -4.6), Vector3(2.4 * s, 4.4, -1.0), Vector3(2.4 * s, 4.4, 1.6)])
+	_barandas(n, [Vector3(-2.4, 4.4, -4.6), Vector3(0, 4.4, -4.6), Vector3(2.4, 4.4, -4.6)])
+	_c(n, Vector3(1.6, 0.8, 1.2), Vector3(0, 4.8, -3.6), Barco.AZUL)
+	_barra(n, Vector3(0, 5.2, -3.6), Vector3(0, 7.6, -3.2), 0.07, Barco.GRIS)
+	_c(n, Vector3(1.6, 0.12, 0.3), Vector3(0, 7.0, -3.3), Barco.GRIS)
+	_c(n, Vector3(4.0, 0.03, 6.6), Vector3(0, 1.72, -0.8), Color(0.5, 0.16, 0.18)) # alfombra
+
+# Ametralladora con escudo, sobre un pie. Gira entera.
+static func _torreta(n: Node3D) -> void:
+	var negro := Color(0.15, 0.16, 0.17)
+	_barra(n, Vector3(0, 0, 0), Vector3(0, 0.85, 0), 0.07, Barco.GRIS, 6)
+	_c(n, Vector3(0.2, 0.22, 0.7), Vector3(0, 0.95, 0.0), negro)
+	_barra(n, Vector3(0, 0.98, -0.3), Vector3(0, 0.98, -1.35), 0.045, negro, 6)
+	_c(n, Vector3(0.2, 0.2, 0.26), Vector3(0.22, 0.92, 0.0), Color(0.36, 0.41, 0.24))
+	for s in [-1.0, 1.0]:
+		_c(n, Vector3(0.34, 0.6, 0.04), Vector3(0.28 * s, 1.0, -0.42), Barco.GRIS, Vector3(0, 0.35 * s, 0))
+		_barra(n, Vector3(0.08 * s, 0.95, 0.35), Vector3(0.15 * s, 0.95, 0.45), 0.03, negro)
 
 static func _hacer_rotor(n: Node3D) -> void:
 	var negro := Color(0.12, 0.13, 0.13)

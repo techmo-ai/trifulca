@@ -50,6 +50,7 @@ const ASIENTOS := {
 	"manubrio": {"pie_plano": 0.4, "pierna_i": Vector3(64, 0, -7), "rodilla_i": Vector3(-62, 0, 0), "pierna_d": Vector3(64, 0, 7), "rodilla_d": Vector3(-62, 0, 0), "brazo_i": Vector3(30, 0, -14), "codo_i": Vector3(40, 0, 0), "brazo_d": Vector3(30, 0, 14), "codo_d": Vector3(40, 0, 0)},
 	"hombros": {"pie_plano": 0.3, "pierna_i": Vector3(82, 0, -9), "rodilla_i": Vector3(-92, 0, 0), "pierna_d": Vector3(82, 0, 9), "rodilla_d": Vector3(-92, 0, 0), "brazo_i": Vector3(36, 0, -12), "codo_i": Vector3(54, 0, 0), "brazo_d": Vector3(36, 0, 12), "codo_d": Vector3(54, 0, 0)},
 	"ventana": {"pie_plano": 0.4, "pierna_i": Vector3(76, 0, 0), "rodilla_i": Vector3(-80, 0, 0), "pierna_d": Vector3(76, 0, 0), "rodilla_d": Vector3(-80, 0, 0), "brazo_i": Vector3(30, 0, -14), "codo_i": Vector3(50, 0, 0), "brazo_d": Vector3(30, 0, 14), "codo_d": Vector3(50, 0, 0)},
+	"silla": {"pie_plano": 0.8, "pierna_i": Vector3(80, 0, -5), "rodilla_i": Vector3(-72, 0, 0), "pierna_d": Vector3(80, 0, 5), "rodilla_d": Vector3(-72, 0, 0), "brazo_i": Vector3(34, 0, -12), "codo_i": Vector3(54, 0, 0), "brazo_d": Vector3(34, 0, 12), "codo_d": Vector3(54, 0, 0)},
 	"techo": {"pierna_i": Vector3(4, 0, -4), "rodilla_i": Vector3(-6, 0, 0), "pierna_d": Vector3(4, 0, 4), "rodilla_d": Vector3(-6, 0, 0), "brazo_i": Vector3(34, 0, -14), "codo_i": Vector3(60, 0, 0), "brazo_d": Vector3(34, 0, 14), "codo_d": Vector3(60, 0, 0)},
 	"puerta": {"pie_plano": 0.6, "pierna_i": Vector3(74, 0, -6), "rodilla_i": Vector3(-58, 0, 0), "pierna_d": Vector3(68, 0, 6), "rodilla_d": Vector3(-70, 0, 0), "brazo_i": Vector3(34, 0, -14), "codo_i": Vector3(50, 0, 0), "brazo_d": Vector3(34, 0, 14), "codo_d": Vector3(50, 0, 0)},
 }
@@ -59,6 +60,12 @@ static func pedalear(f: float) -> Dictionary:
 		"pierna_i": Vector3(48 + 24 * sin(f), 0, -5), "rodilla_i": Vector3(-62 - 26 * sin(f + 0.9), 0, 0),
 		"pierna_d": Vector3(48 - 24 * sin(f), 0, 5), "rodilla_d": Vector3(-62 + 26 * sin(f + 0.9), 0, 0),
 		"brazo_i": Vector3(70, 0, -10), "codo_i": Vector3(20, 0, 0), "brazo_d": Vector3(70, 0, 10), "codo_d": Vector3(20, 0, 0)}
+
+# Crol, boca abajo en la superficie. Quieto, se mantiene a flote pataleando.
+static func nadar(f: float, k: float) -> Dictionary:
+	var s := sin(f)
+	return mezclar({"alto": 1.0, "pie_plano": 0.0, "torso": Vector3(-6, 0, 0), "cabeza": Vector3(4, 0, 0), "pierna_i": Vector3(24 + 16 * s, 0, -8), "rodilla_i": Vector3(-44 - 14 * s, 0, 0), "pierna_d": Vector3(24 - 16 * s, 0, 8), "rodilla_d": Vector3(-44 + 14 * s, 0, 0), "brazo_i": Vector3(58, 0, -52 - 14 * s), "codo_i": Vector3(24, 0, 0), "brazo_d": Vector3(58, 0, 52 - 14 * s), "codo_d": Vector3(24, 0, 0)},
+		{"alto": 1.0, "pie_plano": 0.0, "cadera": Vector3(-76, s * 14, 0), "torso": Vector3(4, s * 12, 0), "cabeza": Vector3(44, 0, 0), "pierna_i": Vector3(4 + 18 * sin(f * 2.0), 0, -4), "rodilla_i": Vector3(-14, 0, 0), "pierna_d": Vector3(4 - 18 * sin(f * 2.0), 0, 4), "rodilla_d": Vector3(-14, 0, 0), "brazo_i": Vector3(90 + 88 * s, 0, -12), "codo_i": Vector3(24, 0, 0), "brazo_d": Vector3(90 - 88 * s, 0, 12), "codo_d": Vector3(24, 0, 0)}, k)
 
 static func mezclar(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var r := {}
