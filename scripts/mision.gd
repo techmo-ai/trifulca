@@ -172,9 +172,15 @@ func guardia(pos: Vector3, ronda: Array, arma := Armas.SUBFUSIL) -> Peleador:
 	return p
 
 func rendir() -> void:
+	for k in 5: # el que justo está rodando esquiva el golpe: se insiste
+		for p in c.enemigos():
+			p.vida = 1 # a los pesados cada golpe les saca a lo sumo 90
+			p.danar(9999, Vector3.UP * 3.0, null, "explosion")
+		await esperar(0.5)
+		if c.enemigos().is_empty():
+			return
 	for p in c.enemigos():
-		p.danar(9999, Vector3.UP * 3.0, null, "explosion")
-	await esperar(0.5)
+		c.retirar(p)
 
 func sin_jefes() -> void:
 	c.cambiar("jefes", [])

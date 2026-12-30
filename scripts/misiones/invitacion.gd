@@ -95,6 +95,4 @@ func _carpa() -> void:
 
 # Sin jefe, los que quedan se rinden.
 func limpiar() -> void:
-	for p in c.enemigos():
-		p.danar(9999, Vector3.UP * 3.0, null, "explosion")
-	await esperar(0.5)
+	await rendir()

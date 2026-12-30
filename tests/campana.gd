@@ -218,7 +218,7 @@ func _reglas() -> void:
 func _dificultades() -> void:
 	c.empezar(0)
 	c.mision.queue_free()
-	c.mision = Mision.new() # vacía: solo para largar una oleada
+	c.mision = load("res://scripts/misiones/invitacion.gd").new() # sin arrancar: solo para largar una oleada
 	c.mision.c = c
 	c.mision.m = m
 	c.add_child(c.mision)
@@ -265,6 +265,14 @@ func _dificultades() -> void:
 		if c.estado.bocas.is_empty():
 			break
 	revisar(salieron == c.cuantos(8) and lejos < 2.5, "salen todos por el mismo lugar (%d, a %.1f m)" % [salieron, lejos])
+	var rueda := c.poner("ROBOT", Vector3(6, 0.1, 40))
+	await cuadros(5)
+	var pesado := c.poner("FORZUDO", Vector3(9, 0.1, 40))
+	rueda.estado = Peleador.E.RODAR
+	rueda.t_estado = 0.0
+	var rodaba := not rueda.danar(1, Vector3.ZERO, null, "bala") and rueda.vivo() and pesado.vivo()
+	await c.mision.limpiar()
+	revisar(rodaba and c.enemigos().is_empty(), "al terminar una parte no queda nadie, ni el que estaba rodando ni el pesado")
 	var basta := [false]
 	c.mision.refuerzos([["MIMO", Armas.PISTOLA]], puntos, 6, 1.0, func(): return basta[0])
 	await cuadros(60)
