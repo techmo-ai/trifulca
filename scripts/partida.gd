@@ -18,6 +18,7 @@ var prueba: Prueba
 var red: Red
 var sonidos: Sonidos
 var objetos: Objetos
+var misiles: Misiles
 var tiempo := DURACION
 var terminada := false
 var _reinicio := 0.0
@@ -40,6 +41,9 @@ func _ready() -> void:
 	objetos = Objetos.new()
 	objetos.partida = self
 	add_child(objetos)
+	misiles = Misiles.new()
+	misiles.partida = self
+	add_child(misiles)
 	for d in DATOS:
 		var p := Peleador.new()
 		p.partida = self
@@ -155,8 +159,11 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
 	ver_explosion(pos)
 	if red.modo == Red.Modo.SERVIDOR:
 		red.explosion.rpc(pos)
+	var lejos := auto.global_position.distance_to(pos)
+	if auto.sano() and auto.conductor == null and lejos < radio:
+		auto.danar(ceili(dano * (1.0 - lejos / radio)), autor)
 	for p in peleadores:
-		if not p.vivo():
+		if not p.vivo() or p.estado == Peleador.E.MONTADO:
 			continue
 		var d := p.pecho() - pos
 		var k := 1.0 - d.length() / radio
@@ -221,6 +228,7 @@ func reiniciar() -> void:
 		auto.bajar()
 	auto.reponer()
 	objetos.reiniciar()
+	misiles.reiniciar()
 	for i in peleadores.size():
 		peleadores[i].bajas = 0
 		peleadores[i].muertes = 0
@@ -243,6 +251,8 @@ func mejor_aparicion(quien: Peleador) -> Vector3:
 	return mejor
 
 func anotar_baja(autor: Peleador, victima: Peleador) -> void:
+	if autor == victima: # se voló a sí mismo
+		autor = null
 	if autor and autor != victima:
 		autor.bajas += 1
 	hud.baja(autor.nombre if autor else "", victima.nombre)

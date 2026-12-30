@@ -8,6 +8,8 @@ const LISTA := {
 	"pistola": preload("res://sonidos/pistola.wav"),
 	"subfusil": preload("res://sonidos/subfusil.wav"),
 	"rifle": preload("res://sonidos/rifle.wav"),
+	"escopeta": preload("res://sonidos/escopeta.wav"),
+	"bazooca": preload("res://sonidos/bazooca.wav"),
 	"aire": preload("res://sonidos/aire.wav"),
 	"golpe": preload("res://sonidos/golpe.wav"),
 	"dano": preload("res://sonidos/dano.wav"),

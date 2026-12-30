@@ -19,7 +19,6 @@ var _borde: Button
 var _rojo: ColorRect
 var _flecha: Polygon2D
 var _t_dolor := 0.0
-var _lente: Control
 var _punto := false
 var _marca: Control
 var _t_marca := 0.0
@@ -33,8 +32,6 @@ var _t_aviso := 0.0
 var _t_baja := 0.0
 
 func _ready() -> void:
-	_lente = _capa(_dibujar_lente)
-	_lente.hide()
 	_marca = _capa(_dibujar_marca)
 	_marca.hide()
 	_rojo = ColorRect.new()
@@ -75,21 +72,6 @@ func _capa(dibujo: Callable) -> Control:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.draw.connect(dibujo)
 	return c
-
-# Mira telescópica del rifle: círculo con cruz y todo lo demás negro.
-func _dibujar_lente() -> void:
-	var c := _lente.size * 0.5
-	var r := _lente.size.y * 0.44
-	var ancho := _lente.size.length()
-	_lente.draw_arc(c, r + ancho * 0.5, 0, TAU, 64, Color(0.02, 0.02, 0.03), ancho)
-	_lente.draw_arc(c, r, 0, TAU, 64, Color(0.12, 0.12, 0.14), 6.0)
-	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
-		_lente.draw_line(c + d * 9.0, c + d * r, Color(0, 0, 0, 0.85), 2.0)
-		_lente.draw_line(c + d * r * 0.55, c + d * r, Color(0, 0, 0, 0.9), 6.0)
-	_lente.draw_circle(c, 2.5, Color(1, 0.15, 0.1))
-
-func telescopica(si: bool) -> void:
-	_lente.visible = si and not panel_abierto()
 
 # Cruz en el centro cuando la bala pega: blanca, amarilla en la cabeza, roja si elimina.
 func _dibujar_marca() -> void:
@@ -277,6 +259,8 @@ func _process(delta: float) -> void:
 	_t_dolor = maxf(0.0, _t_dolor - delta)
 	_rojo.color.a = _t_dolor * 0.28
 	var hacia := _origen - partida.local.global_position
+	if partida.local.estado == Peleador.E.MONTADO and partida.local.vivo():
+		aviso("¡Te lleva un misil! Dirigilo con el mouse")
 	_flecha.visible = _t_dolor > 0.0 and hacia.length() > 0.5
 	if _flecha.visible:
 		_flecha.position = _rojo.size * 0.5
