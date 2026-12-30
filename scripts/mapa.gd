@@ -512,6 +512,14 @@ func pieza(tipo: int, pos: Vector3, tam: Vector3) -> int:
 	piezas.append({"tipo": tipo, "pos": pos + Vector3.UP * tam.y * 0.5, "tam": tam})
 	return piezas.size() - 1
 
+# Parapetos: agachado tapan entero y parado se tira por arriba.
+func parapetos(lista: Array, color: Color, y := 0.0) -> void:
+	for i in lista.size():
+		var g := 0.12 if i % 2 else -0.12
+		var p := Vector3(lista[i][0], y, lista[i][1])
+		bloque(p, Vector3(3.0, 1.15, 0.9), color, g)
+		adorno(p + Vector3.UP * 1.17, Vector3(3.1, 0.1, 1.0), color.lightened(0.25), false, Vector3(0, g, 0))
+
 func cajas(lista: Array, lado := 1.2) -> void:
 	for p in lista:
 		pieza(T.CAJA, p, Vector3.ONE * lado)

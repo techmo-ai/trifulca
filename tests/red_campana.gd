@@ -25,6 +25,7 @@ func _initialize() -> void:
 	await physics_frame
 	c = m.campana
 	c.hechas = 0
+	c.dificultad = 1
 	m.jugador.set_physics_process(false)
 	cliente = "--cliente" in OS.get_cmdline_user_args()
 	if cliente:
@@ -53,6 +54,9 @@ func _servidor() -> void:
 	var j := c.poner("MAGO", Vector3(6, 0.1, 40))
 	c.cambiar("jefes", [[m.peleadores.find(j), j.vida_max]])
 	c.abrir("entrada")
+	c.poner_dificultad(2)
+	c.cambiar("bocas", [Vector3(-20, 0.1, 36)])
+	j.vida_max = c.vida_de(j)
 	m.pausar_bots(true)
 	j.vida = 500
 	m.peleadores[0].aparecer(Vector3(0, 0.1, 50))
@@ -88,7 +92,7 @@ func _otras(id: int) -> void:
 	var k := m.autos[9] as Camion
 	k.arrancar()
 	k.en_marcha = false
-	c.maquinas[0].danar(200, null)
+	c.maquinas[0].danar(int(200.8 * c.nivel().jefe), null)
 	c.destapar([4])
 	var b := m.autos[0]
 	b.reponer()
@@ -180,6 +184,9 @@ func _cliente() -> void:
 	var j := m.peleadores[c.estado.jefes[0][0]]
 	revisar(await hasta(func(): return j.activo and j.estilo == "MAGO" and j.vida == 500 and j.escala > 1.2), "ve al jefe con su tamaño y su vida")
 	revisar(not m.mapa.portones.entrada.visible, "ve la puerta abierta")
+	revisar(await hasta(func(): return c.estado.nivel == 2 and c.bocas._todas[0].visible and c.bocas._todas[0].position.is_equal_approx(Vector3(-20, 0.1, 36))), "ve la dificultad y por dónde salen los enemigos")
+	c.poner_dificultad(0)
+	revisar(c.estado.nivel == 2 and c.dificultad == 1, "el cliente no puede cambiar la dificultad")
 	revisar(await hasta(func(): return c.tiene("gancho") and m.local.global_position.distance_to(Vector3(12, 0, 50)) < 1.0), "recibe el premio y su lugar")
 	await create_timer(0.4).timeout
 	m.local.giro = -PI * 0.5

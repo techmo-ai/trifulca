@@ -57,6 +57,7 @@ func _coloso() -> void:
 	musica("calle")
 	await objetivo_llegar("Entren a la sala del fondo", Vector3(0, 0, -44), 5.0)
 	c.cerrar("sala")
+	traer(-37.0)
 	var a := c.actor("COLOSO", Vector3(0, 0.1, -72), PI)
 	await cine([
 		[Vector3(-8, 1.4, -58), Vector3(0, 3, -72), Vector3(-4, 1.2, -61), Vector3(0, 3.6, -72), "P8", "¿Les gustó la fábrica? ¡Entonces van a amar el modelo de lujo!"],

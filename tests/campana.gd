@@ -21,6 +21,8 @@ func _initialize() -> void:
 	c = m.campana
 	var hechas := c.hechas # se deja como estaba
 	var guardada := c.guardada.duplicate()
+	var dificultad := c.dificultad
+	c.poner_dificultad(1)
 	m.hud.cerrar_panel()
 	m.jugador.set_physics_process(false)
 	m.sonidos.veces.clear()
@@ -35,12 +37,14 @@ func _initialize() -> void:
 			cuales = []
 	if reglas:
 		await _reglas()
+		await _dificultades()
 	for k: int in cuales:
 		await _jugar(k)
 	for s in (["gancho", "motosierra", "triunfo"] if reglas else ([] if cuales in [[3], [4]] else (["quejido"] if cuales == [6] else (["chillido"] if cuales == [8] else (["laser", "triunfo"] if cuales == [9] else ["aviso", "rugido"]))))):
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s" % s)
 	c.hechas = hechas
 	c.guardada = guardada
+	c.dificultad = dificultad
 	c._guardar()
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)
@@ -210,6 +214,83 @@ func _reglas() -> void:
 	m.pausar_bots(true)
 
 # La juegan bots; al de la persona se lo acerca a cada objetivo. Se le perdona caer.
+# Dificultad propia, salidas fijas y avisadas, y curarse al cubrirse.
+func _dificultades() -> void:
+	c.empezar(0)
+	c.mision.queue_free()
+	c.mision = load("res://scripts/misiones/invitacion.gd").new() # sin arrancar: solo para largar una oleada
+	c.mision.c = c
+	c.mision.m = m
+	c.add_child(c.mision)
+	c.ver("fin_plano", [])
+	c.cambiar("cine", false)
+	for i in 3:
+		m.peleadores[i].aparecer(Vector3(i * 1.5, 0.1, 47))
+	var yo := m.peleadores[0]
+	m.pausar_bots(true)
+	var cuenta := []
+	var vidas := []
+	for d in 3:
+		c.poner_dificultad(d)
+		cuenta.append(c.cuantos(20))
+		var j := c.poner("MAGO", Vector3(6, 0.1, 40))
+		vidas.append(j.vida_max)
+		c.retirar(j)
+		await cuadros(2)
+	revisar(cuenta[0] < cuenta[1] and cuenta[1] < cuenta[2] and vidas[0] < vidas[1] and vidas[1] < vidas[2], "más dificultad: más enemigos %s y jefes con más vida %s" % [cuenta, vidas])
+	var g := ConfigFile.new()
+	g.load("user://campana.cfg")
+	revisar(int(g.get_value("campana", "dificultad", -1)) == 2, "la dificultad queda guardada")
+	c.poner_dificultad(0)
+	var puntos := [Vector3(-20, 0.1, 36), Vector3(20, 0.1, 36), Vector3(-20, 0.1, 56), Vector3(20, 0.1, 56)]
+	c.mision.oleada([["MIMO", 8, Armas.PISTOLA]], puntos, 6)
+	await cuadros(60)
+	var bocas: Array = c.estado.bocas.duplicate()
+	revisar(bocas.size() == 1 and bocas[0].z < 47.0 and c.enemigos().is_empty() and not c.bocas.avisa.is_empty(), "avisa por dónde salen antes de que salgan, y es adelante")
+	var lejos := 0.0
+	var salieron := 0
+	var vistos := []
+	for k in 60 * 40:
+		await physics_frame
+		for e in c.enemigos():
+			if e.vivo() and not e in vistos:
+				vistos.append(e)
+				salieron += 1
+				lejos = maxf(lejos, e.global_position.distance_to(bocas[0]))
+			elif e.vivo():
+				e.proteccion = 0.0
+				if k % 200 == 199:
+					e.danar(999, Vector3.ZERO, yo, "bala")
+		vistos = vistos.filter(func(e): return e.vivo())
+		if c.estado.bocas.is_empty():
+			break
+	revisar(salieron == c.cuantos(8) and lejos < 2.5, "salen todos por el mismo lugar (%d, a %.1f m)" % [salieron, lejos])
+	var rueda := c.poner("ROBOT", Vector3(6, 0.1, 40))
+	await cuadros(5)
+	var pesado := c.poner("FORZUDO", Vector3(9, 0.1, 40))
+	rueda.estado = Peleador.E.RODAR
+	rueda.t_estado = 0.0
+	var rodaba := not rueda.danar(1, Vector3.ZERO, null, "bala") and rueda.vivo() and pesado.vivo()
+	await c.mision.limpiar()
+	revisar(rodaba and c.enemigos().is_empty(), "al terminar una parte no queda nadie, ni el que estaba rodando ni el pesado")
+	var basta := [false]
+	c.mision.refuerzos([["MIMO", Armas.PISTOLA]], puntos, 6, 1.0, func(): return basta[0])
+	await cuadros(60)
+	var aviso := not c.bocas.avisa.is_empty()
+	basta[0] = true
+	await cuadros(60 * 6)
+	revisar(aviso and c.enemigos().is_empty() and c.estado.bocas.is_empty(), "si la parte termina durante el aviso, los refuerzos ya no salen")
+	yo.proteccion = 0.0
+	yo.danar(60, Vector3.ZERO, null, "bala")
+	var golpeado := yo.vida
+	await cuadros(150)
+	var pronto := yo.vida
+	await cuadros(60 * 7)
+	revisar(golpeado < 75 and pronto == golpeado and yo.vida == c.nivel().cura, "cubierto un rato se cura hasta %d (de %d a %d)" % [c.nivel().cura, golpeado, yo.vida])
+	c.poner_dificultad(1)
+	c.salir()
+	await cuadros(5)
+
 func _jugar(k: int) -> void:
 	var nombre: String = Campana.MISIONES[k].nombre
 	c.hechas = k

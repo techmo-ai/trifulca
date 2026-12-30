@@ -19,6 +19,7 @@ func armar() -> void:
 	sol_fuerza = 0.9
 	sol_giro = Vector3(-38, 50, 0)
 	apariciones = [Vector3(0, 0.1, 48), Vector3(-3, 0.1, 44), Vector3(3, 0.1, 44), Vector3(-20, 0.1, 18), Vector3(20, 0.1, 18), Vector3(0, 0.1, -30)]
+	parapetos([[15.5, 29.5], [8.5, 27.5], [16, 22], [26.5, 21.5], [9, 3.5], [-9.5, -1.5], [-4, 3], [3.5, -5]], VEREDA.darkened(0.2))
 	vehiculos = [[Auto.Clase.BICI, Vector3(5, 0.3, 46), 0.0]]
 	piso(-44, -62, 44, 54, 0, PASTO)
 	adorno(Vector3(0, 0.02, 3), Vector3(9, 0.03, 102), CALLE)

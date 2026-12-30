@@ -38,7 +38,7 @@ const TIPOS := {
 		{"tipo": "invocar", "aviso": 0.8, "quien": "MARINERO", "cuantos": 2, "fase": 1},
 		{"tipo": "salto", "aviso": 0.7, "dano": 30, "radio": 3.8, "min": 6.0, "fase": 2}]},
 	"RAPTOR": {"nombre": "Raptor", "vida": 48, "vel": 1.12, "dano": 0.85, "modo": "zombi", "bestia": true},
-	"REX": {"nombre": "Tiranosaurio", "vida": 5200, "escala": 3.3, "vel": 0.72, "dano": 1.0, "peso": true, "jefe": true, "bestia": true, "ataques": [
+	"REX": {"nombre": "Tiranosaurio", "vida": 4300, "escala": 3.3, "vel": 0.72, "dano": 1.0, "peso": true, "jefe": true, "bestia": true, "ataques": [
 		{"tipo": "embestida", "aviso": 1.1, "dano": 46, "min": 7.0, "vel": 16.0},
 		{"tipo": "golpe", "aviso": 0.9, "dano": 40, "radio": 6.0, "max": 8.5},
 		{"tipo": "salto", "aviso": 1.0, "dano": 36, "radio": 6.0, "min": 9.0, "fase": 1},
@@ -48,7 +48,7 @@ const TIPOS := {
 	"SALTON": {"nombre": "Saltón", "vida": 36, "escala": 0.8, "vel": 1.1, "dano": 0.6, "modo": "zombi"},
 	"CUSTODIO": {"nombre": "Custodio", "vida": 210, "escala": 1.45, "vel": 0.62, "dano": 1.2, "peso": true, "coraza": true, "modo": "zombi"},
 	"COPIA": {"nombre": "Carcajada", "vida": 26, "escala": 1.2, "dano": 0.4, "modo": "tirador", "papelitos": true},
-	"TITAN": {"nombre": "Titán del General", "vida": 2700, "escala": 2.9, "vel": 0.5, "dano": 0.85, "peso": true, "jefe": true, "ignifugo": true, "coraza": true, "metal": true, "ataques": [
+	"TITAN": {"nombre": "Titán del General", "vida": 2300, "escala": 2.9, "vel": 0.5, "dano": 0.85, "peso": true, "jefe": true, "ignifugo": true, "coraza": true, "metal": true, "ataques": [
 		{"tipo": "lluvia", "aviso": 1.4, "cuantos": 6, "radio": 2.8, "dano": 28, "min": 5.0},
 		{"tipo": "golpe", "aviso": 1.0, "dano": 36, "radio": 6.0, "max": 8.5},
 		{"tipo": "arma", "arma": Armas.MINIGUN, "aviso": 0.9, "dura": 2.2, "min": 7.0},

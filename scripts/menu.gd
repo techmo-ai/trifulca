@@ -27,6 +27,13 @@ var _volumenes: Array[Button] = []
 var _musicas: Array[Button] = []
 var _misiones: Array[Button] = []
 var _seguir: Button
+var _niveles_campana: Array[Button] = []
+var _que_nivel: Label
+var _invitar: Button
+var _entrar: Button
+var _codigo_campana: Button
+var _equipo: Label
+var _de_a_tres: Label
 var _dejar: Button
 var _aviso_campana: Label
 var _pantallas: Array[Button] = []
@@ -193,26 +200,39 @@ func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, 
 func _pagina_campana(panel: Control) -> void:
 	var v := _columna(panel, 9)
 	_paginas["campana"] = v
-	var t := _texto(v, "Un equipo de 3 contra Carcajada y su banda. Los lugares sin persona los ocupan bots, que te ayudan y te levantan si caes.", 19, Color(1, 1, 1, 0.8))
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hueco(v, 2)
+	_niveles_campana = _elegir(v, "DIFICULTAD DE LA CAMPAÑA", Campana.NIVELES.map(func(n): return str(n.nombre).capitalize()), func(i): partida.campana.poner_dificultad(i))
+	_que_nivel = _texto(v, "", 18, Color(1, 1, 1, 0.8))
+	_de_a_tres = _texto(v, "EQUIPO DE 3: los lugares sin persona los ocupan bots", 18, Color(1, 1, 1, 0.6))
+	var eq := _fila(v)
+	_invitar = _boton(eq, "Jugarla online con amigos", _abrir_campana)
+	_codigo_campana = _boton(eq, "", _copiar)
+	_entrar = _boton(eq, "Entrar con un código", abrir.bind("online"))
+	_equipo = _texto(v, "", 18, ACENTO)
+	_equipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_seguir = _boton(v, "", func(): _misionar(partida.campana.guardada[0], partida.campana.guardada[1]))
 	_hueco(v, 2)
 	_texto(v, "ELEGIR MISIÓN", 18, Color(1, 1, 1, 0.6))
 	var g := GridContainer.new()
-	g.columns = 2
+	g.columns = 3
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 8)
 	v.add_child(g)
 	for i in Campana.MISIONES.size():
 		var b := _boton(g, "", _misionar.bind(i, 0))
-		b.custom_minimum_size = Vector2(430, 46)
+		b.custom_minimum_size = Vector2(292, 44)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_misiones.append(b)
 	_hueco(v, 2)
 	_dejar = _boton(v, "Salir de la campaña", func(): partida.campana.salir())
 	_aviso_campana = _texto(v, "", 19, ACENTO)
 	_aviso_campana.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+# Abre la partida en línea sin salir de acá: el código queda a la vista y quien entra se suma al equipo.
+func _abrir_campana() -> void:
+	if not partida.red.en_linea():
+		await _crear()
+	if partida.red.en_linea():
+		abrir("campana")
 
 func _misionar(i: int, etapa: int) -> void:
 	var error := partida.campana.empezar(i, etapa)
@@ -229,6 +249,21 @@ func _ver_campana(cliente: bool) -> void:
 	_seguir.text = "SEGUIR:  %s%s" % [Campana.MISIONES[c.guardada[0]].nombre, ", punto %d" % (c.guardada[1] + 1) if c.guardada[1] else ""]
 	_seguir.disabled = cliente
 	_dejar.visible = c.activa and not cliente
+	var n: int = clampi(int(c.estado.nivel), 0, 2) if cliente else c.dificultad
+	_marcar(_niveles_campana, n, cliente)
+	_que_nivel.text = Campana.NIVELES[n].que
+	var en_linea := partida.red.en_linea()
+	_invitar.visible = not en_linea
+	_de_a_tres.visible = not en_linea
+	_entrar.visible = not en_linea
+	_codigo_campana.visible = _codigo.visible and en_linea and not cliente
+	_codigo_campana.text = _codigo.text
+	var gente := []
+	for i in partida.peleadores.size():
+		if partida.peleadores[i].activo and partida.peleadores[i].equipo > 0 and partida.red.es_humano(i) and not cliente:
+			gente.append(partida.peleadores[i].nombre)
+	_equipo.visible = en_linea and not cliente
+	_equipo.text = ("Pasales el código: ellos van a F2 → Jugar online, lo escriben y entran." if _codigo_campana.visible else "Preparando el código para tus amigos...") + "\nEn la partida: %s. Elegí la misión y arranca para todos; también pueden entrar con la misión empezada." % ", ".join(gente)
 	if cliente:
 		_aviso_campana.text = "La misión la elige quien creó la partida."
 
@@ -530,10 +565,12 @@ func _ver_codigo() -> void:
 	if not visible and not _avisado:
 		partida.hud.aviso("Código para entrar: " + e.codigo, 8.0)
 	_avisado = true
+	ver()
 
 func _copiar() -> void:
 	DisplayServer.clipboard_set(_codigo.get_meta("codigo", ""))
 	_codigo.text = "CÓDIGO:  %s   ¡copiado!" % _codigo.get_meta("codigo", "")
+	ver()
 
 func _unirse() -> void:
 	_guardar_datos()

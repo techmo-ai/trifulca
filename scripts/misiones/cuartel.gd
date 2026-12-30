@@ -80,9 +80,9 @@ func _vigilar_alarma() -> void:
 	while c.estado.sigilo:
 		if c.estado.alarma:
 			musica("pelea")
-			for k in c.cuantos(4):
-				c.poner("SOLDADO", c.lejos_de_todos(REFUERZO.slice(0, 4) if c.etapa == 0 else REFUERZO), [Armas.SUBFUSIL, Armas.PISTOLA, Armas.ESCOPETA].pick_random())
-				await esperar(0.5)
+			var vienen := range(c.cuantos(4)).map(func(_k): return ["SOLDADO", [Armas.SUBFUSIL, Armas.PISTOLA, Armas.ESCOPETA].pick_random()])
+			await _tanda(REFUERZO.slice(0, 4) if c.etapa == 0 else REFUERZO, vienen, vienen.size(), [])
+			_cerrar_bocas()
 			await hasta(func(): return c.enemigos().filter(func(p): return p.global_position.distance_to(c.cercano(p.global_position).global_position if c.cercano(p.global_position) else p.global_position) < 45.0).is_empty())
 			c.cambiar("alertas", [])
 			c.cambiar("alarma", false)

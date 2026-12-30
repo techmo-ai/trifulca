@@ -32,6 +32,7 @@ func armar() -> void:
 	piso(-70, 64, 70, 104, 0, ARENA, [], 1.0)
 	adorno(Vector3(0, 0.03, 100), Vector3(140, 0.04, 9), Color(0.25, 0.65, 0.75))
 	muro(Vector2(-62, 97), Vector2(62, 97), 0, 1.0, ROCA)
+	parapetos([[9, 14.5], [15, 25], [-14, 8.5], [6.5, 7.5], [-15, 19], [6.5, -1], [-9, -1]], TRONCO)
 	_selva()
 	_criadero()
 	_canon()

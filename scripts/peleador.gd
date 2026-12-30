@@ -445,7 +445,7 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 	vida = maxi(0, vida - cantidad)
 	partida.dolor(self, autor)
 	if vida == 0:
-		_morir(empuje, autor, causa if causa >= 0 else CAUSA[tipo])
+		_morir(empuje, autor, causa if causa >= 0 else CAUSA.get(tipo, M.EXPLOSION))
 	else:
 		_empuje += empuje
 	return true
