@@ -69,7 +69,7 @@ func _rebotar(m: Dictionary, delta: float) -> void:
 		m.vel = m.vel.bounce(r.normal) * 0.45
 		m.mecha = minf(m.mecha, 1.0)
 	for o in partida.peleadores:
-		if o == m.autor and m.t < 0.4 or not o.vivo() or o.auto or o.aliado(m.autor):
+		if o == m.autor and m.t < 0.4 or not o.vivo() or o.adentro() or o.aliado(m.autor):
 			continue
 		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * o.alto())
 		if c[0].distance_to(c[1]) < 0.5:
@@ -92,7 +92,7 @@ func _volar(m: Dictionary, delta: float) -> void:
 		fin = r.position
 	var tocado: Peleador = null
 	for o in partida.peleadores:
-		if o == m.autor or not o.vivo() or o.auto or o.aliado(m.autor) or (o.estado == Peleador.E.RODAR and o.t_estado < 0.3):
+		if o == m.autor or not o.vivo() or o.adentro() or o.aliado(m.autor) or (o.estado == Peleador.E.RODAR and o.t_estado < 0.3):
 			continue
 		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * o.alto())
 		if c[0].distance_to(c[1]) < 0.55:
@@ -138,7 +138,7 @@ func _llevar(m: Dictionary, delta: float) -> void:
 	o.rumbo = atan2(m.dir.x, m.dir.z)
 	var choca: bool = not r.is_empty() or m.t > DURA_LLEVADO
 	for x in partida.peleadores:
-		if x != o and x.vivo() and x.auto == null and x.pecho().distance_to(m.pos) < 1.2:
+		if x != o and x.vivo() and not x.adentro() and x.pecho().distance_to(m.pos) < 1.2:
 			choca = true
 			x.danar(999, m.dir * 6.0 + Vector3.UP * 6.0, o, "misil") # impacto directo: mata
 	if choca:

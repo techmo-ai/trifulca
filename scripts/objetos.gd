@@ -95,7 +95,7 @@ func _physics_process(delta: float) -> void:
 		if o.t < 0.6:
 			continue
 		for p in partida.peleadores:
-			if p.vivo() and p.auto == null and p.estado == Peleador.E.NORMAL and p.global_position.distance_to(o.pos) < 1.2 and (o.de != p or o.t > 3.0) and _pasar(p, o):
+			if p.vivo() and not p.adentro() and p.estado == Peleador.E.NORMAL and p.global_position.distance_to(o.pos) < 1.2 and (o.de != p or o.t > 3.0) and _pasar(p, o):
 				break
 
 # Al pasar por encima: cura, completa balas o llena un slot vacío.

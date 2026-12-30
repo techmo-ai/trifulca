@@ -61,7 +61,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_R: p.pide_recargar = true
 			KEY_C: p.rodar = p.auto == null
 			KEY_G: p.pide_soltar = p.auto == null
-			KEY_SPACE: p.saltar = p.auto == null
+			KEY_SPACE: p.saltar = not p.adentro()
 			KEY_E: p.pide_auto = true
 
 func _eje(mas: Key, menos: Key) -> float:
@@ -74,19 +74,23 @@ func _physics_process(_delta: float) -> void:
 	var ejes := Vector2(_eje(KEY_D, KEY_A), _eje(KEY_W, KEY_S)) if libre else Vector2.ZERO
 	p.mover = ejes
 	p.freno = libre and Input.is_physical_key_pressed(KEY_SPACE)
-	if p.auto:
+	p.agachar = libre and Input.is_physical_key_pressed(KEY_CTRL)
+	var vuela := p.auto is Helicoptero
+	if p.adentro() and not vuela:
 		p.atacar = false
 		return
-	p.agachar = libre and Input.is_physical_key_pressed(KEY_CTRL)
 	p.correr = Input.is_physical_key_pressed(KEY_SHIFT)
 	p.atacar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	p.apuntar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	_cuidar_balas()
+	if not vuela:
+		_cuidar_balas()
 	var desde := camara.global_position
 	var frente := Basis.from_euler(Vector3(p.inclinacion, p.giro, 0)) * Vector3.FORWARD
 	# Empieza a la altura del personaje para no apuntar a algo que está detrás de él.
-	var inicio := desde + frente * maxf(0.0, (p.pecho() - desde).dot(frente))
-	var q := PhysicsRayQueryParameters3D.create(inicio, desde + frente * 120.0, 1 | 2 | 4, [p.get_rid()])
+	var inicio := desde + frente * maxf(0.0, ((p.auto as Helicoptero).canon() - desde).dot(frente) if vuela else (p.pecho() - desde).dot(frente))
+	var q := PhysicsRayQueryParameters3D.create(inicio, desde + frente * camara.far, 1 | 2 | 4, [p.get_rid()])
+	if p.auto:
+		q.exclude = [p.get_rid(), p.auto.get_rid()]
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	p.punto_mira = r.position if r else q.to
 
@@ -122,7 +126,15 @@ func _process(delta: float) -> void:
 	var mirada: Basis
 	var meta := 3.6
 	var hombro := 0.55
-	if p.auto:
+	if p.auto is Helicoptero:
+		centro = p.auto.global_position + Vector3.UP * 4.4
+		meta = 11.0
+		hombro = 0.0
+	elif p.auto is Bici:
+		centro = p.global_position + Vector3.UP * 1.9
+		meta = 4.6
+		hombro = 0.6
+	elif p.auto:
 		p.giro = lerp_angle(p.giro, p.auto.rumbo, minf(1.0, 4.0 * delta))
 		p.inclinacion = lerpf(p.inclinacion, -0.22, minf(1.0, 4.0 * delta))
 		centro = p.auto.global_position + Vector3.UP * 1.8
@@ -137,6 +149,8 @@ func _process(delta: float) -> void:
 			centro += Vector3.UP * 0.6
 		if p.estado == Peleador.E.MUERTO:
 			meta = 5.5
+		elif p.paracaidas:
+			meta = 6.5
 		elif p.estado == Peleador.E.MONTADO:
 			meta = 5.5
 			hombro = 0.0

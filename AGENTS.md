@@ -37,7 +37,9 @@
 | `peleador.gd` | Movimiento, vida, slots, caídas, estados de pelea y causas de muerte (`M`) |
 | `jugador.gd` | Teclado, mouse y cámara |
 | `bot.gd` | Bots y niveles de dificultad |
-| `auto.gd` | Auto |
+| `auto.gd` | Vehículo base: autos, choques, ruedas que se pinchan |
+| `bici.gd`, `helicoptero.gd` | Los otros vehículos. Se ponen en `Mapa.vehiculos` |
+| `chapa.gd` | Formas de los vehículos y del paracaídas |
 | `mapa.gd` | Herramientas para armar mapas: pisos, muros con huecos, rampas, escaleras, lámparas |
 | `mapas/` | Un archivo por mapa. Para sumar uno: crear el archivo, agregarlo a `Mapa.LISTA` y correr `tests/mapas.gd` |
 | `pieza.gd`, `rompibles.gd` | Lo que se rompe, cae, explota o quema: resistencia de cada material y su simulación |
@@ -60,3 +62,4 @@
 - Los tiros se juzgan donde el tirador veía al rival (`Red.posicion_vista`), con hasta 0,4 s de retroceso.
 - El número de cada pieza rompible es su orden en `Mapa.piezas`: tiene que ser igual en todas las PCs, sin azar.
 - Si cambia el formato de los mensajes, subir `PROTOCOLO` en `red.gd`.
+- Un vehículo cerrado recibe todo el daño de quien va adentro (`Peleador.adentro`). En línea lo mueve el servidor; el cliente lo interpola.

@@ -98,13 +98,24 @@ func _servidor() -> void:
 			break
 	var movida := R.piezas.filter(func(p): return p.tipo == Pieza.T.CAJA)[8] as Pieza
 	R.empujar(movida, Vector3(4, 0, 0))
-	limite = 12.0
+	limite = 16.0
+	var bici := m.autos.filter(func(a): return a is Bici)[0] as Bici
 	var manejo := false
+	var pedaleo := false
+	var salto := false
 	while m.red._lugar_de.size() > 0 and limite > 0.0:
 		manejo = manejo or (m.auto.conductor == ana and m.auto.rapidez > 5.0)
+		if manejo and not pedaleo and ana.auto == null:
+			bici.global_position = ana.global_position + Vector3(0.8, 0.1, 0)
+		pedaleo = pedaleo or (bici.conductor == ana and bici.rapidez > 3.0)
+		if pedaleo and not salto and ana.auto == null:
+			salto = true
+			ana.global_position = Vector3(26, 12, 0)
+			ana.paracaidas = true
 		await espera(0.05)
 		limite -= 0.05
 	revisar(manejo, "Ana maneja el auto")
+	revisar(pedaleo, "Ana anda en bici")
 	revisar(m.red._lugar_de.is_empty() and ana.nombre != "Ana", "al salir, los bots ocupan su lugar")
 	for p in procesos:
 		while OS.is_process_running(p):
@@ -235,6 +246,26 @@ func _cliente() -> void:
 		m.cambiar_lugar(m.peleadores.find(yo), "P2", 3 - era)
 		await espera(0.4)
 		revisar(yo.estilo == "P2" and yo.equipo == 3 - era, "cambia de personaje y de equipo en plena partida")
+		await espera(0.3)
+		yo.pide_auto = true
+		await espera(0.5)
+		revisar(yo.auto is Bici and yo.visible, "sube a la bici")
+		var de := yo.global_position
+		yo.mover = Vector2(0, 1)
+		await espera(0.9)
+		yo.mover = Vector2.ZERO
+		revisar(yo.global_position.distance_to(de) > 1.0 and yo.auto != null and yo.global_position.distance_to(yo.auto.global_position) < 0.1, "la ve moverse (%.1f m)" % yo.global_position.distance_to(de))
+		yo.pide_auto = true
+		await espera(0.6)
+		revisar(yo.paracaidas and yo.global_position.y > 6.0, "cae en paracaídas (altura %.1f)" % yo.global_position.y)
+		yo.giro = 0.0
+		yo.mover = Vector2(0, 1)
+		correccion = 0.0
+		for i in 40:
+			await physics_frame
+			correccion = maxf(correccion, m.red.ultimo_error)
+		yo.mover = Vector2.ZERO
+		revisar(correccion < 0.6, "dirige el paracaídas sin tirones (%.2f m)" % correccion)
 		var R := m.rompibles
 		revisar(R.rotas >= 1 and R.piezas.any(func(p): return p.roto and p.tipo == Pieza.T.BARRIL), "ve romperse el barril")
 		revisar(R.piezas.any(func(p): return p.tipo == Pieza.T.CAJA and not p.roto and p.global_position.distance_to(p.origen) > 0.3 and p.vista.distance_to(p.global_position) < 0.05), "ve moverse la caja")

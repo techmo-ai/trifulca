@@ -22,7 +22,10 @@ var peleadores: Array[Peleador] = []
 var local: Peleador
 var jugador: Jugador
 var bot_local: Bot
-var auto: Auto
+var auto: Auto # el primer auto del mapa, si hay
+var autos: Array[Auto] = []
+var ruedas: MultiMesh # las de todos los vehículos, en una sola orden de dibujo
+var _nodo_ruedas: MultiMeshInstance3D
 var efectos: Efectos
 var hud: Hud
 var prueba: Prueba
@@ -46,9 +49,6 @@ func _ready() -> void:
 	add_child(rompibles)
 	rutas = Rutas.new()
 	add_child(rutas)
-	auto = Auto.new()
-	auto.partida = self
-	add_child(auto)
 	prueba = Prueba.new()
 	prueba.partida = self
 	red = Red.new()
@@ -144,6 +144,49 @@ func cambiar_lugar(i: int, estilo: String, equipo: int) -> void:
 			p.nombre = PERSONAJES[estilo]
 	red.mandar_plantel()
 
+# Los vehículos del mapa, en el mismo orden en todas las PCs.
+func _armar_vehiculos() -> void:
+	for a in autos:
+		if a.conductor:
+			a.bajar()
+		a.free()
+	autos.clear()
+	auto = null
+	var lista: Array = mapa.vehiculos.duplicate()
+	if mapa.con_auto:
+		lista.push_front([Auto.Clase.AUTO, mapa.lugar_auto, 0.0])
+	if _nodo_ruedas == null:
+		_nodo_ruedas = MultiMeshInstance3D.new()
+		_nodo_ruedas.material_override = Util.material_unido()
+		_nodo_ruedas.custom_aabb = AABB(Vector3(-300, -50, -300), Vector3(600, 300, 600))
+		add_child(_nodo_ruedas)
+	ruedas = MultiMesh.new()
+	ruedas.transform_format = MultiMesh.TRANSFORM_3D
+	ruedas.mesh = Chapa.malla("rueda").mesh
+	ruedas.instance_count = maxi(1, lista.size() * 4)
+	for i in ruedas.instance_count:
+		ruedas.set_instance_transform(i, Rompibles.NADA)
+	_nodo_ruedas.multimesh = ruedas
+	for v in lista:
+		var a: Auto = Bici.new() if v[0] == Auto.Clase.BICI else (Helicoptero.new() if v[0] == Auto.Clase.HELICOPTERO else Auto.new())
+		a.partida = self
+		a.clase = v[0]
+		a.lugar = v[1]
+		a.giro_inicial = v[2]
+		a.primera_rueda = autos.size() * 4
+		add_child(a)
+		a.set_physics_process(not red.es_cliente())
+		autos.append(a)
+		if auto == null and a.cerrado:
+			auto = a
+
+func vehiculo_cerca(p: Peleador) -> Auto:
+	var mejor: Auto = null
+	for a in autos:
+		if a.cerca(p) and (mejor == null or a.global_position.distance_to(p.global_position) < mejor.global_position.distance_to(p.global_position)):
+			mejor = a
+	return mejor
+
 func poner_equipos(si: bool) -> void:
 	con_equipos = si
 	red.mandar_plantel()
@@ -222,8 +265,9 @@ func guardar_opciones() -> void:
 
 func poner_mapa(i: int) -> void:
 	numero_mapa = clampi(i, 0, Mapa.LISTA.size() - 1)
-	if auto.conductor:
-		auto.bajar()
+	for a in autos:
+		if a.conductor:
+			a.bajar()
 	if mapa:
 		mapa.free()
 	mapa = Mapa.crear(numero_mapa)
@@ -231,6 +275,8 @@ func poner_mapa(i: int) -> void:
 	move_child(mapa, 0)
 	mapa.sombras(con_sombras)
 	rompibles.armar(mapa.piezas)
+	_armar_vehiculos()
+	jugador.camara.far = mapa.lejos
 	efectos.sangre.limpiar()
 	var sueltas: Array[RID] = []
 	for p in rompibles.piezas:
@@ -302,21 +348,28 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
 	if red.modo == Red.Modo.SERVIDOR:
 		red.explosion.rpc(pos)
 	rompibles.explotar(pos, radio, dano, autor)
-	var lejos := auto.global_position.distance_to(pos)
-	if auto.sano() and auto.conductor == null and lejos < radio:
-		auto.danar(ceili(dano * (1.0 - lejos / radio)), autor)
+	for a in autos:
+		var lejos := a.global_position.distance_to(pos)
+		if a.cerrado and a.sano() and lejos < radio and not (a.conductor and a.conductor.aliado(autor)):
+			a.danar(ceili(dano * (1.0 - lejos / radio)), autor)
 	for p in peleadores:
-		if not p.vivo() or p.estado == Peleador.E.MONTADO:
+		if not p.vivo() or p.adentro() or p.estado == Peleador.E.MONTADO:
 			continue
 		var d := p.pecho() - pos
 		var k := 1.0 - d.length() / radio
 		if k <= 0.0:
 			continue
 		var lanza := Vector3(d.x, 0, d.z).normalized() * (4.0 + 8.0 * k) + Vector3.UP * (3.0 + 5.0 * k)
-		if p.danar(ceili(dano * k), lanza, autor, "explosion") and p.vivo() and p.auto == null:
+		if p.danar(ceili(dano * k), lanza, autor, "explosion") and p.vivo():
 			if k > 0.35:
 				p.soltar_arma(lanza)
 			p.imponer(Peleador.E.CAIDO, lanza)
+
+# La que avisa que el helicóptero quedó sin control: se ve, pero no lastima.
+func ver_explosion_chica(pos: Vector3) -> void:
+	ver_explosion(pos)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.explosion.rpc(pos)
 
 func ver_explosion(pos: Vector3) -> void:
 	efectos.explosion(pos)
@@ -353,8 +406,10 @@ func usar(p: Peleador) -> void:
 	var o := objetos.para_agarrar(p)
 	if o:
 		objetos.agarrar(p, o, true)
-	elif auto.sano() and auto.conductor == null and auto.global_position.distance_to(p.global_position) < 4.0:
-		auto.subir(p)
+	else:
+		var a := vehiculo_cerca(p)
+		if a:
+			a.subir(p)
 
 func avisar(texto: String, segundos: float) -> void:
 	hud.aviso(texto, segundos)
@@ -372,9 +427,10 @@ func direcciones() -> PackedStringArray:
 func reiniciar() -> void:
 	tiempo = DURACION
 	terminada = false
-	if auto.conductor:
-		auto.bajar()
-	auto.reponer()
+	for a in autos:
+		if a.conductor:
+			a.bajar()
+		a.reponer()
 	rompibles.reiniciar()
 	if red.modo == Red.Modo.SERVIDOR:
 		red.rompibles.rpc(rompibles.empaquetar(), rompibles.empaquetar_zonas())

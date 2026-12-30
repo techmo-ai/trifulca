@@ -43,6 +43,14 @@ const ESTOCADA_1 := {"alto": 0.74, "torso": Vector3(-26, 40, 0), "cabeza": Vecto
 const COLGADO := {"alto": 1.0, "pie_plano": 0.0, "torso": Vector3(-4, 0, 0), "cabeza": Vector3(26, 0, 0), "pierna_i": Vector3(34, 0, -4), "rodilla_i": Vector3(-64, 0, 0), "pierna_d": Vector3(-6, 0, 5), "rodilla_d": Vector3(-24, 0, 0), "brazo_i": Vector3(168, 0, -8), "codo_i": Vector3(12, 0, 0), "brazo_d": Vector3(168, 0, 8), "codo_d": Vector3(12, 0, 0)}
 const SUBIENDO := {"alto": 0.9, "pie_plano": 0.0, "torso": Vector3(-52, 0, 0), "cabeza": Vector3(34, 0, 0), "pierna_i": Vector3(104, 0, -8), "rodilla_i": Vector3(-112, 0, 0), "pierna_d": Vector3(-10, 0, 6), "rodilla_d": Vector3(-30, 0, 0), "brazo_i": Vector3(40, 0, -14), "codo_i": Vector3(16, 0, 0), "brazo_d": Vector3(40, 0, 14), "codo_d": Vector3(16, 0, 0)}
 
+const PARACAIDAS := {"alto": 1.0, "pie_plano": 0.0, "torso": Vector3(-4, 0, 0), "cabeza": Vector3(-6, 0, 0), "pierna_i": Vector3(24, 0, -7), "rodilla_i": Vector3(-34, 0, 0), "pierna_d": Vector3(10, 0, 7), "rodilla_d": Vector3(-46, 0, 0), "brazo_i": Vector3(150, 0, -26), "codo_i": Vector3(24, 0, 0), "brazo_d": Vector3(150, 0, 26), "codo_d": Vector3(24, 0, 0)}
+
+static func pedalear(f: float) -> Dictionary:
+	return {"alto": 1.27, "pie_plano": 0.6, "torso": Vector3(-34, 0, 0), "cabeza": Vector3(24, 0, 0),
+		"pierna_i": Vector3(48 + 24 * sin(f), 0, -5), "rodilla_i": Vector3(-62 - 26 * sin(f + 0.9), 0, 0),
+		"pierna_d": Vector3(48 - 24 * sin(f), 0, 5), "rodilla_d": Vector3(-62 + 26 * sin(f + 0.9), 0, 0),
+		"brazo_i": Vector3(70, 0, -10), "codo_i": Vector3(20, 0, 0), "brazo_d": Vector3(70, 0, 10), "codo_d": Vector3(20, 0, 0)}
+
 static func mezclar(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var r := {}
 	for n in a:

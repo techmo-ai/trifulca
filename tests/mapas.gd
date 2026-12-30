@@ -63,6 +63,17 @@ func _mapa(m, k: int) -> void:
 				mal.append([a, "->", b])
 	revisar(mal.is_empty(), "%s: apariciones libres y unidas entre sí %s" % [nombre, str(mal.slice(0, 6)) if mal else ""])
 	mal = []
+	for a in m.autos:
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = a._forma.shape
+		q.transform = Transform3D(Basis(Vector3.UP, a.giro_inicial), a.lugar) * a._forma.transform
+		q.collision_mask = 1
+		var abajo := PhysicsRayQueryParameters3D.create(a.lugar + Vector3.UP * 0.3, a.lugar + Vector3.DOWN * 0.8, 1)
+		var c: PackedVector3Array = m.rutas.camino(ap[0], a.lugar)
+		if m.get_world_3d().direct_space_state.intersect_shape(q, 1) or m.get_world_3d().direct_space_state.intersect_ray(abajo).is_empty() or c.is_empty() or c[-1].distance_to(a.lugar) > 4.0:
+			mal.append([a.nombre, a.lugar])
+	revisar(mal.is_empty(), "%s: %d vehículos libres, apoyados y alcanzables %s" % [nombre, m.autos.size(), str(mal) if mal else ""])
+	mal = []
 	for o in m.mapa.objetos:
 		var q := PhysicsRayQueryParameters3D.create(o[1] + Vector3.UP * 0.6, o[1] + Vector3.DOWN * 0.3, 1)
 		var c: PackedVector3Array = m.rutas.camino(ap[0], o[1])

@@ -61,6 +61,8 @@ def main():
     guardar("derrumbe", mezclar(ruido(0.9, 0.06, 2600, 1.6), ruido(0.9, 0.28, 480, 2.6), tono(0.5, 110, 35, 0.16, 1.3), [0.0] * int(0.15 * R) + ruido(0.5, 0.1, 1500, 1.0)), 0.95, 2.0)
     guardar("minigun", mezclar(ruido(0.1, 0.014, 9000, 1.6), ruido(0.1, 0.03, 1100, 1.5), tono(0.07, 300, 90, 0.022, 0.9)), 0.7, 2.0)
     guardar("lanzagranadas", mezclar(ruido(0.25, 0.05, 1500, 1.4), tono(0.22, 260, 80, 0.06, 1.5)), 0.85, 1.7)
+    guardar("pinchazo", mezclar(ruido(0.06, 0.012, 5000, 1.8), ruido(0.6, 0.22, 7000, 0.8, 0.02)), 0.75, 1.3)
+    guardar("helice", capa(0.5, lambda t: (math.sin(2 * math.pi * 60 * t) + 0.7 * math.sin(2 * math.pi * 120 * t + 1) + 0.5 * math.sin(2 * math.pi * 34 * t) + 0.35 * math.sin(2 * math.pi * 410 * t)) * (0.12 + max(0, math.sin(2 * math.pi * 12 * t)) ** 3)), 0.75, 0.9, False)
     guardar("aire", ruido(0.2, 0.07, 1800, 1.0, 0.05), 0.4)
     guardar("golpe", mezclar(ruido(0.16, 0.015, 3500, 1.2), ruido(0.16, 0.05, 500, 1.6), tono(0.16, 190, 55, 0.05, 1.3)), 0.9, 1.8)
     guardar("dano", mezclar(ruido(0.18, 0.04, 700, 1.4), tono(0.18, 150, 80, 0.06, 1.0)), 0.7, 1.4)

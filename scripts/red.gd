@@ -4,11 +4,12 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 7
+const PROTOCOLO := 8
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 22
-const POR_AUTO := 11
+const POR_AUTO := 13
+const GENERAL := 3 # tiempo, terminada y mapa
 const POR_MISIL := 8
 const TIRON := 2.5 # error en metros a partir del cual se corrige de golpe
 enum Modo { LOCAL, SERVIDOR, CLIENTE }
@@ -42,6 +43,7 @@ var _espera_conexion := 0.0
 
 func _ready() -> void:
 	process_physics_priority = -10 # antes que los peleadores
+	process_priority = -5 # y antes que los vehículos
 	multiplayer.peer_disconnected.connect(_se_fue)
 	multiplayer.connected_to_server.connect(func(): saludar.rpc_id(1, PROTOCOLO, _nombre, partida.plantel[0].estilo))
 	multiplayer.connection_failed.connect(func(): salir("No se pudo conectar. Revisa la dirección y que el servidor esté abierto."))
@@ -108,8 +110,9 @@ func salir(motivo := "") -> void:
 		for p in partida.peleadores:
 			p.auto = null
 			p.externo = false
-		partida.auto.conductor = null
-		partida.auto.set_physics_process(true)
+		for a in partida.autos:
+			a.conductor = null
+			a.set_physics_process(true)
 		partida.jugador.set_physics_process(true)
 		partida.nombres_iniciales()
 		partida.elegir_local(0)
@@ -222,9 +225,6 @@ func bienvenida(lugar: int, numero: int) -> void:
 	_soltadas = 0
 	_impuestos = -1
 	partida.pausar_bots(true)
-	if partida.auto.conductor:
-		partida.auto.bajar()
-	partida.auto.set_physics_process(false)
 	for i in partida.peleadores.size():
 		partida.peleadores[i].externo = i != lugar
 	partida.elegir_local(lugar)
@@ -268,7 +268,7 @@ func ataque(i: int, desde: Vector3, hasta: PackedVector3Array) -> void:
 		partida.efectos.disparo(desde, fin)
 	p._t_tiro = 0.0
 	var a := Armas.LISTA[p.arma]
-	partida.sonidos.en("pistola" if a.melee else a.sonido, desde)
+	partida.sonidos.en("minigun" if p.auto is Helicoptero else ("pistola" if a.melee else a.sonido), desde)
 
 @rpc("authority", "unreliable")
 func golpe(pos: Vector3, fuerte: bool) -> void:
@@ -293,6 +293,7 @@ func objetos(f: PackedFloat32Array) -> void:
 @rpc("authority", "reliable")
 func mapa(i: int) -> void:
 	if modo == Modo.CLIENTE:
+		_fotos.clear()
 		partida.poner_mapa(i)
 
 @rpc("authority", "reliable")
@@ -474,12 +475,12 @@ func _mandar_foto() -> void:
 	for p in partida.peleadores:
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2])
-	var a := partida.auto
-	var x := a.global_position
-	var q := a.global_basis.get_rotation_quaternion()
-	f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor), a.vida])
-	f.append_array([partida.tiempo, float(partida.terminada)])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64])
+	f.append_array([partida.tiempo, float(partida.terminada), partida.numero_mapa])
+	for a in partida.autos:
+		var x := a.global_position
+		var q := a.global_basis.orthonormalized().get_rotation_quaternion()
+		f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor), a.vida, a.marcas(), a.doblar])
 	f.append_array(partida.misiles.empaquetar())
 	var t := _tic / float(Engine.physics_ticks_per_second)
 	for id in _lugar_de:
@@ -487,8 +488,9 @@ func _mandar_foto() -> void:
 
 @rpc("authority", "unreliable_ordered")
 func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
-	var fijo := POR_PELEADOR * partida.peleadores.size() + POR_AUTO + 2 # después vienen los misiles
-	if modo != Modo.CLIENTE or f.size() < fijo or (f.size() - fijo) % POR_MISIL != 0:
+	var base := POR_PELEADOR * partida.peleadores.size() # después: lo general, los vehículos y los misiles
+	var fijo := base + GENERAL + POR_AUTO * partida.autos.size()
+	if modo != Modo.CLIENTE or f.size() < fijo or (f.size() - fijo) % POR_MISIL != 0 or int(f[base + 2]) != partida.numero_mapa:
 		return
 	if absf(_reloj - t) > 0.25:
 		_reloj = t
@@ -497,20 +499,26 @@ func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
 	_fotos.append({"t": t, "f": f})
 	if _fotos.size() > 20:
 		_fotos.pop_front()
-	partida.tiempo = f[fijo - 2]
-	partida.terminada = f[fijo - 1] > 0.5
+	partida.tiempo = f[base]
+	partida.terminada = f[base + 1] > 0.5
 	latencia = roundi(multiplayer.multiplayer_peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
-	var conductor := int(f[POR_PELEADOR * partida.peleadores.size() + 9])
-	partida.auto.conductor = partida.peleadores[conductor] if conductor >= 0 else null
-	var vida_auto := int(f[POR_PELEADOR * partida.peleadores.size() + 10])
-	var estaba := partida.auto.sano()
-	partida.auto.vida = vida_auto
-	if partida.auto.sano() != estaba:
-		partida.auto.mostrar()
+	var maneja := {} # peleador -> vehículo
+	for k in partida.autos.size():
+		var a := partida.autos[k]
+		var n := base + GENERAL + POR_AUTO * k
+		var i := int(f[n + 9])
+		a.conductor = partida.peleadores[i] if i >= 0 and i < partida.peleadores.size() else null
+		if a.conductor:
+			maneja[i] = a
+		a.vida = int(f[n + 10])
+		a.poner_marcas(int(f[n + 11]))
+		a.doblar = f[n + 12]
+		if a.visible != a.sano():
+			a.mostrar()
 	for i in partida.peleadores.size():
-		_aplicar_estado(i, f, visto, conductor == i)
+		_aplicar_estado(i, f, visto, maneja.get(i))
 
-func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) -> void:
+func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) -> void:
 	var p := partida.peleadores[i]
 	var b := i * POR_PELEADOR
 	var pos := Vector3(f[b], f[b + 1], f[b + 2])
@@ -522,12 +530,13 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) ->
 	p.bajas = int(f[b + 10])
 	p.proteccion = f[b + 13]
 	p.reaparece = f[b + 17]
-	p.auto = partida.auto if maneja else null
-	p.muerte = int(f[b + 21]) / 2
+	p.auto = maneja
+	p.muerte = int(f[b + 21]) % 64 / 2
+	p.paracaidas = int(f[b + 21]) >= 64
 	if i != _yo:
 		p.agachado = int(f[b + 21]) % 2 == 1
 	p.collision_layer = 2 if p.vivo() else 0
-	var se_ve := p.activo and not maneja
+	var se_ve := p.activo and not p.adentro()
 	if p.visible != se_ve:
 		p.activar(se_ve)
 	if volvio:
@@ -552,6 +561,9 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) ->
 		p.velocity = vel
 		_historia.clear()
 		return
+	if maneja and p.arma == int(f[b + 9]) and p.espera_ataque < -0.4 and p.recargando <= 0.0 and f[b + 14] <= 0.0:
+		p.balas[p.arma] = int(f[b + 15])
+		p.reservas[p.arma] = int(f[b + 16])
 	if volvio or bajo or maneja:
 		p.global_position = pos
 		p.velocity = vel
@@ -621,13 +633,16 @@ func _process(delta: float) -> void:
 		p.inclinacion = lerpf(a.f[n + 7], b.f[n + 7], k)
 		p.rumbo = lerp_angle(a.f[n + 20], b.f[n + 20], k)
 	var c := partida.peleadores.size() * POR_PELEADOR
-	var qa := Quaternion(a.f[c + 3], a.f[c + 4], a.f[c + 5], a.f[c + 6]).normalized()
-	var qb := Quaternion(b.f[c + 3], b.f[c + 4], b.f[c + 5], b.f[c + 6]).normalized()
-	partida.auto.global_transform = Transform3D(Basis(qa.slerp(qb, k)), _mezclar(a.f, b.f, c, k))
-	partida.auto.rapidez = b.f[c + 7]
-	partida.auto.rumbo = lerp_angle(a.f[c + 8], b.f[c + 8], k)
+	for i in partida.autos.size():
+		var v := partida.autos[i]
+		var n := c + GENERAL + POR_AUTO * i
+		var qa := Quaternion(a.f[n + 3], a.f[n + 4], a.f[n + 5], a.f[n + 6]).normalized()
+		var qb := Quaternion(b.f[n + 3], b.f[n + 4], b.f[n + 5], b.f[n + 6]).normalized()
+		v.global_transform = Transform3D(Basis(qa.slerp(qb, k)), _mezclar(a.f, b.f, n, k))
+		v.rapidez = b.f[n + 7]
+		v.rumbo = lerp_angle(a.f[n + 8], b.f[n + 8], k)
 	var misiles: Array[Dictionary] = []
-	var fijo := c + POR_AUTO + 2
+	var fijo := c + GENERAL + POR_AUTO * partida.autos.size()
 	for n in range(fijo, b.f.size(), POR_MISIL):
 		var pos := Vector3(b.f[n + 1], b.f[n + 2], b.f[n + 3])
 		for v in range(fijo, a.f.size(), POR_MISIL):
