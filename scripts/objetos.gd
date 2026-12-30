@@ -6,7 +6,7 @@ const MUNICION := 101
 const VUELVE := 12.0
 const VUELVE_BAZOOCA := 30.0
 const DURA_SUELTO := 20.0
-const MAX := 36
+const MAX := 48
 var partida: Partida
 var lista: Array[Dictionary] = [] # id, tipo, pos, desde, balas, reserva, lugar, t
 var _vistas := {} # id -> nodo
@@ -19,14 +19,14 @@ static func nombre(tipo: int) -> String:
 func reiniciar() -> void:
 	lista.clear()
 	_espera.clear()
-	for i in Mapa.OBJETOS.size():
+	for i in partida.mapa.objetos.size():
 		_poner_del_mapa(i)
 	cambio()
 
 func _poner_del_mapa(i: int) -> void:
-	var tipo: int = Mapa.OBJETOS[i][0]
+	var tipo: int = partida.mapa.objetos[i][0]
 	var a: Dictionary = {} if tipo >= BOTIQUIN else Armas.LISTA[tipo]
-	_agregar(tipo, Mapa.OBJETOS[i][1], Mapa.OBJETOS[i][1], a.get("cargador", 0), a.get("reserva", 0), i)
+	_agregar(tipo, partida.mapa.objetos[i][1], partida.mapa.objetos[i][1], a.get("cargador", 0), a.get("reserva", 0), i)
 
 func _agregar(tipo: int, pos: Vector3, desde: Vector3, cargadas: int, reserva: int, lugar: int, de: Peleador = null) -> void:
 	_id += 1
@@ -156,6 +156,8 @@ func _dibujar() -> void:
 		quedan[o.id] = true
 		if not _vistas.has(o.id):
 			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else "municion" if o.tipo == MUNICION else Armas.LISTA[o.tipo].modelo, false)
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.visibility_range_end = 32.0
 			n.scale = Vector3.ONE * 1.25
 			n.position = o.pos + Vector3.UP * 0.6
 			n.set_meta("desde", o.desde)

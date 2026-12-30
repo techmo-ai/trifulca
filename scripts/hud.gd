@@ -20,6 +20,8 @@ var _rojo: ColorRect
 var _flecha: Polygon2D
 var _t_dolor := 0.0
 var _punto := false
+var _mapa: Button
+var _sombras: Button
 var _agonia: TextureRect # bordes rojos: más fuertes cuanta menos vida queda
 var _municion: Label
 var _balas_vistas := ""
@@ -73,7 +75,9 @@ func _ready() -> void:
 	_estado = _texto(Control.PRESET_BOTTOM_LEFT, 28)
 	_aviso = _texto(Control.PRESET_CENTER_TOP, 26)
 	_bajas = _texto(Control.PRESET_BOTTOM_RIGHT, 20)
-	_panel = _texto(Control.PRESET_CENTER, 22)
+	_panel = _texto(Control.PRESET_CENTER, 20)
+	_panel.anchor_top = 0.38 # más arriba del centro: debajo van tres filas de botones
+	_panel.anchor_bottom = 0.38
 	_panel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var fondo := StyleBoxFlat.new()
 	fondo.bg_color = Color(0.06, 0.07, 0.1, 0.88)
@@ -142,7 +146,7 @@ func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	return l
 
 func ayuda() -> void:
-	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar    Ctrl: agacharse\nC: rodar    Corriendo + C: tackle (no te lastima al caer)    Salto + clic en melee: patada\nClic izquierdo: atacar    Clic derecho: mira en primera persona, o bloquear en melee\n1 melee  2 pistola  3 arma grande    R: recargar    G: tirar el arma    E: agarrar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
+	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar    Ctrl: agacharse\nEscaleras: caminar hacia ellas para subir\nC: rodar    Corriendo + C: tackle (no te lastima al caer)    Salto + clic en melee: patada\nClic izquierdo: atacar    Clic derecho: mira en primera persona, o bloquear en melee\n1 melee  2 pistola  3 arma grande    R: recargar    G: tirar el arma    E: agarrar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
 
 # X arriba a la derecha y dos botones debajo del texto.
 func _botones_panel() -> void:
@@ -173,7 +177,21 @@ func _botones_panel() -> void:
 	_nivel = _boton(opciones, "", func():
 		partida.dificultad = (partida.dificultad + 1) % 3
 		_cambio_opcion())
-	_borde = _boton(opciones, "", func():
+	var visual := HBoxContainer.new()
+	visual.alignment = BoxContainer.ALIGNMENT_CENTER
+	visual.add_theme_constant_override("separation", 16)
+	_panel.add_child(visual)
+	visual.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	visual.offset_top = 114
+	visual.offset_bottom = 158
+	_mapa = _boton(visual, "", func():
+		var i := partida.mapa_elegido + 1
+		partida.elegir_mapa(i if i < Mapa.LISTA.size() else -1)
+		_cambio_opcion())
+	_sombras = _boton(visual, "", func():
+		partida.poner_sombras(not partida.con_sombras)
+		_cambio_opcion())
+	_borde = _boton(visual, "", func():
 		Modelo.poner_borde(not Modelo.borde_activo)
 		_cambio_opcion())
 
@@ -184,6 +202,9 @@ func _cambio_opcion() -> void:
 func _ver_opciones() -> void:
 	_bots.text = "  Bots: %d  " % partida.cantidad_bots
 	_nivel.text = "  Dificultad: %s  " % Bot.NIVELES[partida.dificultad].nombre
+	_mapa.text = "  Mapa: %s  " % ("cambia en cada ronda" if partida.mapa_elegido < 0 else Mapa.LISTA[partida.mapa_elegido][0])
+	_mapa.disabled = partida.red.es_cliente()
+	_sombras.text = "  Sombras: %s  " % ("sí" if partida.con_sombras else "no")
 	_borde.text = "  Borde negro: %s  " % ("sí" if Modelo.borde_activo else "no")
 	# En una partida online, los bots los elige quien hace de servidor.
 	_bots.disabled = partida.red.es_cliente()

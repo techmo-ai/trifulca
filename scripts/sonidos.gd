@@ -19,6 +19,10 @@ const LISTA := {
 	"cabeza": preload("res://sonidos/cabeza.wav"),
 	"pocas": preload("res://sonidos/pocas.wav"),
 	"vacia": preload("res://sonidos/vacia.wav"),
+	"vidrio": preload("res://sonidos/vidrio.wav"),
+	"madera": preload("res://sonidos/madera.wav"),
+	"metal": preload("res://sonidos/metal.wav"),
+	"derrumbe": preload("res://sonidos/derrumbe.wav"),
 	"acierto": preload("res://sonidos/acierto.wav"),
 	"explosion": preload("res://sonidos/explosion.wav"),
 }

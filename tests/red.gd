@@ -25,6 +25,8 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	await physics_frame
+	m.elegir_mapa(0)
+	await physics_frame
 	quien = opcion("cliente", "servidor")
 	if quien == "servidor":
 		await _servidor()
@@ -86,6 +88,15 @@ func _servidor() -> void:
 	revisar(ana.bajas == 2 and not beto.vivo(), "el misil de Ana elimina a Beto")
 	await espera(0.5)
 	m.auto.global_position = ana.global_position + Vector3(2.5, 0.5, 0)
+	# Cosas que se rompen: los clientes tienen que ver lo mismo
+	var R := m.rompibles
+	for p in R.piezas:
+		if p.tipo == Pieza.T.BARRIL:
+			p.autor = ana
+			R.romper(p, Vector3.FORWARD)
+			break
+	var movida := R.piezas.filter(func(p): return p.tipo == Pieza.T.CAJA)[8] as Pieza
+	R.empujar(movida, Vector3(4, 0, 0))
 	limite = 12.0
 	var manejo := false
 	while m.red._lugar_de.size() > 0 and limite > 0.0:
@@ -216,6 +227,9 @@ func _cliente() -> void:
 		yo.pide_auto = true
 		await espera(0.5)
 		revisar(yo.auto == null and yo.visible, "baja del auto")
+		var R := m.rompibles
+		revisar(R.rotas >= 1 and R.piezas.any(func(p): return p.roto and p.tipo == Pieza.T.BARRIL), "ve romperse el barril")
+		revisar(R.piezas.any(func(p): return p.tipo == Pieza.T.CAJA and not p.roto and p.global_position.distance_to(p.origen) > 0.3 and p.vista.distance_to(p.global_position) < 0.05), "ve moverse la caja")
 		yo.elegir_slot(3)
 		await espera(0.3)
 		var tenia: int = yo.arma

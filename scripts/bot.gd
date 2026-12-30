@@ -19,6 +19,9 @@ var _trabado := 0.0
 var _punteria := Vector3.ZERO
 var _ciclo := 0.0
 var _patea := 0.0
+var _camino := PackedVector3Array()
+var _recalcular := 0.0
+var _golpea := false
 
 func _physics_process(delta: float) -> void:
 	if not p.vivo() or p.partida.terminada:
@@ -49,13 +52,16 @@ func _physics_process(delta: float) -> void:
 	_viendo = _viendo + delta if _ve else 0.0
 	if _objetivo == null or not _objetivo.vivo():
 		atacando = null
-		_caminar_a(_meta.pos if _meta else Vector3.ZERO, delta)
+		_caminar_a(_meta.pos if _meta else p.partida.mapa.centro, delta)
 		return
 	var d := _objetivo.pecho() - p.pecho()
 	var plano := Vector2(d.x, d.z).length()
 	var melee: bool = Armas.LISTA[p.arma].melee
 	if _meta and (plano > 5.0 or not _ve):
 		_caminar_a(_meta.pos, delta)
+		return
+	if not _ve and (plano > 2.5 or absf(d.y) > 1.5): # no lo ve: va por el camino
+		_caminar_a(_objetivo.global_position, delta)
 		return
 	p.punto_mira = _objetivo.pecho() + _punteria * d.length()
 	p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 9.0 * delta))
@@ -77,6 +83,7 @@ func _physics_process(delta: float) -> void:
 		p.atacar = listo and _ve and fmod(_ciclo, n.rafaga + n.pausa) < n.rafaga
 	p.correr = plano > 7.0 and not p.atacar
 	_destrabar(delta)
+	_cuidar_borde()
 
 func _cercano() -> Peleador:
 	var mejor: Peleador = null
@@ -85,20 +92,71 @@ func _cercano() -> Peleador:
 			mejor = o
 	return mejor
 
+# En pelea no camina hacia el vacío ni hacia el ácido.
+func _cuidar_borde() -> void:
+	if not p.is_on_floor() or p.mover == Vector2.ZERO:
+		return
+	var paso := Basis(Vector3.UP, p.giro) * Vector3(p.mover.x, 0, -p.mover.y).normalized()
+	if _piso_seguro(p.global_position + paso * 1.3):
+		return
+	p.mover = Vector2(0, -0.6) if _piso_seguro(p.global_position - paso * 1.0) and absf(p.mover.x) < 0.3 else Vector2.ZERO
+	p.saltar = false
+	p.rodar = false
+	_patea = 0.0
+	_lado = -_lado
+
+func _piso_seguro(donde: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(donde + Vector3.UP * 0.6, donde + Vector3.DOWN * 4.6, 1)
+	var r := p.get_world_3d().direct_space_state.intersect_ray(q)
+	return not r.is_empty() and p.partida.mapa.peligro_en(r.position + Vector3.UP * 0.3) == ""
+
 func _caminar_a(pos: Vector3, delta: float) -> void:
+	_recalcular -= delta
+	if _recalcular <= 0.0 or (_camino.is_empty() and _recalcular < 0.7):
+		_recalcular = randf_range(0.9, 1.3)
+		_camino = p.partida.rutas.camino(p.global_position, pos)
+	while _camino.size() > 1:
+		var w := _camino[0] - p.global_position
+		var sig := _camino[1] - p.global_position
+		var plano_w := Vector2(w.x, w.z).length()
+		if (plano_w < 0.8 and absf(w.y) < 1.5) or (Vector2(sig.x, sig.z).length() < Vector2(_camino[1].x - _camino[0].x, _camino[1].z - _camino[0].z).length() * 0.8 and absf(sig.y) < 1.0):
+			_camino.remove_at(0)
+		else:
+			break
+	var final := pos
+	if _camino.size() > 1:
+		pos = _camino[0]
 	var d := pos - p.global_position
-	if Vector2(d.x, d.z).length() < 0.6:
+	if Vector2(d.x, d.z).length() < 0.6 and final == pos:
 		p.mover = Vector2.ZERO
 		return
 	p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 9.0 * delta))
 	p.inclinacion = 0.0
 	p.mover = Vector2(0, 1)
-	p.correr = d.length() > 3.0
+	p.correr = final.distance_to(p.global_position) > 3.0 and p.partida.mapa.escalera_en(p.global_position).is_empty()
+	# Si se está por pasar del borde frena, y si ya está en la orilla vuelve a lo firme
+	if p.is_on_floor() and p.partida.mapa.escalera_en(p.global_position).is_empty():
+		var paso := Vector3(d.x, 0, d.z).normalized()
+		if not _piso_seguro(p.global_position + paso * 1.6):
+			p.correr = false
+		if not _piso_seguro(p.global_position + paso * 0.6):
+			_recalcular = 0.0
+			var f := p.partida.rutas.firme(p.global_position) - p.global_position
+			if Vector2(f.x, f.z).length() > 0.3:
+				d = f
+				p.giro = atan2(-d.x, -d.z)
+	if d.y > 0.45 and d.y < 1.5 and Vector2(d.x, d.z).length() < 1.7 and p.is_on_wall():
+		p.saltar = true
 	_destrabar(delta)
 
 func _destrabar(delta: float) -> void:
+	if not p.partida.mapa.escalera_en(p.global_position).is_empty():
+		_trabado = 0.0
+		return
 	if _desvio > 0.0:
 		p.mover = Vector2(_lado, 0.3)
+		if _golpea and Armas.LISTA[p.arma].melee:
+			p.atacar = true
 	var v := Vector2(p.velocity.x, p.velocity.z).length()
 	_trabado = _trabado + delta if v < 1.2 and p.mover.length() > 0.5 and p.estado == Peleador.E.NORMAL else 0.0
 	if _trabado > 0.35:
@@ -106,6 +164,9 @@ func _destrabar(delta: float) -> void:
 		_desvio = randf_range(0.6, 1.4)
 		_lado = -_lado
 		p.saltar = true
+		_golpea = randf() < 0.5 # quizás lo que lo traba se puede romper
+		_recalcular = 0.0
+		_cuidar_borde()
 
 func _decidir(n: Dictionary) -> void:
 	# Rival: el más cercano, evitando ir todos contra el mismo
@@ -131,7 +192,7 @@ func _decidir(n: Dictionary) -> void:
 			break
 	# Objeto que le conviene buscar
 	_meta = {}
-	var cerca := 16.0
+	var cerca := 20.0
 	for o in p.partida.objetos.lista:
 		var sirve: bool = p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.libre(Armas.LISTA[o.tipo].slot))
 		var lejos: float = p.global_position.distance_to(o.pos)
@@ -145,6 +206,9 @@ func _decidir(n: Dictionary) -> void:
 	else:
 		p.elegir_slot(con_balas)
 	var q := PhysicsRayQueryParameters3D.create(p.pecho(), _objetivo.pecho(), 1)
+	var vidrio := p.get_world_3d().direct_space_state.intersect_ray(q).get("collider") as Pieza
+	if vidrio and vidrio.tipo == Pieza.T.VIDRIO: # a través del vidrio también ve
+		q.exclude = [vidrio.get_rid()]
 	_ve = p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	var persona := p.partida.es_persona(_objetivo)
 	atacando = _objetivo if _ve and (not persona or p.partida.atacantes(_objetivo, self) < NIVELES[p.partida.dificultad].juntos) else null

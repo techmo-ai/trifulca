@@ -19,6 +19,10 @@ func _ready() -> void:
 	for i in GOTAS:
 		_datos.append({"t": 9.0, "pos": Vector3.ZERO, "vel": Vector3.ZERO, "piso": 0.0, "tam": 1.0})
 
+func limpiar() -> void:
+	for i in MANCHAS:
+		_manchas.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
 func _crear(malla: Mesh, n: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -28,6 +32,7 @@ func _crear(malla: Mesh, n: int) -> MultiMesh:
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	var nodo := MultiMeshInstance3D.new()
 	nodo.multimesh = mm
+	nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	nodo.material_override = Util.material(ROJO)
 	nodo.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 200, 400))
 	add_child(nodo)

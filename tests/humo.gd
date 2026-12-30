@@ -44,6 +44,8 @@ func _initialize() -> void:
 func _correr() -> void:
 	var m = load("res://main.tscn").instantiate()
 	root.add_child(m)
+	await physics_frame
+	m.elegir_mapa(0) # las medidas de esta prueba son del Patio
 	await cuadros(30)
 	await foto("1_ayuda")
 	var yo = m.peleadores[0]
@@ -396,6 +398,126 @@ func _correr() -> void:
 	tecla(KEY_G)
 	await cuadros(3)
 	revisar(yo.arma == Armas.PUNOS and yo.slot == 1, "G tira el bate y quedan las piñas")
+	# --- Cosas que se rompen, caen, explotan y queman ---
+	var R = m.rompibles
+	var T := Pieza.T
+	var sala: Array[Dictionary] = []
+	var agregar := func(tipo: int, pos: Vector3, tam: Vector3, cable := -1) -> int:
+		sala.append({"tipo": tipo, "pos": pos + Vector3.UP * tam.y * 0.5, "tam": tam, "cable": cable})
+		return sala.size() - 1
+	var vidrio: int = agregar.call(T.VIDRIO, Vector3(1.5, 0, 8), Vector3(3, 2.6, 0.12))
+	var caja: int = agregar.call(T.CAJA, Vector3(-26, 0, 20), Vector3.ONE * 1.2)
+	var arriba: int = agregar.call(T.CAJA, Vector3(-26, 1.2, 20), Vector3.ONE * 1.2)
+	var barril: int = agregar.call(T.BARRIL, Vector3(26, 0, 27), Vector3(0.8, 1.15, 0.8))
+	var barril2: int = agregar.call(T.BARRIL, Vector3(28.5, 0, 27), Vector3(0.8, 1.15, 0.8))
+	var cable: int = agregar.call(T.CABLE, Vector3(-26, 7.4, -20), Vector3(0.34, 3, 0.34))
+	var carga: int = agregar.call(T.PESADO, Vector3(-26, 5, -20), Vector3(2.4, 2.4, 2.4), cable)
+	var ladrillo: int = agregar.call(T.LADRILLO, Vector3(27, 0, -20), Vector3(3, 3, 0.4))
+	var balde: int = agregar.call(T.BALDE, Vector3(-1.5, 0, 20), Vector3.ONE * 0.5)
+	var tanque: int = agregar.call(T.TANQUE, Vector3(-28, 0, 4), Vector3(1.5, 2.2, 1.5))
+	var est1: int = agregar.call(T.ESTANTE, Vector3(28, 0, -8), Vector3(5, 4, 1.4))
+	var est2: int = agregar.call(T.ESTANTE, Vector3(28, 0, -4.6), Vector3(5, 4, 1.4))
+	m.mapa.piezas = sala
+	R.armar(sala)
+	# Vidrio: la bala lo rompe y sigue
+	await poner(yo, otro, 5.0)
+	yo.elegir_slot(2)
+	yo.punto_mira = otro.pecho()
+	yo.atacar = true
+	await cuadros(3)
+	yo.atacar = false
+	revisar(R.piezas[vidrio].roto and otro.vida < 100, "la bala rompe el vidrio y le pega al de atrás (vida %d)" % otro.vida)
+	R.volver(vidrio)
+	otro.aparecer(Vector3(20, 0.1, 20))
+	yo.aparecer(Vector3(1.5, 0.1, 13))
+	yo.mover = Vector2(0, 1)
+	yo.correr = true
+	await cuadros(14)
+	yo.rodar = true
+	await cuadros(25)
+	yo.soltar_ordenes()
+	yo.correr = false
+	revisar(R.piezas[vidrio].roto and yo.global_position.z < 7.0, "el tackle atraviesa el vidrio (z %.1f)" % yo.global_position.z)
+	# Cajas: se rompen a golpes y la de arriba cae
+	await cuadros(40)
+	yo.aparecer(Vector3(-26, 0.1, 21.4))
+	yo.giro = 0.0
+	yo.recibir_arma(Armas.BATE, 0, 0)
+	yo.elegir_slot(1)
+	yo.atacar = true
+	await cuadros(75)
+	yo.atacar = false
+	revisar(R.piezas[caja].roto, "el bate rompe la caja de madera")
+	await cuadros(40)
+	revisar(R.piezas[arriba].global_position.y < 0.7 or R.piezas[arriba].roto, "la caja de arriba se cae (y %.2f)" % R.piezas[arriba].global_position.y)
+	# Barriles en cadena
+	otro.aparecer(Vector3(26, 0.1, 25.8))
+	otro.vida = 60
+	otro.proteccion = 0.0
+	var antes_barril: int = yo.bajas
+	R.golpear(R.piezas[barril], 30, "bala", Vector3(26, 0.6, 26.6), Vector3.FORWARD, Vector3.BACK, yo)
+	await cuadros(3)
+	await foto("13_barril")
+	await cuadros(27)
+	revisar(R.piezas[barril].roto and R.piezas[barril2].roto, "un barril hace explotar al otro")
+	revisar(not otro.vivo() and yo.bajas == antes_barril + 1, "la explosión mata y la kill es de quien disparó")
+	revisar(R.zonas.size() >= 1, "queda fuego en el piso")
+	# Carga colgada
+	otro.aparecer(Vector3(-26, 0.1, -20))
+	otro.proteccion = 0.0
+	revisar(not R.piezas[carga].despierta and R.piezas[carga].global_position.y > 6.0, "la carga cuelga quieta")
+	R.golpear(R.piezas[cable], 30, "bala", Vector3(-26, 8, -20), Vector3.FORWARD, Vector3.BACK, yo)
+	await cuadros(60)
+	revisar(not otro.vivo() and otro.muerte == Peleador.M.CAIDA and absf(R.piezas[carga].global_position.y - 1.2) < 0.1, "romper el cable la hace caer y aplasta al de abajo (y %.2f)" % R.piezas[carga].global_position.y)
+	# Ladrillo
+	R.golpear(R.piezas[ladrillo], 500, "bala", Vector3(27, 1, -19.8), Vector3.BACK, Vector3.FORWARD, yo)
+	revisar(not R.piezas[ladrillo].roto, "las balas no rompen el ladrillo")
+	m.explotar(Vector3(27, 1.5, -18.8), Misiles.RADIO, Misiles.DANO, yo)
+	revisar(R.piezas[ladrillo].roto, "la bazooca sí")
+	# Balde
+	yo.aparecer(Vector3(-1.5, 0.1, 21.2))
+	yo.giro = 0.0
+	otro.aparecer(Vector3(-1.5, 0.1, 16))
+	otro.elegir_slot(1)
+	yo.proteccion = 0.0
+	otro.proteccion = 0.0
+	yo.elegir_slot(1)
+	yo.atacar = true
+	await cuadros(10)
+	yo.atacar = false
+	await cuadros(35)
+	revisar(R.piezas[balde].global_position.z < 18.5 and otro.vida < 100, "el balde sale volando y golpea (z %.1f, vida %d)" % [R.piezas[balde].global_position.z, otro.vida])
+	# Tanque de ácido
+	otro.aparecer(Vector3(-26.5, 0.1, 5.5))
+	otro.proteccion = 0.0
+	R.golpear(R.piezas[tanque], 90, "bala", Vector3(-28, 1, 4.7), Vector3.BACK, Vector3.FORWARD, yo)
+	await cuadros(250)
+	revisar(not otro.vivo() and otro.muerte == Peleador.M.ACIDO, "el ácido derramado mata (muerte %d)" % otro.muerte)
+	# Estanterías en cadena
+	otro.aparecer(Vector3(28, 0.1, -1.5))
+	otro.proteccion = 0.0
+	R.golpear(R.piezas[est1], 200, "patada", Vector3(28, 1, -8.7), Vector3.FORWARD, Vector3.BACK, yo)
+	await cuadros(70)
+	revisar(R.piezas[est2].caido == 1 and not otro.vivo(), "una estantería tira a la otra y aplasta")
+	# Todo vuelve solo, menos si hay alguien cerca
+	yo.aparecer(Vector3(0, 0.1, 0))
+	R.piezas[caja].vuelve = 1.0
+	await cuadros(130)
+	revisar(not R.piezas[caja].roto, "la caja reaparece")
+	# Escalera de mano
+	m.mapa.escalera(Vector3(-18, 0, 11.15), 3, Vector3.FORWARD)
+	yo.aparecer(Vector3(-18, 0.1, 12))
+	yo.giro = 0.0
+	yo.mover = Vector2(0, 1)
+	await cuadros(75)
+	yo.soltar_ordenes()
+	revisar(yo.global_position.y > 2.9 and yo.is_on_floor(), "sube la escalera (y %.1f)" % yo.global_position.y)
+	m.mapa.escaleras.clear()
+	m.elegir_mapa(1)
+	m.elegir_mapa(0)
+	await cuadros(20)
+	revisar(m.auto.sano() and yo.is_on_floor(), "cambiar de mapa deja todo en su lugar")
+	otro.aparecer(Vector3(20, 0.1, 20))
 	# Slots y objetos
 	yo.recibir_arma(Armas.SUBFUSIL, 30, 60)
 	yo.aparecer(Vector3(5, 0.1, 20))

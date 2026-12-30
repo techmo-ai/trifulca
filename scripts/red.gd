@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 5
+const PROTOCOLO := 6
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 22
@@ -149,7 +149,8 @@ func saludar(protocolo: int, nombre: String) -> void:
 	partida.repartir()
 	p.poner_activo(true)
 	partida.pausar_bots(false)
-	bienvenida.rpc_id(id, lugar)
+	bienvenida.rpc_id(id, lugar, partida.numero_mapa)
+	rompibles.rpc_id(id, partida.rompibles.empaquetar(), partida.rompibles.empaquetar_zonas())
 	objetos.rpc_id(id, partida.objetos.empaquetar())
 	_mandar_nombres()
 	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
@@ -190,8 +191,9 @@ func rechazo(motivo: String) -> void:
 	salir.call_deferred(motivo)
 
 @rpc("authority", "reliable")
-func bienvenida(lugar: int) -> void:
+func bienvenida(lugar: int, numero: int) -> void:
 	modo = Modo.CLIENTE
+	partida.poner_mapa(numero)
 	_espera_conexion = 0.0
 	_yo = lugar
 	_seq = 0
@@ -260,6 +262,46 @@ func sonar(nombre: String, pos: Vector3) -> void:
 func objetos(f: PackedFloat32Array) -> void:
 	if modo == Modo.CLIENTE:
 		partida.objetos.desempaquetar(f)
+
+# --- Mapa y cosas que se rompen ---
+
+@rpc("authority", "reliable")
+func mapa(i: int) -> void:
+	if modo == Modo.CLIENTE:
+		partida.poner_mapa(i)
+
+@rpc("authority", "reliable")
+func rompibles(f: PackedFloat32Array, z: PackedFloat32Array) -> void:
+	if modo == Modo.CLIENTE:
+		partida.rompibles.desempaquetar(f)
+		partida.rompibles.desempaquetar_zonas(z)
+
+@rpc("authority", "reliable")
+func rotura(id: int, dir: Vector3, lado: int) -> void:
+	partida.rompibles.ver_rotura(id, dir, lado)
+
+@rpc("authority", "reliable")
+func vuelve(id: int) -> void:
+	if id >= 0 and id < partida.rompibles.piezas.size():
+		partida.rompibles.volver(id)
+
+@rpc("authority", "unreliable")
+func grieta(id: int, donde: Vector3, normal: Vector3, vida: float) -> void:
+	partida.rompibles.ver_grieta(id, donde, normal, vida)
+
+@rpc("authority", "unreliable_ordered")
+func mueven(f: PackedFloat32Array) -> void:
+	for i in range(0, f.size() - 3, 4):
+		partida.rompibles.mover_a(int(f[i]), Vector3(f[i + 1], f[i + 2], f[i + 3]), false)
+
+@rpc("authority", "reliable")
+func quieta(id: int, pos: Vector3) -> void:
+	partida.rompibles.mover_a(id, pos, true)
+
+@rpc("authority", "reliable")
+func zonas(f: PackedFloat32Array) -> void:
+	if modo == Modo.CLIENTE:
+		partida.rompibles.desempaquetar_zonas(f)
 
 func avisar_acierto(tirador: int, cabeza: bool, mato: bool, victima: int) -> void:
 	for id in _lugar_de:
