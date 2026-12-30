@@ -239,6 +239,8 @@ func _vehiculos(m, yo, otro) -> void:
 	yo.giro = atan2(-h.x, -h.z)
 	yo.inclinacion = atan2(h.y, Vector2(h.x, h.z).length())
 	for w in [Armas.PISTOLA, Armas.SUBFUSIL, Armas.ESCOPETA, Armas.MINIGUN]:
+		otro.aparecer(Vector3(18.5, 0.1, 21)) # la escopeta a veces lo tira lejos
+		otro.proteccion = 0.0
 		yo.recibir_arma(w, 9, 0, true)
 		yo.espera_ataque = 0.0
 		otro.vida = 100
@@ -482,6 +484,40 @@ func _novedades(m, yo, otro) -> void:
 	otro.chaleco = 50
 	otro.danar(10, Vector3.ZERO, yo, "bala", Peleador.M.CABEZA)
 	revisar(otro.vida == 75 and otro.chaleco == 50, "no cubre la cabeza")
+	# Golpes cruzados: gana el arma más fuerte, pegue quien pegue primero en la lista
+	for par in [[Armas.BATE, Armas.PUNOS], [Armas.ESPADA, Armas.PUNOS], [Armas.HACHA, Armas.PUNOS], [Armas.ESPADA, Armas.BATE], [Armas.HACHA, Armas.BATE], [Armas.HACHA, Armas.ESPADA]]:
+		for quien in [[yo, otro], [otro, yo]]:
+			await poner(yo, otro, 1.6)
+			for i in 2:
+				var p: Peleador = quien[i]
+				p.vida = 100
+				p.chaleco = 0
+				p.giro = 0.0 if p == yo else PI
+				p.slots[1] = par[i]
+				p.elegir_slot(1)
+				p.espera_ataque = 0.0
+				p._sigue = Peleador.PRIMER_GOLPE[par[i]]
+				p.atacar = true
+			await cuadros(3)
+			yo.atacar = false
+			otro.atacar = false
+			await cuadros(27)
+			revisar(quien[0].vida == 100 and quien[1].vida < 100, "pegan a la vez y %s le gana a %s (vidas %d y %d)" % [Armas.LISTA[par[0]].nombre, Armas.LISTA[par[1]].nombre, quien[0].vida, quien[1].vida])
+	await poner(yo, otro, 1.6)
+	yo.vida = 100
+	yo.giro = 0.0
+	otro.giro = PI
+	yo.slots[1] = Armas.HACHA
+	yo.elegir_slot(1)
+	otro.slots[1] = Armas.PUNOS
+	otro.elegir_slot(1)
+	otro.espera_ataque = 0.0
+	otro.atacar = true
+	await cuadros(12)
+	otro.atacar = false
+	revisar(yo.vida < 100, "al que tiene hacha pero no está pegando, la piña le entra")
+	yo.slots[1] = Armas.PUNOS
+	await cuadros(30)
 	# Disparar es caminando
 	await poner(yo, otro, -20.0)
 	yo.recibir_arma(Armas.RIFLE, 20, 60, true)
