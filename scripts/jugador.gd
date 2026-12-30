@@ -13,6 +13,9 @@ var _balas := -1
 var _arma := -1
 var _apretaba := false
 var _alto := 1.65
+var _en: Auto # el vehículo que maneja, y hacia dónde apuntaba en el cuadro anterior
+var _rumbo := 0.0
+var _al_frente := 0.0 # segundos que le quedan a la vista para acomodarse sola hacia adelante
 var _marca: MeshInstance3D # flecha sobre el rival al que llega el golpe
 
 func _ready() -> void:
@@ -46,11 +49,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		# Con más zoom, el mouse va más lento en la misma proporción.
 		var s: float = _sens * (Armas.LISTA[p.arma].fov / 85.0 if p.en_mira() else 1.0)
+		_al_frente = 0.0
 		p.giro -= e.relative.x * s
 		p.inclinacion = clampf(p.inclinacion - e.relative.y * s, -1.2, 1.1)
 	elif e is InputEventMouseButton and e.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif e.button_index == MOUSE_BUTTON_MIDDLE:
+			_al_frente = 0.6
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			p.slot_vecino(-1)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -127,6 +133,7 @@ func _process(delta: float) -> void:
 			_marca.show()
 			_marca.global_position = o.global_position + Vector3.UP * 2.2
 			_marca.rotation.y += delta * 4.0
+	_mirar_manejando(delta)
 	var centro: Vector3
 	var mirada: Basis
 	var meta := 3.6
@@ -153,8 +160,6 @@ func _process(delta: float) -> void:
 		meta = 7.5
 		hombro = 0.0
 	elif p.auto:
-		p.giro = lerp_angle(p.giro, p.auto.rumbo, minf(1.0, 4.0 * delta))
-		p.inclinacion = lerpf(p.inclinacion, -0.22, minf(1.0, 4.0 * delta))
 		centro = p.auto.global_position + Vector3.UP * float(p.auto.camara[0])
 		meta = p.auto.camara[1]
 		hombro = 0.0
@@ -194,6 +199,23 @@ func _process(delta: float) -> void:
 	var plano := Vector2(destino.x - p.global_position.x, destino.z - p.global_position.z)
 	p.encima = plano.length() < 0.75 and destino.y < p.global_position.y + 2.2
 	_apuntar(delta)
+
+# Al manejar, la vista es libre: el mouse la lleva para cualquier lado y ahí se queda. En autos y barcos además dobla
+# junto con el vehículo, así el que mira adelante no tiene que acomodarla en cada curva.
+func _mirar_manejando(delta: float) -> void:
+	var a := p.auto if p.al_volante() else null
+	if a != _en:
+		_en = a
+		_al_frente = 0.6 if a else 0.0 # recién subido, mira hacia adelante
+	elif a and not (p.pilotea() or p.artilla()):
+		p.giro += wrapf(a.rumbo - _rumbo, -PI, PI)
+	if a == null:
+		return
+	_rumbo = a.rumbo
+	if _al_frente > 0.0:
+		_al_frente -= delta
+		p.giro = lerp_angle(p.giro, a.rumbo, minf(1.0, 9.0 * delta))
+		p.inclinacion = lerpf(p.inclinacion, -0.22, minf(1.0, 9.0 * delta))
 
 # Pasa la cámara al ojo del personaje y le pone el arma adelante, con la mira en el centro.
 func _apuntar(delta: float) -> void:
