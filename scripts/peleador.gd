@@ -1062,6 +1062,8 @@ func _pegar() -> void:
 	if partida.red.es_cliente():
 		return
 	var a := Armas.LISTA[arma]
+	if not a.get("melee", false): # le cambiaron el arma en medio del golpe
+		return
 	var dano := roundi(a.dano * COMBO[estado][3])
 	var tira: bool = COMBO[estado][4]
 	var filo := arma in [Armas.ESPADA, Armas.HACHA]

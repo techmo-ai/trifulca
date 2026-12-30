@@ -223,8 +223,9 @@ func _cliente() -> void:
 	revisar(top[0] > 4.5 and top[1], "vuela con la mochila (%.1f m)" % top[0])
 	revisar(await hasta(func(): return m.misiles._minas.any(func(x): return x.visible), 5.0), "ve la mina en el piso")
 	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 8 and m.local.auto is Dino, 9.0), "se sube al dinosaurio")
+	var sale := m.local.global_position
 	m.local.mover = Vector2(0, 1)
-	revisar(await hasta(func(): return m.local.auto and absf(m.local.auto.rapidez) > 5.0, 5.0), "y lo hace correr")
+	revisar(await hasta(func(): return m.local.auto and absf(m.local.auto.rapidez) > 5.0 and m.local.global_position.distance_to(sale) > 12.0, 7.0), "y lo hace correr")
 	m.local.mover = Vector2.ZERO
 	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 9 and c.maquinas.size() == 8, 9.0), "pasa a la misión del observatorio")
 	revisar(await hasta(func(): return m.autos[5].visible and m.autos[5].global_position.distance_to(Vector3(0, 21, 20)) < 6.0, 6.0), "ve la nave grande")
