@@ -1,8 +1,8 @@
 class_name Bici
 extends Auto
-# Bicicleta: no tiene vida ni protege. Se puede saltar, hacer willy (Ctrl) y disparar para todos lados apuntando.
+# Bicicleta: no tiene vida ni protege. Se puede saltar, hacer willy (Ctrl) y disparar para cualquier lado.
 const VEL_BICI := 14.0
-const SALTO_BICI := 5.6
+const SALTO_BICI := 9.6 # casi 2 metros
 var willy := 0.0
 var fase := 0.0
 var _quiere_willy := false
@@ -14,15 +14,15 @@ func _armar() -> void:
 	nombre = "bici"
 	cerrado = false
 	VIDA_MAX = 1
+	masa = 0.15
 	collision_layer = 0 # las balas le pegan a la persona, no a la bici
 	_forma.shape.size = Vector3(0.5, 1.0, 1.5)
 	_forma.position.y = 0.51
 	ruedas = [Vector3(0, 0.35, -0.55), Vector3(0, 0.35, 0.55)]
 	vida_rueda = [VIDA_RUEDA, VIDA_RUEDA]
 	tam_rueda = Vector3(0.05, 0.35, 0.35)
-	var m := Chapa.malla("bici")
-	m.name = "Cuadro"
-	add_child(m)
+	_poner_chasis("bici")
+	_chasis.visibility_range_end = 90.0
 	_sombra = Util.sombra(self, Vector2(0.9, 2.0))
 	_sombra.position.y = 0.04
 
@@ -55,26 +55,15 @@ func _andar(delta: float) -> void:
 	willy = move_toward(willy, 0.62 if _quiere_willy and absf(rapidez) > 2.5 else 0.0, 2.4 * delta)
 	rumbo -= doblar * clampf(absf(rapidez) / 3.0, 0.0, 1.0) * signf(rapidez) * (2.6 if piso else 1.2) * (1.0 - willy * 0.6) * delta
 	if _salta and piso and conductor:
-		velocity.y = SALTO_BICI
-		floor_snap_length = 0.0
+		_alza = SALTO_BICI
 	_salta = false
 	_avanzar(delta, 12.0)
-	if velocity.y < 0.5:
-		floor_snap_length = 0.4
 	_atropellar(delta, 6.0, 0.9)
 
-func _avanzar(delta: float, e: float) -> Vector3:
-	if velocity.y > 2.0 and floor_snap_length == 0.0 and is_on_floor(): # despega
-		var frente := Basis(Vector3.UP, rumbo) * Vector3.FORWARD
-		velocity = frente * rapidez + Vector3.UP * velocity.y
-		move_and_slide()
-		return frente
-	return super(delta, e)
-
-# Según la velocidad, el choque lo tira y le duele un poco.
+# Solo se cae si va a fondo y de lleno contra algo. Rozando o más despacio, frena y sigue arriba.
 func _chocar(fuerza: float, n: Vector3) -> void:
 	var p := conductor
-	if fuerza < 6.5 or p == null:
+	if p == null or fuerza < VEL_BICI * 0.86 or absf(basis.z.dot(n)) < 0.8:
 		return
 	partida.golpe(global_position + Vector3.UP * 0.7, true)
 	bajar()
@@ -101,4 +90,4 @@ func _process(delta: float) -> void:
 	super(delta)
 	_inclina = lerpf(_inclina, -doblar * clampf(rapidez / VEL_BICI, 0.0, 1.0) * 0.3, minf(1.0, 8.0 * delta))
 	fase = fmod(fase + rapidez * delta * 1.1, TAU)
-	(get_node("Cuadro") as Node3D).global_transform = dibujo()
+	_chasis.global_transform = dibujo()

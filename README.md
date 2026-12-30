@@ -3,7 +3,7 @@
 Juego original de combate 3D en tercera persona: rápido, para 2 a 10 peleadores entre personas y bots, sueltos o por equipos, y pensado para PCs modestas. Hecho con **Godot 4.6** (renderizador Compatibility).
 
 ## Estado
-Seis mapas con partes que se rompen (Base militar, Azoteas, Planta química, Puerto, Depósito y Patio), 12 personajes, pelea cuerpo a cuerpo con combos por arma, bordes que se trepan, 11 armas en 3 slots, autos con ruedas que se pinchan, bicicletas, helicópteros con paracaídas y online básico. Hasta 10 peleadores entre personas y bots, sueltos o en equipos azul y rojo.
+Seis mapas con partes que se rompen (Base militar, Azoteas, Planta química, Puerto, Depósito y Patio), 12 personajes, pelea cuerpo a cuerpo con combos por arma, bordes que se trepan, 12 armas en 3 slots (con lanzallamas), fuego que se apaga rodando, chalecos antibalas, autos que chocan entre sí y quedan quemados, bicicletas, helicópteros con paracaídas y online básico. Hasta 10 peleadores entre personas y bots, sueltos o en equipos azul y rojo.
 
 ## Abrirlo
 1. Descargar Godot 4.6 desde godotengine.org (gratis, no se instala).
@@ -16,8 +16,8 @@ Prueba de humo: `godot --path . -s tests/humo.gd`
 
 ## Jugar online
 1. Todos con la misma versión del juego.
-2. Quien hace de servidor presiona **F2 → Crear partida** y permite el juego en el firewall de Windows.
-3. Los demás presionan **F2**, escriben la dirección que muestra el servidor y eligen **Unirse**.
+2. Quien hace de servidor abre el menú (**F2**), elige **Crear una partida en esta PC** y permite el juego en el firewall de Windows.
+3. Los demás presionan **F2**, escriben la dirección que muestra el servidor y eligen **Unirme a esa partida**.
 
 - **Misma casa:** usar la dirección que empieza con 192.168 o 10.
 - **Casas distintas:** instalar Tailscale en las PCs, compartir la red y usar la dirección que empieza con 100. La alternativa es abrir el puerto UDP 7777 en el router.

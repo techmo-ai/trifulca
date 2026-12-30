@@ -12,13 +12,13 @@
 
 ## Reglas del juego
 - Prioridad: fluidez y combate dinámico. Piso de 30 FPS en la notebook Celeron, ideal 60.
-- Presupuesto: hasta 60 órdenes de dibujo 3D en la vista general (`tests/dibujos.gd`). Hoy el mapa más pesado (Puerto) tiene 57 sin sombras; las sombras suman hasta 42.
+- Presupuesto: hasta 60 órdenes de dibujo 3D en la vista general (`tests/dibujos.gd`). Hoy el mapa más pesado (Base militar) tiene 59 sin sombras; las sombras suman hasta 37.
 - Medir antes y después de optimizar, y escribir ambos números en el pull request.
 - Geometría quieta: unirla por zonas con `Util.unir`, para dibujar poco y descartar lo que no se ve.
 - Trabajo pesado (IA, búsquedas): repartirlo en el tiempo, no hacerlo en cada cuadro.
 - Lo lejano se simplifica: menos detalle y menos actualizaciones.
 - La respuesta al control va primero: una animación nunca frena moverse, atacar o rodar.
-- Un solo sol con sombras, que se apagan en el menú (en Celeron arrancan apagadas). Lámparas: sin sombra, hasta 8 por zona del mapa. Reutilizar materiales con `Util.material`.
+- Calidad (`Partida.CALIDADES`): mínima, baja, media y alta. Solo la alta tiene sombras del sol, que cuestan más de la mitad del cuadro. La automática baja un escalón si no llega a 50 FPS. Un solo sol. Lámparas: sin sombra, hasta 8 por zona del mapa. Reutilizar materiales con `Util.material`.
 - No crear nodos durante el combate: usar reservas, como en `efectos.gd`.
 - Nombre, mapas, personajes, sonidos y arte son originales o con licencia libre. No copiar los de otros juegos.
 - No subir contraseñas ni claves.
@@ -29,7 +29,7 @@
 | `arranque.gd` | Actualización automática al abrir |
 | `armas.gd` | Daño, cadencia, alcance y slot de cada arma (1 melee, 2 pistola, 3 arma grande) |
 | `sangre.gd` | Gotas y manchas, en dos MultiMesh |
-| `objetos.gd` | Armas y botiquines en el piso |
+| `objetos.gd` | Armas, botiquines y chalecos en el piso |
 | `misiles.gd` | Misiles y granadas: vuelo, enganche, rebote y explosión |
 | `modelo.gd` | Formas de personajes y armas, piezas unidas y borde negro |
 | `cuerpo.gd` | Esqueleto y aspecto de los 12 personajes (nombres en `Partida.PERSONAJES`) |
@@ -37,7 +37,7 @@
 | `peleador.gd` | Movimiento, vida, slots, caídas, estados de pelea y causas de muerte (`M`) |
 | `jugador.gd` | Teclado, mouse y cámara |
 | `bot.gd` | Bots y niveles de dificultad |
-| `auto.gd` | Vehículo base: autos, choques, ruedas que se pinchan |
+| `auto.gd` | Vehículo base: autos, choques entre vehículos, empujones, ruedas que se pinchan y restos quemados |
 | `bici.gd`, `helicoptero.gd` | Los otros vehículos. Se ponen en `Mapa.vehiculos` |
 | `chapa.gd` | Formas de los vehículos y del paracaídas |
 | `mapa.gd` | Herramientas para armar mapas: pisos, muros con huecos, rampas, escaleras, lámparas |
@@ -45,11 +45,14 @@
 | `pieza.gd`, `rompibles.gd` | Lo que se rompe, cae, explota o quema: resistencia de cada material y su simulación |
 | `rutas.gd` | Caminos de los bots, calculados al cargar el mapa |
 | `partida.gd` | Reglas, equipos, kills y rondas |
-| `hud.gd` | Textos en pantalla, menús y elección de equipos y personajes |
+| `hud.gd` | Textos en pantalla, vida, chaleco y avisos |
+| `menu.gd` | Menú: partida, personajes, online, opciones y controles |
 | `red.gd` | Online: servidor, clientes y predicción |
 | `efectos.gd` | Trazas, impactos, polvo, humo y explosión |
 | `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` |
 | `prueba.gd` | Prueba de rendimiento |
+
+Disparar caminando lento es una prueba: `CORRE_Y_DISPARA := true` en `peleador.gd` vuelve a permitir correr y disparar.
 
 `peleador.gd` no lee el teclado: recibe órdenes. Mantenerlo así, porque el online usa lo mismo.
 

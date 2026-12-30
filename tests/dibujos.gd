@@ -8,6 +8,7 @@ func _initialize() -> void:
 	await process_frame
 	m.jugador.set_process(false)
 	m.hud.cerrar_panel()
+	m.calidad = 2 # que la automática no cambie nada en el medio
 	var n := 0
 	for k in Mapa.LISTA.size():
 		m.poner_mapa(k)

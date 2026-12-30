@@ -14,6 +14,12 @@ var plantel: Array[Dictionary] = [] # lo elegido en esta PC para cada lugar: est
 var dificultad := 0
 var mapa_elegido := -1 # -1: cambia en cada ronda
 var con_sombras := true
+const CALIDADES: Array[Dictionary] = [{"nombre": "mínima", "escala": 0.5}, {"nombre": "baja", "escala": 0.75}, {"nombre": "media", "escala": 1.0}, {"nombre": "alta", "escala": 1.0}]
+const FPS_MINIMO := 50.0
+var calidad := -1 # -1: automática, baja sola si el juego va lento
+var nivel := 2 # la que está en uso
+var _t_medida := 0.0
+var _medidos := 0
 var mapa: Mapa
 var numero_mapa := 0
 var rompibles: Rompibles
@@ -87,7 +93,9 @@ func _ready() -> void:
 	hud.partida = self
 	add_child(hud)
 	add_child(prueba)
+	con_sombras = nivel == 3
 	poner_mapa(mapa_elegido if mapa_elegido >= 0 else 1)
+	_aplicar_nivel(nivel)
 	repartir()
 	reiniciar()
 	pausar_bots(true)
@@ -117,15 +125,16 @@ func vestir(i: int) -> void:
 	p.equipo = plantel[i].equipo
 	p.nombre = PERSONAJES[p.estilo]
 
-# Pasa al siguiente personaje que no esté usando otro.
-func otro_personaje(i: int, paso := 1) -> String:
-	var todos := PERSONAJES.keys()
-	var k := todos.find(peleadores[i].estilo)
-	for n in todos.size():
-		k = posmod(k + paso, todos.size())
-		if not peleadores.any(func(p): return p != peleadores[i] and p.estilo == todos[k]):
-			break
-	return todos[k]
+# Si hay dos bots con el mismo personaje, el segundo es "Rulo 2".
+func _renombrar() -> void:
+	var veces := {}
+	for i in peleadores.size():
+		var p := peleadores[i]
+		if red.es_humano(i) or not p.activo:
+			continue
+		var n: String = PERSONAJES[p.estilo]
+		veces[n] = veces.get(n, 0) + 1
+		p.nombre = n if veces[n] == 1 else "%s %d" % [n, veces[n]]
 
 # Cambios hechos en el menú. En línea, cada uno elige su personaje y quien hace de servidor, los equipos y los bots.
 func cambiar_lugar(i: int, estilo: String, equipo: int) -> void:
@@ -140,8 +149,7 @@ func cambiar_lugar(i: int, estilo: String, equipo: int) -> void:
 	if not p.externo:
 		p.poner_estilo(estilo)
 		plantel[i].estilo = estilo
-		if not es_persona(p):
-			p.nombre = PERSONAJES[estilo]
+		_renombrar()
 	red.mandar_plantel()
 
 # Los vehículos del mapa, en el mismo orden en todas las PCs.
@@ -162,10 +170,12 @@ func _armar_vehiculos() -> void:
 		add_child(_nodo_ruedas)
 	ruedas = MultiMesh.new()
 	ruedas.transform_format = MultiMesh.TRANSFORM_3D
+	ruedas.use_colors = true
 	ruedas.mesh = Chapa.malla("rueda").mesh
 	ruedas.instance_count = maxi(1, lista.size() * 4)
 	for i in ruedas.instance_count:
 		ruedas.set_instance_transform(i, Rompibles.NADA)
+		ruedas.set_instance_color(i, Color.WHITE)
 	_nodo_ruedas.multimesh = ruedas
 	for v in lista:
 		var a: Auto = Bici.new() if v[0] == Auto.Clase.BICI else (Helicoptero.new() if v[0] == Auto.Clase.HELICOPTERO else Auto.new())
@@ -223,29 +233,67 @@ func elegir_local(i: int) -> void:
 
 # --- Opciones ---
 
-# Las sombras cuestan: en procesadores chicos arrancan apagadas. Se cambian en el menú.
-func _pc_rapida() -> bool:
+# Con qué calidad arranca la automática. Las sombras cuestan más de la mitad del cuadro: solo con placa de video.
+func _nivel_inicial() -> int:
 	var cpu := OS.get_processor_name().to_lower()
-	return not ("celeron" in cpu or "pentium" in cpu or "atom" in cpu)
+	if "celeron" in cpu or "pentium" in cpu or "atom" in cpu:
+		return 1
+	return 2 if "intel" in RenderingServer.get_video_adapter_name().to_lower() else 3
+
+func poner_calidad(c: int) -> void:
+	calidad = clampi(c, -1, CALIDADES.size() - 1)
+	_aplicar_nivel(calidad if calidad >= 0 else _nivel_inicial())
+
+func _aplicar_nivel(n: int) -> void:
+	nivel = n
+	_medidos = 0
+	_t_medida = -3.0 # recién cambiado: que se acomode antes de medir
+	get_viewport().scaling_3d_scale = CALIDADES[n].escala
+	poner_sombras(n == 3)
+
+func nombre_calidad() -> String:
+	return CALIDADES[nivel].nombre + (" (automática)" if calidad < 0 else "")
+
+# En automática, si no llega a 50 FPS por 3 segundos baja un escalón.
+func _cuidar_fps(delta: float) -> void:
+	if calidad >= 0 or nivel == 0 or red.dedicado or DisplayServer.get_name() == "headless" or not get_window().has_focus() or (hud.panel_abierto() and not prueba.activa):
+		_t_medida = minf(_t_medida, 0.0)
+		_medidos = 0
+		return
+	_t_medida += delta
+	if _t_medida < 0.0:
+		return
+	_medidos += 1
+	if _t_medida < 3.0:
+		return
+	var fps := _medidos / _t_medida
+	_t_medida = 0.0
+	_medidos = 0
+	if fps < FPS_MINIMO:
+		_aplicar_nivel(nivel - 1)
+		guardar_opciones()
+		if prueba.activa:
+			prueba.recomenzar()
+		else:
+			hud.aviso("Bajé la calidad a %s para que vaya más fluido" % CALIDADES[nivel].nombre, 3.0)
 
 func _leer_opciones() -> void:
-	con_sombras = _pc_rapida()
+	nivel = _nivel_inicial()
 	for i in LUGARES:
 		plantel.append({"estilo": PERSONAJES.keys()[i], "equipo": 1 + i % 2})
 	var c := ConfigFile.new()
 	if c.load(OPCIONES) == OK:
 		cantidad_bots = clampi(int(c.get_value("juego", "bots", 3)), 0, LUGARES - 1)
 		con_equipos = bool(c.get_value("juego", "equipos", false))
-		var usados := []
 		for i in LUGARES:
 			var e := str(c.get_value("plantel", "estilo%d" % i, plantel[i].estilo))
-			if PERSONAJES.has(e) and not usados.has(e):
+			if PERSONAJES.has(e):
 				plantel[i].estilo = e
-			usados.append(plantel[i].estilo)
 			plantel[i].equipo = clampi(int(c.get_value("plantel", "equipo%d" % i, plantel[i].equipo)), 1, 2)
 		dificultad = clampi(int(c.get_value("juego", "dificultad", 0)), 0, 2)
 		mapa_elegido = clampi(int(c.get_value("juego", "mapa", -1)), -1, Mapa.LISTA.size() - 1)
-		con_sombras = bool(c.get_value("juego", "sombras", _pc_rapida()))
+		calidad = clampi(int(c.get_value("juego", "calidad", -1)), -1, CALIDADES.size() - 1)
+		nivel = calidad if calidad >= 0 else clampi(int(c.get_value("juego", "nivel", nivel)), 0, nivel)
 		Modelo.poner_borde(bool(c.get_value("juego", "borde", true)))
 
 func guardar_opciones() -> void:
@@ -257,7 +305,8 @@ func guardar_opciones() -> void:
 		c.set_value("plantel", "estilo%d" % i, plantel[i].estilo)
 		c.set_value("plantel", "equipo%d" % i, plantel[i].equipo)
 	c.set_value("juego", "mapa", mapa_elegido)
-	c.set_value("juego", "sombras", con_sombras)
+	c.set_value("juego", "calidad", calidad)
+	c.set_value("juego", "nivel", nivel)
 	c.set_value("juego", "borde", Modelo.borde_activo)
 	c.save(OPCIONES)
 
@@ -277,6 +326,8 @@ func poner_mapa(i: int) -> void:
 	rompibles.armar(mapa.piezas)
 	_armar_vehiculos()
 	jugador.camara.far = mapa.lejos
+	_t_medida = -4.0
+	_medidos = 0
 	efectos.sangre.limpiar()
 	var sueltas: Array[RID] = []
 	for p in rompibles.piezas:
@@ -310,6 +361,7 @@ func repartir() -> void:
 			si = true
 		if peleadores[i].activo != si:
 			peleadores[i].poner_activo(si)
+	_renombrar()
 
 # --- Combate ---
 
@@ -343,13 +395,17 @@ func ver_golpe(pos: Vector3, fuerte: bool) -> void:
 	sonidos.en("golpe", pos)
 	jugador.sacudir(pos, 0.5 if fuerte else 0.2, 5.0)
 
-func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
-	ver_explosion(pos)
+func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador, escala := 1.0) -> void:
+	ver_explosion(pos, escala)
 	if red.modo == Red.Modo.SERVIDOR:
-		red.explosion.rpc(pos)
+		red.explosion.rpc(pos, escala)
 	rompibles.explotar(pos, radio, dano, autor)
 	for a in autos:
 		var lejos := a.global_position.distance_to(pos)
+		if lejos < radio: # vuela por el aire, esté entero o roto
+			var fuerza := (1.0 - lejos / radio) * dano / 85.0 / a.masa
+			var d := a.global_position + Vector3.UP - pos
+			a.impulso((Vector3(d.x, 0, d.z).normalized() * 11.0 + Vector3.UP * 7.0) * minf(fuerza, 1.6), pos)
 		if a.cerrado and a.sano() and lejos < radio and not (a.conductor and a.conductor.aliado(autor)):
 			a.danar(ceili(dano * (1.0 - lejos / radio)), autor)
 	for p in peleadores:
@@ -369,12 +425,14 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
 func ver_explosion_chica(pos: Vector3) -> void:
 	ver_explosion(pos)
 	if red.modo == Red.Modo.SERVIDOR:
-		red.explosion.rpc(pos)
+		red.explosion.rpc(pos, 1.0)
 
-func ver_explosion(pos: Vector3) -> void:
-	efectos.explosion(pos)
+func ver_explosion(pos: Vector3, escala := 1.0) -> void:
+	efectos.explosion(pos, escala)
 	sonidos.en("explosion", pos)
-	jugador.sacudir(pos, 1.0, 25.0)
+	if escala > 2.0:
+		sonidos.en("derrumbe", pos)
+	jugador.sacudir(pos, minf(1.6, escala), 25.0 * escala)
 
 # Le confirma al tirador que su bala pegó.
 func acierto(autor: Peleador, cabeza: bool, mato: bool, victima: Peleador) -> void:
@@ -448,11 +506,12 @@ func reiniciar() -> void:
 func mejor_aparicion(quien: Peleador) -> Vector3:
 	var mejor := mapa.apariciones[0]
 	var record := -1.0
-	for punto in mapa.apariciones:
+	for punto in mapa.apariciones: # lejos de los rivales, pero no en la otra punta del mapa
 		var cerca := INF
 		for o in peleadores:
 			if o != quien and o.vivo() and o.visible and not o.aliado(quien):
 				cerca = minf(cerca, punto.distance_to(o.global_position))
+		cerca = minf(cerca, 45.0) - (maxf(0.0, cerca - 60.0) * 0.5 if cerca < 1000.0 else 0.0) + randf() * 6.0
 		if cerca > record:
 			record = cerca
 			mejor = punto
@@ -493,6 +552,7 @@ func _terminar() -> void:
 
 func _process(delta: float) -> void:
 	_ver_insignias()
+	_cuidar_fps(delta)
 	if red.es_cliente():
 		return
 	if terminada:
@@ -541,15 +601,16 @@ func _input(e: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if llena else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		KEY_F6:
 			if not prueba.activa:
-				var escala := get_viewport().scaling_3d_scale
-				get_viewport().scaling_3d_scale = 0.75 if escala > 0.9 else (0.5 if escala > 0.6 else 1.0)
+				poner_calidad(calidad + 1 if calidad < CALIDADES.size() - 1 else -1)
+				guardar_opciones()
+				hud.aviso("Calidad: " + nombre_calidad(), 2.0)
 		KEY_F5:
 			if not prueba.activa and not red.en_linea():
 				_empezar_prueba()
 		KEY_F1:
 			if not prueba.activa:
 				_mostrar_panel()
-				hud.ayuda()
+				hud.menu.abrir("controles")
 		KEY_F2:
 			if not prueba.activa:
 				_mostrar_panel()

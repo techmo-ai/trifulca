@@ -15,14 +15,16 @@ func _armar() -> void:
 	nombre = "helicóptero"
 	VIDA_MAX = 420
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-	_forma.shape.size = Vector3(1.9, 2.0, 4.4)
-	_forma.position = Vector3(0, 1.01, 0)
+	masa = 1.4
+	_forma.shape.size = Vector3(1.8, 2.12, 4.2)
+	_forma.position = Vector3(0, 1.07, -0.2)
 	ruedas = []
 	vida_rueda = []
-	add_child(Chapa.malla("helicoptero"))
+	_poner_chasis("helicoptero")
 	_rotor = Chapa.malla("rotor")
 	_rotor.position = Vector3(0, 2.75, 0)
-	add_child(_rotor)
+	_rotor.visibility_range_end = 90.0
+	_chasis.add_child(_rotor)
 	_sombra = Util.sombra(self, Vector2(5, 8))
 
 func sano() -> bool:
@@ -65,7 +67,7 @@ func _caer() -> void:
 	partida.ver_explosion_chica(global_transform * _donde_humea())
 
 func altura() -> float:
-	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 80.0, 1))
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 80.0, 1 | 4, [get_rid()]))
 	return global_position.y - r.position.y if r else 80.0
 
 func bajar() -> void:
@@ -92,7 +94,17 @@ func _reventar(autor: Peleador) -> void:
 		p.proteccion = 0.0
 		p.danar(999, Vector3.UP * 5.0, ultimo, "explosion")
 
+# Al caer es la explosión más grande del juego.
+func _estallar(autor: Peleador) -> void:
+	partida.explotar(global_position + Vector3.UP, 11.0, 150, autor, 2.6)
+	partida.rompibles._poner_zona(global_position + Vector3.UP * 1.5, 4.0, Rompibles.Z.FUEGO, autor, 9.0)
+
+func _quedar(delta: float) -> void:
+	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	super(delta)
+
 func _andar(delta: float) -> void:
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	var antes := velocity
 	var piso := altura() < 0.25
 	if cayendo:
@@ -101,7 +113,11 @@ func _andar(delta: float) -> void:
 		velocity = velocity.move_toward(Vector3(velocity.x, -20.0, velocity.z), 9.0 * delta)
 	elif conductor == null:
 		potencia = move_toward(potencia, 0.0, delta)
-		velocity = Vector3.ZERO if piso else Vector3.DOWN * 3.0
+		empuje = empuje.move_toward(Vector3.ZERO, 11.0 * delta)
+		rumbo += _trompo * delta
+		_trompo = move_toward(_trompo, 0.0, 5.0 * delta)
+		_alza = 0.0
+		velocity = empuje if piso else empuje + Vector3.DOWN * 3.0
 	else:
 		potencia = move_toward(potencia, 1.0, delta / 1.3)
 		rumbo = rotate_toward(rumbo, conductor.giro, 2.4 * delta)
@@ -125,10 +141,15 @@ func _andar(delta: float) -> void:
 	rapidez = velocity.length()
 	_limite()
 	for i in get_slide_collision_count():
-		var fuerza := -antes.dot(get_slide_collision(i).get_normal())
+		var choque := get_slide_collision(i)
+		var fuerza := -antes.dot(choque.get_normal())
 		if cayendo:
 			_reventar(ultimo)
 			return
+		if choque.get_collider() is Auto and absf(choque.get_normal().y) < 0.7:
+			_topar(choque.get_collider() as Auto, choque.get_normal(), choque.get_position(), antes)
+			velocity *= 0.5
+			break
 		if fuerza > 7.0:
 			velocity *= 0.3
 			partida.golpe(get_slide_collision(i).get_position(), true)
@@ -172,11 +193,14 @@ func _donde_humea() -> Vector3:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if _roto:
+		_rotor.rotation = Vector3(0.12, _giro_rotor, 0.1)
+		return
 	var gira := conductor != null or cayendo
 	if partida.red.es_cliente():
 		potencia = move_toward(potencia, float(gira), delta / 1.3)
 	_giro_rotor = fmod(_giro_rotor + (24.0 * potencia if not cayendo else 13.0) * delta, TAU)
-	_rotor.rotation.y = _giro_rotor
+	_rotor.rotation = Vector3(0, _giro_rotor, 0)
 	if cayendo:
 		_humo -= delta
 		if _humo <= 0.0:

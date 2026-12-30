@@ -22,6 +22,7 @@ var _patea := 0.0
 var _camino := PackedVector3Array()
 var _recalcular := 0.0
 var _golpea := false
+var _ardiendo := 0.0
 
 func _physics_process(delta: float) -> void:
 	if not p.vivo() or p.partida.terminada:
@@ -39,6 +40,12 @@ func _physics_process(delta: float) -> void:
 			p.giro = atan2(-h.x, -h.z)
 			p.inclinacion = atan2(h.y, Vector2(h.x, h.z).length())
 		return
+	if p.quema <= 0.0:
+		_ardiendo = 0.0
+	else: # rueda para apagarse; los más torpes tardan
+		_ardiendo += delta
+		if _ardiendo > 1.6 - n.tecnica * 2.0:
+			p.rodar = true
 	_pensar -= delta
 	_desvio -= delta
 	_patea -= delta
@@ -80,7 +87,7 @@ func _physics_process(delta: float) -> void:
 			p.atacar = fmod(_ciclo, n.rafaga + n.pausa) < n.rafaga
 			p.apuntar = not p.atacar and randf() < n.tecnica
 	else:
-		p.mover = Vector2(_lado * 0.8, clampf((plano - (5.0 if p.arma == Armas.ESCOPETA else 9.0)) / 4.0, -1, 1)) if _ve else Vector2(0, 1)
+		p.mover = Vector2(_lado * 0.8, clampf((plano - ({Armas.ESCOPETA: 5.0, Armas.LANZALLAMAS: 4.0}.get(p.arma, 9.0))) / 4.0, -1, 1)) if _ve else Vector2(0, 1)
 		p.agachar = listo and n.tecnica > 0.2 and plano > 6.0 and fmod(_ciclo, 6.0) < 1.4
 		p.atacar = listo and _ve and fmod(_ciclo, n.rafaga + n.pausa) < n.rafaga
 	p.correr = plano > 7.0 and not p.atacar
@@ -187,7 +194,7 @@ func _decidir(n: Dictionary) -> void:
 	for s in [3, 2]:
 		var w := p.slots[s]
 		# La bazooca de cerca lo vuela a él; la escopeta de lejos no sirve.
-		if (w == Armas.BAZOOCA and dist < 7.0) or (w == Armas.LANZAGRANADAS and (dist < 6.0 or dist > 24.0)) or (w == Armas.ESCOPETA and dist > 18.0 and p.slots[2] >= 0):
+		if (w == Armas.BAZOOCA and dist < 7.0) or (w == Armas.LANZAGRANADAS and (dist < 6.0 or dist > 24.0)) or (w == Armas.ESCOPETA and dist > 18.0 and p.slots[2] >= 0) or (w == Armas.LANZALLAMAS and dist > 11.0 and p.slots[2] >= 0):
 			continue
 		if w >= 0 and p.balas[w] + p.reservas[w] > 0:
 			con_balas = s
@@ -196,7 +203,7 @@ func _decidir(n: Dictionary) -> void:
 	_meta = {}
 	var cerca := 20.0
 	for o in p.partida.objetos.lista:
-		var sirve: bool = p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.libre(Armas.LISTA[o.tipo].slot))
+		var sirve: bool = p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.chaleco < 20 if o.tipo == Objetos.CHALECO else p.libre(Armas.LISTA[o.tipo].slot))
 		var lejos: float = p.global_position.distance_to(o.pos)
 		if sirve and lejos < cerca and absf(o.pos.y - p.global_position.y) < 1.5:
 			cerca = lejos

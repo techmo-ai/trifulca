@@ -4,10 +4,10 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 8
+const PROTOCOLO := 9
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
-const POR_PELEADOR := 22
+const POR_PELEADOR := 25
 const POR_AUTO := 13
 const GENERAL := 3 # tiempo, terminada y mapa
 const POR_MISIL := 8
@@ -28,6 +28,7 @@ var _tic := 0
 var _yo := -1
 var _seq := 0
 var _historia := {} # número de orden -> posición predicha
+var _arriba := {} # número de orden -> [vehículo, posición vista desde él]
 var _saltos := 0
 var _rodadas := 0
 var _recargas := 0
@@ -264,10 +265,13 @@ func difundir_ataque(p: Peleador, desde: Vector3, hasta: PackedVector3Array) -> 
 @rpc("authority", "unreliable")
 func ataque(i: int, desde: Vector3, hasta: PackedVector3Array) -> void:
 	var p := partida.peleadores[i]
-	for fin in hasta:
-		partida.efectos.disparo(desde, fin)
-	p._t_tiro = 0.0
 	var a := Armas.LISTA[p.arma]
+	for fin in hasta:
+		if a.has("fuego") and not p.auto is Helicoptero:
+			partida.efectos.fuego(desde, fin)
+		else:
+			partida.efectos.disparo(desde, fin)
+	p._t_tiro = 0.0
 	partida.sonidos.en("minigun" if p.auto is Helicoptero else ("pistola" if a.melee else a.sonido), desde)
 
 @rpc("authority", "unreliable")
@@ -275,8 +279,8 @@ func golpe(pos: Vector3, fuerte: bool) -> void:
 	partida.ver_golpe(pos, fuerte)
 
 @rpc("authority", "reliable")
-func explosion(pos: Vector3) -> void:
-	partida.ver_explosion(pos)
+func explosion(pos: Vector3, escala: float) -> void:
+	partida.ver_explosion(pos, escala)
 
 @rpc("authority", "unreliable")
 func sonar(nombre: String, pos: Vector3) -> void:
@@ -455,6 +459,9 @@ func _mandar_orden() -> void:
 	var p := partida.local
 	_historia[_seq] = p.global_position
 	_historia.erase(_seq - 120)
+	_arriba.erase(_seq - 120)
+	if p.sobre:
+		_arriba[_seq] = [p.sobre, p.sobre_pos]
 	_seq += 1
 	_saltos = (_saltos + int(p.saltar)) % 256
 	_rodadas = (_rodadas + int(p.rodar)) % 256
@@ -475,7 +482,7 @@ func _mandar_foto() -> void:
 	for p in partida.peleadores:
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64, p.chaleco, p.quema, partida.autos.find(p.sobre)])
 	f.append_array([partida.tiempo, float(partida.terminada), partida.numero_mapa])
 	for a in partida.autos:
 		var x := a.global_position
@@ -513,8 +520,6 @@ func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
 		a.vida = int(f[n + 10])
 		a.poner_marcas(int(f[n + 11]))
 		a.doblar = f[n + 12]
-		if a.visible != a.sano():
-			a.mostrar()
 	for i in partida.peleadores.size():
 		_aplicar_estado(i, f, visto, maneja.get(i))
 
@@ -533,6 +538,8 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 	p.auto = maneja
 	p.muerte = int(f[b + 21]) % 64 / 2
 	p.paracaidas = int(f[b + 21]) >= 64
+	p.chaleco = int(f[b + 22])
+	p.quema = f[b + 23]
 	if i != _yo:
 		p.agachado = int(f[b + 21]) % 2 == 1
 	p.collision_layer = 2 if p.vivo() else 0
@@ -584,7 +591,16 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 		p.reservas[p.arma] = int(f[b + 16])
 	if not _historia.has(visto):
 		return
-	var error: Vector3 = pos - _historia[visto]
+	var antes: Vector3 = _historia[visto]
+	var k := int(f[b + 24])
+	if k >= 0 and k < partida.autos.size():
+		# Parado sobre un vehículo: se compara su lugar en el techo, porque acá el vehículo se ve un poco atrasado
+		var n := POR_PELEADOR * partida.peleadores.size() + GENERAL + POR_AUTO * k
+		var alla := Transform3D(Basis(Quaternion(f[n + 3], f[n + 4], f[n + 5], f[n + 6]).normalized()), Vector3(f[n], f[n + 1], f[n + 2]))
+		pos = partida.autos[k].global_transform * (alla.affine_inverse() * pos)
+		if _arriba.has(visto) and _arriba[visto][0] == partida.autos[k]:
+			antes = partida.autos[k].global_transform * _arriba[visto][1]
+	var error: Vector3 = pos - antes
 	ultimo_error = error.length()
 	if ultimo_error < 0.02:
 		return
@@ -592,6 +608,11 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 	p.global_position += ajuste
 	for s in _historia:
 		_historia[s] += ajuste
+	for s in _arriba:
+		if is_instance_valid(_arriba[s][0]):
+			_arriba[s][1] += _arriba[s][0].global_basis.inverse() * ajuste
+	if p.sobre:
+		p.sobre_pos += p.sobre.global_basis.inverse() * ajuste
 
 func _aplicar_slots(p: Peleador, codigo: int, propio: bool) -> void:
 	var pinas := p.arma == Armas.PUNOS

@@ -72,5 +72,7 @@ def main():
     # Motor: armónicos de 40 Hz en un tramo de ciclos enteros, para repetirlo sin cortes.
     guardar("motor", capa(0.5, lambda t: sum(math.sin(2 * math.pi * 40 * n * t + n * n) * a for n, a in
             [(1, 0.6), (2, 1.0), (3, 0.5), (4, 0.6), (6, 0.3), (8, 0.18)]) * (1 + 0.25 * math.sin(2 * math.pi * 20 * t))), 0.6, 0.7, False)
+    guardar("lanzallamas", mezclar(ruido(0.34, 0.2, 1300, 1.6, 0.04), ruido(0.34, 0.16, 300, 2.2, 0.03)), 0.6, 1.5)
+    guardar("apagar", ruido(0.5, 0.16, 5200, 1.0, 0.03), 0.55)
 
 main()

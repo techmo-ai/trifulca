@@ -1,0 +1,443 @@
+class_name Menu
+extends Control
+# Menú principal: a la izquierda las secciones, a la derecha lo que se elige, y JUGAR siempre a la vista.
+const ACENTO := Color(1.0, 0.62, 0.16)
+const VERDE := Color(0.22, 0.66, 0.3)
+const SECCIONES := {"partida": "Partida", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
+const TECLAS := [["W A S D", "Moverse"], ["Shift", "Correr (disparando se camina lento)"], ["Espacio", "Saltar y trepar bordes"], ["Ctrl", "Agacharse"],
+	["C", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira, o bloquear golpes"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
+	["1  2  3", "Golpes, pistola, arma grande"], ["R", "Recargar"], ["G", "Tirar el arma"], ["E", "Agarrar un arma, subir o bajar de un vehículo"],
+	["Bici", "Espacio: saltar. Ctrl: willy. Clic: disparar"], ["Helicóptero", "Espacio: subir. Ctrl: bajar. Clic: minigun"], ["F6 / F7", "Calidad / volumen"], ["F11 / Esc", "Pantalla completa / este menú"]]
+var partida: Partida
+var x: Button
+var bots_menos: Button
+var bots_mas: Button
+var niveles: Array[Button] = []
+var filas: Array[Dictionary] = []
+var elegidos: Array[Button] = [] # un botón por personaje, en el orden de PERSONAJES
+var _pestanas := {}
+var _paginas := {}
+var _titulo: Label
+var _jugar: Button
+var _mapas: Array[Button] = []
+var _modos: Array[Button] = []
+var _calidades: Array[Button] = []
+var _bordes: Array[Button] = []
+var _volumenes: Array[Button] = []
+var _pantallas: Array[Button] = []
+var _cuantos: Label
+var _en_uso: Label
+var _mensaje: Label
+var _nombre: LineEdit
+var _direccion: LineEdit
+var _salir: Button
+var _resultado: Label
+var _muestra: SubViewport
+var _modelo: Cuerpo
+var _mostrado := ""
+var _quien: Label
+var _pista: Label
+var _editando := 0 # lugar al que se le cambia el personaje
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = _tema()
+	var fondo := ColorRect.new()
+	fondo.color = Color(0.045, 0.055, 0.085, 0.8)
+	add_child(fondo)
+	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margen := MarginContainer.new()
+	for l in ["left", "right", "top", "bottom"]:
+		margen.add_theme_constant_override("margin_" + l, 24)
+	add_child(margen)
+	margen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var lados := HBoxContainer.new()
+	lados.add_theme_constant_override("separation", 34)
+	margen.add_child(lados)
+	# Izquierda
+	var izq := _columna(lados, 10)
+	izq.custom_minimum_size.x = 250
+	_texto(izq, "TRIFULCA", 50, ACENTO)
+	_texto(izq, "versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges(), 16, Color(1, 1, 1, 0.5))
+	_hueco(izq, 14)
+	for s in SECCIONES:
+		var b := _boton(izq, SECCIONES[s], abrir.bind(s))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.toggle_mode = true
+		b.custom_minimum_size.y = 50
+		_pestanas[s] = b
+	var aire := Control.new()
+	aire.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	izq.add_child(aire)
+	_boton(izq, "Salir del juego", func(): get_tree().quit()).alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# Derecha
+	var der := _columna(lados, 8)
+	der.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var arriba := HBoxContainer.new()
+	der.add_child(arriba)
+	_titulo = _texto(arriba, "", 32)
+	_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	x = _boton(arriba, " X ", func(): partida.jugar())
+	var panel := PanelContainer.new()
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	der.add_child(panel)
+	_pagina_partida(panel)
+	_pagina_personajes(panel)
+	_pagina_online(panel)
+	_pagina_opciones(panel)
+	_pagina_controles(panel)
+	_resultado = _texto(panel, "", 21)
+	_resultado.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_paginas["resultado"] = _resultado
+	_jugar = _boton(der, "JUGAR   (Enter)", func(): partida.jugar())
+	_jugar.custom_minimum_size = Vector2(320, 54)
+	_jugar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_jugar.add_theme_font_size_override("font_size", 28)
+	for e in ["normal", "hover", "pressed"]:
+		_jugar.add_theme_stylebox_override(e, _caja(VERDE.lightened(0.12) if e == "hover" else VERDE, 10))
+	abrir("partida")
+
+# --- Piezas ---
+
+static func _caja(color: Color, radio := 8, margen := 12) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(radio)
+	s.content_margin_left = margen + 4
+	s.content_margin_right = margen + 4
+	s.content_margin_top = margen * 0.5
+	s.content_margin_bottom = margen * 0.5
+	return s
+
+static func _tema() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 20
+	t.set_stylebox("normal", "Button", _caja(Color(0.17, 0.2, 0.28)))
+	t.set_stylebox("hover", "Button", _caja(Color(0.25, 0.29, 0.4)))
+	t.set_stylebox("pressed", "Button", _caja(ACENTO))
+	t.set_stylebox("hover_pressed", "Button", _caja(ACENTO.lightened(0.15)))
+	t.set_stylebox("disabled", "Button", _caja(Color(0.14, 0.15, 0.19, 0.7)))
+	for c in ["font_pressed_color", "font_hover_pressed_color"]:
+		t.set_color(c, "Button", Color(0.1, 0.07, 0.03))
+	var p := _caja(Color(0.09, 0.105, 0.155, 0.94), 12, 22)
+	p.set_content_margin_all(18)
+	t.set_stylebox("panel", "PanelContainer", p)
+	t.set_stylebox("normal", "LineEdit", _caja(Color(0.04, 0.05, 0.08)))
+	return t
+
+func _columna(padre: Control, aire: int) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", aire)
+	padre.add_child(v)
+	return v
+
+func _fila(padre: Control, aire := 10) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", aire)
+	padre.add_child(h)
+	return h
+
+func _hueco(padre: Control, alto: int) -> void:
+	var c := Control.new()
+	c.custom_minimum_size.y = alto
+	padre.add_child(c)
+
+func _texto(padre: Control, t: String, tam := 20, color := Color.WHITE) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", tam)
+	l.add_theme_color_override("font_color", color)
+	padre.add_child(l)
+	return l
+
+func _boton(padre: Control, t: String, accion: Callable) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(accion)
+	padre.add_child(b)
+	return b
+
+# Título y una fila de botones, con el elegido en naranja.
+func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, columnas := 0) -> Array[Button]:
+	_texto(padre, titulo, 18, Color(1, 1, 1, 0.6))
+	var caja: Container = HBoxContainer.new() if columnas == 0 else GridContainer.new()
+	if columnas:
+		(caja as GridContainer).columns = columnas
+	for s in ["separation", "h_separation", "v_separation"]:
+		caja.add_theme_constant_override(s, 10)
+	padre.add_child(caja)
+	var lista: Array[Button] = []
+	for i in opciones.size():
+		var b := _boton(caja, opciones[i], func():
+			accion.call(i)
+			partida.guardar_opciones()
+			ver())
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(170 if columnas else 120, 46)
+		lista.append(b)
+	return lista
+
+# --- Secciones ---
+
+func _pagina_partida(panel: Control) -> void:
+	var v := _columna(panel, 10)
+	_paginas["partida"] = v
+	var nombres := ["Ir cambiando"]
+	for m in Mapa.LISTA:
+		nombres.append(m[0])
+	_mapas = _elegir(v, "MAPA", nombres, func(i): partida.elegir_mapa(i - 1), 4)
+	_hueco(v, 6)
+	_modos = _elegir(v, "MODO", ["Todos contra todos", "Azules contra rojos"], func(i): partida.poner_equipos(i == 1))
+	_hueco(v, 6)
+	_texto(v, "BOTS", 18, Color(1, 1, 1, 0.6))
+	var h := _fila(v)
+	bots_menos = _boton(h, "  -  ", func(): _sumar_bots(-1))
+	_cuantos = _texto(h, "", 22)
+	_cuantos.custom_minimum_size.x = 260
+	_cuantos.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bots_mas = _boton(h, "  +  ", func(): _sumar_bots(1))
+	_hueco(v, 6)
+	niveles = _elegir(v, "DIFICULTAD DE LOS BOTS", Bot.NIVELES.map(func(n): return str(n.nombre).capitalize()), func(i): partida.dificultad = i)
+
+func _sumar_bots(n: int) -> void:
+	partida.cantidad_bots = clampi(partida.cantidad_bots + n, 0, Partida.LUGARES - 1)
+	partida.repartir()
+	partida.pausar_bots(not partida.red.en_linea())
+	partida.guardar_opciones()
+	ver()
+
+func _pagina_personajes(panel: Control) -> void:
+	var h := _fila(panel, 24)
+	_paginas["personajes"] = h
+	var a := _columna(h, 5)
+	a.custom_minimum_size.x = 270
+	_texto(a, "QUIÉNES JUEGAN", 18, Color(1, 1, 1, 0.6))
+	for i in Partida.LUGARES:
+		var f := _fila(a, 6)
+		var b := _boton(f, "", func():
+			_editando = i
+			ver())
+		b.toggle_mode = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.custom_minimum_size = Vector2(190, 38)
+		var e := _boton(f, "", func():
+			partida.cambiar_lugar(i, partida.peleadores[i].estilo, 3 - partida.peleadores[i].equipo)
+			partida.guardar_opciones()
+			ver())
+		e.custom_minimum_size.x = 74
+		filas.append({"fila": f, "boton": b, "equipo": e})
+	var c := _columna(h, 8)
+	_pista = _texto(c, "", 18, Color(1, 1, 1, 0.6))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	c.add_child(g)
+	for e in Partida.PERSONAJES:
+		var b := _boton(g, Partida.PERSONAJES[e], func():
+			partida.cambiar_lugar(_editando, e, partida.peleadores[_editando].equipo)
+			partida.guardar_opciones()
+			ver())
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(130, 50)
+		elegidos.append(b)
+	var d := _columna(h, 4)
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var marco := SubViewportContainer.new()
+	marco.custom_minimum_size = Vector2(240, 380)
+	marco.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	marco.stretch = true
+	d.add_child(marco)
+	_muestra = SubViewport.new()
+	_muestra.own_world_3d = true
+	_muestra.transparent_bg = true
+	_muestra.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	marco.add_child(_muestra)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.0, 3.3)
+	cam.fov = 38
+	_muestra.add_child(cam)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-35, 35, 0)
+	_muestra.add_child(sol)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.75, 0.78, 0.9)
+	we.environment.ambient_light_energy = 0.7
+	_muestra.add_child(we)
+	_quien = _texto(d, "", 26, ACENTO)
+	_quien.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _pagina_online(panel: Control) -> void:
+	var v := _columna(panel, 12)
+	_paginas["online"] = v
+	_mensaje = _texto(v, "", 20)
+	_mensaje.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hueco(v, 4)
+	_nombre = _campo(v, "Tu nombre", 12)
+	_boton(v, "Crear una partida en esta PC", _crear)
+	_hueco(v, 10)
+	_direccion = _campo(v, "Dirección de quien creó la partida", 80)
+	_boton(v, "Unirme a esa partida", _unirse)
+	_hueco(v, 10)
+	_salir = _boton(v, "Salir de la partida online", func(): partida.red.salir("Saliste de la partida."))
+	var c := ConfigFile.new()
+	if c.load("user://online.cfg") == OK:
+		_nombre.text = str(c.get_value("online", "nombre", ""))
+		_direccion.text = str(c.get_value("online", "direccion", ""))
+
+func _campo(padre: Control, pista: String, largo: int) -> LineEdit:
+	var l := LineEdit.new()
+	l.placeholder_text = pista
+	l.max_length = largo
+	padre.add_child(l)
+	return l
+
+func _pagina_opciones(panel: Control) -> void:
+	var v := _columna(panel, 10)
+	_paginas["opciones"] = v
+	_calidades = _elegir(v, "CALIDAD: más baja, más fluido", ["Automática", "Mínima", "Baja", "Media", "Alta"], func(i): partida.poner_calidad(i - 1))
+	_en_uso = _texto(v, "", 18, ACENTO)
+	_hueco(v, 6)
+	_bordes = _elegir(v, "BORDE NEGRO EN LOS PERSONAJES", ["Sí", "No"], func(i): Modelo.poner_borde(i == 0))
+	_hueco(v, 6)
+	_volumenes = _elegir(v, "VOLUMEN", ["100%", "50%", "Sin sonido"], func(i): partida.sonidos.poner_volumen(i))
+	_hueco(v, 6)
+	_pantallas = _elegir(v, "PANTALLA", ["Ventana", "Completa"], func(i): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if i else DisplayServer.WINDOW_MODE_WINDOWED))
+	_hueco(v, 2)
+	_boton(v, "Medir el rendimiento (F5, tarda 1 minuto)", func():
+		if not partida.red.en_linea():
+			partida._empezar_prueba()).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+func _pagina_controles(panel: Control) -> void:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 28)
+	g.add_theme_constant_override("v_separation", 5)
+	panel.add_child(g)
+	_paginas["controles"] = g
+	for t in TECLAS:
+		_texto(g, t[0], 19, ACENTO)
+		_texto(g, t[1], 19)
+
+# --- Abrir, cerrar y poner al día ---
+
+func abrir(seccion: String) -> void:
+	for s in _paginas:
+		_paginas[s].visible = s == seccion
+	for s in _pestanas:
+		_pestanas[s].set_pressed_no_signal(s == seccion)
+	_titulo.text = SECCIONES.get(seccion, "Resultado de la prueba")
+	_muestra.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if seccion == "personajes" else SubViewport.UPDATE_DISABLED
+	if seccion == "personajes":
+		_editando = partida.peleadores.find(partida.local)
+	if seccion == "online" and _mensaje.text == "":
+		_mensaje.text = "Hasta 10 entre personas y bots. Uno crea la partida y los demás se unen con su dirección."
+	show()
+	ver()
+
+func cerrar() -> void:
+	hide()
+	_muestra.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	for l in [_nombre, _direccion]:
+		l.release_focus()
+
+func online(mensaje: String) -> void:
+	_mensaje.text = mensaje
+	abrir("online")
+
+func resultado(t: String) -> void:
+	_resultado.text = t
+	abrir("resultado")
+
+static func _marcar(lista: Array[Button], cual: int, trabado := false) -> void:
+	for i in lista.size():
+		lista[i].set_pressed_no_signal(i == cual)
+		lista[i].disabled = trabado
+
+func ver() -> void:
+	if not visible or partida.sonidos == null:
+		return
+	# En una partida ajena, el mapa y los bots los elige quien la creó
+	var cliente := partida.red.es_cliente()
+	_marcar(_mapas, partida.mapa_elegido + 1, cliente)
+	_marcar(_modos, int(partida.con_equipos), cliente)
+	_marcar(niveles, partida.dificultad, cliente)
+	_marcar(_calidades, partida.calidad + 1)
+	_marcar(_bordes, 0 if Modelo.borde_activo else 1)
+	_marcar(_volumenes, partida.sonidos.volumen)
+	_marcar(_pantallas, int(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN))
+	bots_menos.disabled = cliente
+	bots_mas.disabled = cliente
+	_cuantos.text = "Sin bots" if partida.cantidad_bots == 0 else ("1 bot" if partida.cantidad_bots == 1 else "%d bots" % partida.cantidad_bots)
+	_en_uso.text = "En uso ahora: %s" % partida.nombre_calidad() + ("  (baja sola si el juego va lento)" if partida.calidad < 0 else "")
+	_salir.visible = partida.red.en_linea()
+	if _paginas["personajes"].visible:
+		_ver_personajes(cliente)
+
+func _ver_personajes(cliente: bool) -> void:
+	if not _se_puede(_editando, cliente):
+		_editando = partida.peleadores.find(partida.local)
+	for i in filas.size():
+		var p := partida.peleadores[i]
+		var f := filas[i]
+		f.fila.visible = p.activo # solo los que juegan
+		f.boton.text = p.nombre
+		f.boton.set_pressed_no_signal(i == _editando)
+		f.boton.disabled = not _se_puede(i, cliente)
+		f.equipo.visible = partida.con_equipos
+		f.equipo.text = "Azul" if p.equipo == 1 else "Rojo"
+		f.equipo.disabled = cliente and p != partida.local
+		for n in ["font_color", "font_hover_color"]:
+			f.equipo.add_theme_color_override(n, Partida.COLORES[p.equipo].lightened(0.3))
+	var quien := partida.peleadores[_editando]
+	_pista.text = "TU PERSONAJE" if quien == partida.local else "PERSONAJE DE ESE BOT"
+	_marcar(elegidos, Partida.PERSONAJES.keys().find(quien.estilo))
+	_mostrar(quien.estilo)
+
+func _se_puede(i: int, cliente: bool) -> bool:
+	var p := partida.peleadores[i]
+	return p == partida.local or (p.activo and not cliente and not p.externo)
+
+func _mostrar(e: String) -> void:
+	if _mostrado == e:
+		return
+	_mostrado = e
+	if _modelo:
+		_modelo.free()
+	_modelo = Cuerpo.new(e)
+	_muestra.add_child(_modelo)
+	_modelo.hornear()
+	_modelo.posar(Animaciones.GUARDIA)
+	_modelo.apoyar(true)
+	_modelo.copiar_huesos()
+	_modelo.rotation.y = PI + 0.4
+	_quien.text = Partida.PERSONAJES[e]
+
+func _process(delta: float) -> void:
+	if visible and _modelo and _paginas["personajes"].visible:
+		_modelo.rotation.y += delta * 0.7
+
+# --- Online ---
+
+func _guardar_datos() -> void:
+	var c := ConfigFile.new()
+	c.set_value("online", "nombre", _nombre.text)
+	c.set_value("online", "direccion", _direccion.text)
+	c.save("user://online.cfg")
+
+func _crear() -> void:
+	_guardar_datos()
+	var error := partida.red.crear(_nombre.text)
+	var ips := "\n".join(partida.direcciones())
+	if ips == "":
+		ips = "(no encontré ninguna: revisa la conexión de red)"
+	online(error if error else "Partida abierta en el puerto UDP %d. Tus compañeros se unen con una de estas direcciones:\n%s\n192.168 o 10: misma casa.   100: Tailscale." % [Red.PUERTO, ips])
+
+func _unirse() -> void:
+	_guardar_datos()
+	var error := partida.red.unirse(_direccion.text, _nombre.text)
+	online(error if error else "Conectando...")

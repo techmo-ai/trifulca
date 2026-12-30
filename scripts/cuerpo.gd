@@ -453,6 +453,26 @@ func copiar_huesos() -> void:
 		esqueleto.set_bone_pose_position(i, t.origin)
 		esqueleto.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
 
+var _chaleco: MeshInstance3D
+static var _malla_chaleco: Mesh
+
+func poner_chaleco(si: bool) -> void:
+	if si and _chaleco == null:
+		if _malla_chaleco == null:
+			var n := Node3D.new()
+			for t in [[[[0.1, 0.235, 0.19], [0.3, 0.31, 0.215], [0.46, 0.325, 0.205], [0.53, 0.2, 0.15]], Modelo.CHALECO, 10], [[[0.14, 0.26, 0.212], [0.19, 0.28, 0.218]], Modelo.CHALECO.darkened(0.4), 10]]:
+				Modelo.poner(n, Modelo.torno(t[0], t[2]), Vector3.ZERO, t[1])
+			for s in [-1.0, 1.0]:
+				Modelo.caja(n, Vector3(0.12, 0.11, 0.05), Vector3(0.09 * s, 0.24, -0.215), Modelo.CHALECO.darkened(0.3))
+			Modelo.caja(n, Vector3(0.24, 0.06, 0.02), Vector3(0, 0.39, -0.22), Color(0.95, 0.85, 0.3))
+			_malla_chaleco = Rompibles._fundir(n)
+		_chaleco = MeshInstance3D.new()
+		_chaleco.mesh = _malla_chaleco
+		_chaleco.material_override = Util.material_unido()
+		j.torso.add_child(_chaleco)
+	if _chaleco:
+		_chaleco.visible = si
+
 # Cambia lo que lleva en la mano, usando modelos ya unidos.
 func llevar(tipo: String) -> void:
 	if arma:
