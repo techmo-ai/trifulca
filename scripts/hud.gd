@@ -15,6 +15,7 @@ var _mira: ColorRect
 var _consejo := 0.0
 var _montaba := false
 var _rojo: ColorRect
+var _azul: ColorRect # la cámara está bajo el agua
 var _flecha: Polygon2D
 var _t_dolor := 0.0
 var _punto := false
@@ -39,6 +40,12 @@ func _ready() -> void:
 	_rojo.color = Color(0.8, 0.05, 0.05, 0.0)
 	_rojo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rojo)
+	_azul = ColorRect.new()
+	_azul.color = Color(0.03, 0.3, 0.45, 0.55)
+	_azul.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_azul)
+	_azul.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_azul.hide()
 	_rojo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var g := Gradient.new()
 	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.95)])
@@ -144,7 +151,7 @@ func _ver_vida_y_balas() -> void:
 		_visto = ahora
 		_barras.queue_redraw()
 	var a := Armas.LISTA[p.arma]
-	_municion.visible = not a.melee and p.vivo() and not p.adentro() and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
+	_municion.visible = not a.melee and p.vivo() and not p.al_volante() and not p.en_torreta() and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
 	if not _municion.visible:
 		return
 	var n := p.balas[p.arma]
@@ -239,6 +246,8 @@ func _process(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.2
+	var ojo := partida.jugador.camara.global_position
+	_azul.visible = partida.mapa.agua_en(ojo) > ojo.y
 	_consejo = 5.0 if (partida.local.auto != null) != _montaba else _consejo - 0.2
 	_montaba = partida.local.auto != null
 	_fps.text = "FPS %d   (peor cuadro: %d ms)   3D %d%%" % [Engine.get_frames_per_second(), roundi(_peor_visto * 1000), roundi(get_viewport().scaling_3d_scale * 100)]
@@ -248,10 +257,10 @@ func _process(delta: float) -> void:
 	var a := Armas.LISTA[p.arma]
 	for l in [_estado, _fps, _tabla, _azules, _rojos, _bajas]: # con el menú abierto, que no se mezclen
 		l.modulate.a = 0.0 if panel_abierto() else 1.0
-	_punto = (p.pilotea() or not a.melee and not p.adentro()) and p.vivo() and not partida.prueba.activa and not panel_abierto()
+	_punto = (p.pilotea() or p.en_torreta() or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto()
 	if not p.vivo():
 		_estado.text = "Reapareces en %.1f" % maxf(0, p.reaparece)
-	elif p.adentro():
+	elif p.al_volante():
 		_estado.text = "%s %d%%   |   %d km/h" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
 		if p.auto is Helicoptero:
 			_estado.text += "   |   altura %d m\nEspacio: subir   Ctrl: bajar   Clic: minigun   E: saltar" % p.auto.global_position.y
@@ -273,6 +282,13 @@ func _process(delta: float) -> void:
 			var n: String = Armas.LISTA[p.slots[s]].nombre if p.slots[s] >= 0 else "-"
 			fila += ("[%d %s]   " if s == p.slot else "%d %s   ") % [s, n]
 		_estado.text = fila + "\n" + _estado.text
+		if p.en_torreta():
+			_estado.text = "Ametralladora fija: balas sin límite"
+		if p.nadando:
+			if p.aire < Peleador.AIRE:
+				_estado.text = "AIRE %d%%\n" % maxi(0, ceili(p.aire * 100.0 / Peleador.AIRE)) + _estado.text
+			if a.slot == 3:
+				aviso("En el agua solo sirven las pistolas (2) y los golpes (1)")
 		if p.pasajero() and p.auto.cerrado:
 			_estado.text = "%s %d%%\n" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX)] + _estado.text
 		var o := partida.objetos.para_agarrar(p)

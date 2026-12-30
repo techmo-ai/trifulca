@@ -101,6 +101,12 @@ var _desde := Vector3.ZERO # trepar: de dónde a dónde
 var _hasta := Vector3.ZERO
 var _hecho := false
 var _t_tiro := 9.0
+const AIRE := 14.0
+var aire := AIRE
+var nadando := false
+var _nadaba := false
+var _t_brinco := 0.0
+var _burbujas := 0.0
 var _forma: CollisionShape3D
 var _cuerpo: Cuerpo
 var _sombra: MeshInstance3D
@@ -170,7 +176,21 @@ func aliado(o: Peleador) -> bool:
 
 # Al que maneja un auto o pilotea nada lo lastima. En la bici, y a los pasajeros, sí.
 func adentro() -> bool:
-	return auto != null and auto.cerrado and auto.conductor == self
+	return auto != null and auto.cerrado and auto.tapado and auto.conductor == self
+
+# Maneja algo con las dos manos: no puede disparar.
+func al_volante() -> bool:
+	return auto != null and auto.conductor == self and not auto is Bici
+
+func en_torreta() -> bool:
+	return auto is Barco and (auto as Barco).tiene_torreta(self)
+
+# Cuánta agua hay de los pies a la superficie.
+func hondura() -> float:
+	return maxf(0.0, partida.mapa.agua_en(global_position) - global_position.y) if auto == null else 0.0
+
+func sumergido() -> bool:
+	return nadando and hondura() > 2.15
 
 func pilotea() -> bool:
 	return adentro() and auto is Helicoptero
@@ -193,7 +213,7 @@ func alto() -> float:
 
 # Apunta con la mira del arma: tiro exacto desde el ojo.
 func en_mira() -> bool:
-	return apuntar and estado == E.NORMAL and not adentro() and not Armas.LISTA[arma].melee
+	return apuntar and estado == E.NORMAL and not nadando and not al_volante() and not en_torreta() and not Armas.LISTA[arma].melee
 
 func en_piso() -> bool:
 	return estado in [E.CAIDO, E.AGARRADO, E.AGARRE, E.MUERTO] and t_estado > 0.3 and t_estado < 0.95
@@ -488,6 +508,10 @@ func _simular(delta: float) -> void:
 	_t_tiro += delta
 	_t_ultimo -= delta
 	_t_sigue -= delta
+	var h := hondura()
+	nadando = h > (1.15 if nadando else 1.3)
+	if h > 0.8 and quema > 0.0 and not cliente:
+		apagar()
 	_cambiar_postura(delta)
 	if not cliente and estado != E.MUERTO:
 		_arder(delta)
@@ -545,6 +569,23 @@ func _simular(delta: float) -> void:
 		vida = 0
 		_morir(Vector3.ZERO, culpable(), M.CAIDA)
 
+# Nada: Ctrl se sumerge, soltarlo vuelve a flotar. Solo pistolas y golpes.
+func _nadar(dir: Vector3, delta: float) -> void:
+	var a := Armas.LISTA[arma]
+	if saltar and hondura() < 1.7: # salto de delfín, para salir del agua
+		velocity.y = 6.0
+		_t_brinco = 0.25
+	if dir.length() > 0.3 and hondura() < 1.7 and _buscar_borde(dir.normalized()):
+		return
+	_deslizar(dir * (6.2 if correr else 4.4) * (0.85 if sumergido() else 1.0), 16.0, delta)
+	if atacar and espera_ataque <= 0.0 and recargando <= 0.0 and not sumergido():
+		if a.melee:
+			_pegar_en_bici(a)
+		elif a.slot == 2:
+			_disparar(a)
+	var veloz := Vector2(velocity.x, velocity.z).length()
+	rumbo = lerp_angle(rumbo, atan2(-velocity.x, -velocity.z) if veloz > 1.5 and _t_tiro > 0.5 else giro, 0.2)
+
 func _manejando(delta: float) -> void:
 	_pico = global_position.y
 	if not pasajero() and not partida.red.es_cliente():
@@ -555,7 +596,13 @@ func _manejando(delta: float) -> void:
 			_ametrallar(auto as Helicoptero)
 		if apuntar and partida.mapa.misiles_heli:
 			(auto as Helicoptero).tirar_misiles(self)
-	elif not adentro():
+	elif en_torreta():
+		if atacar and espera_ataque <= 0.0:
+			var b := auto as Barco
+			espera_ataque = Armas.TORRETA.cadencia * 1.3
+			_t_tiro = 0.0
+			_tirar(Armas.TORRETA, b.boca(self), (punto_mira - b.boca(self)).normalized(), b.boca(self), Armas.TORRETA.dispersion, 0.2)
+	elif not al_volante():
 		var a := Armas.LISTA[arma]
 		_arranque = move_toward(_arranque, 1.0 if atacar else 0.0, delta)
 		# Tira para cualquier lado, en todo momento: con mira o sin mira
@@ -620,7 +667,14 @@ func _deslizar(meta: Vector3, acel: float, delta: float) -> void:
 		plano += Vector3(_empuje.x, 0, _empuje.z)
 		velocity.y += _empuje.y
 		_empuje = Vector3.ZERO
-	velocity = Vector3(plano.x, velocity.y - GRAVEDAD * delta, plano.z)
+	_t_brinco -= delta
+	if nadando and _t_brinco <= 0.0:
+		var flota := partida.mapa.agua_en(global_position) - (0.55 if estado in [E.MUERTO, E.CAIDO] else 1.4)
+		var sube := -3.2 if agachar and estado == E.NORMAL and vivo() else clampf((flota - global_position.y) * 4.0, -3.0, 3.0)
+		velocity = Vector3(plano.x, move_toward(velocity.y, sube, (70.0 if velocity.y < -4.0 else 26.0) * delta), plano.z) + partida.mapa.corriente(global_position) * minf(1.0, delta * 8.0)
+		_pico = global_position.y
+	else:
+		velocity = Vector3(plano.x, velocity.y - GRAVEDAD * delta, plano.z)
 	move_and_slide()
 	_ver_sobre()
 	_pico = maxf(_pico, global_position.y)
@@ -651,7 +705,7 @@ func _techo() -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func _cambiar_postura(delta: float) -> void:
-	agachado = (agachar and estado == E.NORMAL and auto == null and (agachado or is_on_floor())) or (agachado and vivo() and auto == null and _techo())
+	agachado = (agachar and not nadando and estado == E.NORMAL and auto == null and (agachado or is_on_floor())) or (agachado and vivo() and auto == null and _techo())
 	_postura = move_toward(_postura, float(agachado), delta / 0.15)
 	var c: CapsuleShape3D = _forma.shape
 	var mide := 1.15 if agachado else 1.8
@@ -665,6 +719,9 @@ func _hacia_ordenes() -> Vector3:
 func _normal(delta: float) -> void:
 	var a := Armas.LISTA[arma]
 	var dir := _hacia_ordenes()
+	if nadando:
+		_nadar(dir, delta)
+		return
 	var piso := is_on_floor()
 	var tirando: bool = not CORRE_Y_DISPARA and not a.melee and ((atacar and recargando <= 0.0 and not sin_balas()) or _t_tiro < 0.25)
 	var corre := correr and not apuntar and not agachado and not tirando and dir.length() > 0.1
@@ -1076,7 +1133,7 @@ func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Di
 	var t := {"piezas": piezas, "fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto}
 	# A los rivales se les apunta donde el tirador los ve, no donde ya están en el servidor.
 	for o in partida.peleadores:
-		if o == self or not o.vivo() or o.adentro() or aliado(o):
+		if o == self or not o.vivo() or o.adentro() or aliado(o) or o.sumergido():
 			continue
 		var pie := partida.red.posicion_vista(self, o)
 		var c := Geometry3D.get_closest_points_between_segments(desde, t.fin, pie + Vector3.UP * 0.3, pie + Vector3.UP * o.alto())
@@ -1120,6 +1177,7 @@ func _process(delta: float) -> void:
 			partida.sonidos.en("aire", pecho())
 	_estado_visto = estado
 	_dolor = move_toward(_dolor, 0.0, delta * 5.0)
+	_respirar(delta)
 	_cuerpo.malla.material_overlay = _destello if _dolor > 0.55 else (_brasa() if quema > 0.0 else _silueta_mat() if _tras_pared(delta) else null)
 	_gotear(delta)
 	_ver_fuego(delta)
@@ -1138,6 +1196,26 @@ func _process(delta: float) -> void:
 	if r:
 		_sombra.global_position = r.position + Vector3.UP * 0.03
 
+# Bajo el agua dura 14 segundos; después se ahoga.
+func _respirar(delta: float) -> void:
+	if externo or partida.red.es_cliente():
+		nadando = hondura() > 1.2
+	if nadando != _nadaba:
+		_nadaba = nadando
+		partida.efectos.chapuzon(global_position + Vector3.UP * hondura())
+		partida.sonidos.en("chapuzon", global_position)
+	if not sumergido() or not vivo():
+		aire = move_toward(aire, AIRE, delta * 6.0)
+		return
+	aire -= delta
+	_burbujas -= delta
+	if _burbujas <= 0.0:
+		_burbujas = 0.5
+		partida.efectos.espuma(global_position + Vector3.UP * hondura())
+	if aire <= 0.0:
+		aire = 1.0
+		danar(20, Vector3.ZERO, culpable(), "acido")
+
 func _animar(delta: float) -> void:
 	const A := preload("res://scripts/animaciones.gd")
 	var a := Armas.LISTA[arma]
@@ -1153,7 +1231,7 @@ func _animar(delta: float) -> void:
 	_cuerpo.transform = Transform3D(Basis(Vector3.UP, rumbo), Vector3.ZERO)
 	_ver_paracaidas()
 	if auto and estado == E.NORMAL:
-		if pasajero():
+		if pasajero() or al_volante():
 			_animar_pasajero(a, delta)
 		else:
 			_animar_bici(a, delta)
@@ -1227,6 +1305,16 @@ func _animar(delta: float) -> void:
 				p.pierna_i += Vector3(7.0 * sin(t * 1.7), 0, 0)
 				p.pierna_d += Vector3(7.0 * sin(t * 1.7 + 1.0), 0, 0)
 				pegar_piso = false
+			elif nadando:
+				_fase += delta * (3.0 + v * 1.1)
+				var k := clampf((v - 1.0) / 2.5, 0.0, 1.0) * float(_t_tiro > 0.5)
+				p = A.nadar(_fase, k)
+				_cuerpo.position.y = 0.42 * k
+				pegar_piso = false
+				if k > 0.5 and hondura() < 1.7 and fmod(_fase, PI) < delta * (3.0 + v * 1.1):
+					partida.efectos.espuma(global_position + Vector3.UP * hondura())
+				if con_arma and (k > 0.0 or a.slot == 3):
+					baja_arma = 1.0
 			elif not piso:
 				p = A.SALTO
 				pegar_piso = false
@@ -1292,12 +1380,12 @@ func _animar_bici(a: Dictionary, delta: float) -> void:
 	if b == null:
 		return
 	_estela.visible = false
-	var p := A.pedalear(b.fase)
+	var p := b.postura()
 	var tira: bool = not a.melee
 	if tira:
 		p.torso = Vector3(rad_to_deg(inclinacion) * 0.85, rad_to_deg(wrapf(giro - b.rumbo, -PI, PI)), 0)
 		p.cabeza = Vector3(rad_to_deg(inclinacion) * 0.15, 0, 0)
-	if b.pasajeros[Bici.HOMBROS]: # con alguien en los hombros va derecho
+	if b.HOMBROS >= 0 and b.pasajeros[b.HOMBROS]: # con alguien en los hombros va derecho
 		p.torso.x = clampf(p.torso.x, -14.0, 6.0)
 	_pose = p if _pose.is_empty() else A.mezclar(_pose, p, 1.0 - exp(-30.0 * delta))
 	_cuerpo.global_transform = b.dibujo()
@@ -1314,14 +1402,15 @@ func _animar_bici(a: Dictionary, delta: float) -> void:
 # Sentado o parado en su asiento: la cadera y las piernas quietas, y el torso gira para donde apunta.
 func _animar_pasajero(a: Dictionary, delta: float) -> void:
 	const A := preload("res://scripts/animaciones.gd")
-	var i := auto.pasajeros.find(self)
-	if i < 0:
+	var maneja := al_volante()
+	if maneja and auto.puesto.is_empty():
 		return
-	var lugar: Array = auto.asientos[i]
+	var lugar: Array = auto.puesto if maneja else auto.asientos[auto.pasajeros.find(self)]
+	var fija := maneja or en_torreta()
 	_estela.visible = false
 	var p: Dictionary = A.ASIENTOS[lugar[2]].duplicate()
-	var tira: bool = not a.melee
-	p.torso = Vector3(rad_to_deg(inclinacion) * 0.7 * float(tira), rad_to_deg(wrapf(giro - auto.rumbo - lugar[1], -PI, PI)), 0)
+	var tira: bool = not a.melee and not fija
+	p.torso = Vector3(-8, 0, 0) if maneja else Vector3(rad_to_deg(inclinacion) * 0.7 * float(tira), rad_to_deg(wrapf(giro - auto.rumbo - lugar[1], -PI, PI)), 0)
 	p.cabeza = Vector3(rad_to_deg(inclinacion) * 0.3, 0, 0)
 	if not tira and _t_tiro < 0.3: # revolea el arma o el puño
 		p.brazo_d = Vector3(lerpf(160.0, 30.0, _t_tiro / 0.3), 0, 10)
@@ -1329,8 +1418,13 @@ func _animar_pasajero(a: Dictionary, delta: float) -> void:
 	_pose = p if _pose.is_empty() else A.mezclar(_pose, p, 1.0 - exp(-30.0 * delta))
 	_cuerpo.global_transform = auto.dibujo() * Transform3D(Basis(Vector3.UP, lugar[1]), lugar[0] + Vector3.DOWN * _cuerpo.pierna_total())
 	_cuerpo.posar(_pose)
+	if fija: # las manos al volante o a la ametralladora
+		var hacia := auto.global_basis if maneja else Basis(Vector3.UP, giro)
+		var medio: Vector3 = auto.dibujo() * (Vector3(lugar[0]) + Vector3(0, 0.5, -0.52)) if maneja else (auto as Barco).boca(self) + hacia.z * 1.45
+		for s in [["i", -0.15], ["d", 0.15]]:
+			_cuerpo.alcanzar(s[0], medio + hacia.x * s[1], hacia * Vector3(s[1] * 3.0, -0.6, 0.3))
 	if _cuerpo.arma:
-		_cuerpo.arma.visible = true
+		_cuerpo.arma.visible = not fija
 		if tira:
 			_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	_cuerpo.copiar_huesos()

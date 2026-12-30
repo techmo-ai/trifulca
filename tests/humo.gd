@@ -716,6 +716,123 @@ func _choferes(m, yo, otro) -> void:
 	m.reiniciar()
 	m.pausar_bots(true)
 
+func _agua(m, yo, otro) -> void:
+	m.poner_mapa(7)
+	m.reiniciar()
+	m.pausar_bots(true)
+	for q in m.peleadores:
+		q.aparecer(Vector3(0, 1.3, -88))
+	for q in [yo, otro]:
+		q.recibir_arma(Armas.PISTOLA, 12, 60, true)
+	yo.aparecer(Vector3(-36, 3.0, 60))
+	otro.aparecer(Vector3(-36, 0.0, 54))
+	await cuadros(130)
+	yo.proteccion = 0.0
+	otro.proteccion = 0.0
+	revisar(yo.nadando and absf(yo.hondura() - 1.4) < 0.15 and yo.vida == 100, "cae al agua sin lastimarse y flota (%.2f m)" % yo.hondura())
+	yo.giro = 0.0
+	yo.punto_mira = otro.global_position + Vector3.UP * 1.3
+	yo.atacar = true
+	await cuadros(20)
+	yo.atacar = false
+	revisar(otro.vida < 100, "nadando dispara con la pistola")
+	otro.vida = 100
+	otro.agachar = true
+	await cuadros(90)
+	revisar(otro.sumergido(), "con Ctrl se sumerge (%.1f m)" % otro.hondura())
+	yo.punto_mira = otro.global_position + Vector3.UP * 1.3
+	yo.atacar = true
+	await cuadros(20)
+	yo.atacar = false
+	revisar(otro.vida == 100, "bajo el agua no le llegan las balas")
+	otro.aire = 0.05
+	await cuadros(80)
+	revisar(otro.vida < 100 and otro.vivo(), "sin aire empieza a ahogarse (vida %d)" % otro.vida)
+	otro.agachar = false
+	await cuadros(150)
+	revisar(not otro.sumergido() and otro.hondura() < 1.6, "al soltar vuelve a la superficie")
+	yo.aparecer(Vector3(-27, -1.4, 58))
+	yo.giro = 0.0
+	yo.mover = Vector2(0, 1)
+	for i in 120:
+		await physics_frame
+		if yo.global_position.y > 0.6 and yo.is_on_floor():
+			break
+	revisar(yo.global_position.y > 0.6, "del agua se trepa al muelle (%.1f m)" % yo.global_position.y)
+	yo.mover = Vector2.ZERO
+	# Embarcaciones
+	var por := func(c: int) -> Auto: return m.autos.filter(func(a): return a.clase == c)[0]
+	var moto: Auto = por.call(Auto.Clase.MOTO_AGUA)
+	moto.global_position = Vector3(-60, 0, 100)
+	yo.aparecer(moto.global_position + Vector3(1.5, -1.4, 0))
+	yo.pide_auto = true
+	await cuadros(3)
+	revisar(yo.auto == moto and yo.visible, "sube nadando a la moto de agua")
+	moto.rumbo = 0.0
+	yo.mover = Vector2(0, 1)
+	await cuadros(100)
+	revisar(moto.rapidez > 18.0 and absf(moto.global_position.y) < 0.4, "va rápido sobre el agua (%d km/h)" % (moto.rapidez * 3.6))
+	yo.saltar = true
+	await cuadros(14)
+	revisar(moto.global_position.y > 1.0, "y salta (%.1f m)" % moto.global_position.y)
+	yo.mover = Vector2.ZERO
+	yo.auto.bajar(yo)
+	var todos: Array = m.peleadores.filter(func(p): return p.activo)
+	for c in [[Auto.Clase.LANCHA, 4], [Auto.Clase.YATE, 6], [Auto.Clase.YATE_GRANDE, 6]]:
+		var b: Auto = por.call(c[0])
+		b.global_position = Vector3(-60, 0, 100)
+		b.rumbo = 0.0
+		var lugares := 1 + b.asientos.size()
+		for p in todos:
+			b.subir(p)
+		revisar(lugares == c[1] and b.ocupantes().size() == mini(lugares, todos.size()), "en %s entran %d" % [b.nombre, lugares])
+		b.conductor.mover = Vector2(0, 1)
+		var z := b.global_position.z
+		await cuadros(150)
+		revisar(z - b.global_position.z > 6.0 and absf(b.global_position.y) < 0.3, "y navega (%.0f m en 2,5 s)" % (z - b.global_position.z))
+		if b.torretas:
+			var t: Peleador = b.pasajeros[0]
+			var blanco: Auto = m.autos.filter(func(a): return a.clase == Auto.Clase.LANCHA)[1]
+			blanco.global_position = b.global_position + Vector3(25, 0, 0)
+			t.punto_mira = blanco.global_position + Vector3.UP * 0.2
+			t.giro = -PI / 2
+			t.atacar = true
+			await cuadros(40)
+			t.atacar = false
+			revisar(blanco.vida < blanco.VIDA_MAX, "la ametralladora fija le pega a una lancha (vida %d)" % blanco.vida)
+		b.vaciar()
+	var grande: Auto = por.call(Auto.Clase.YATE_GRANDE)
+	for p in todos:
+		p.soltar_ordenes()
+		p.aparecer(Vector3(0, 1.3, -88))
+	grande.reponer()
+	grande.global_position = Vector3(-60, 0, 100)
+	otro.aparecer(grande.global_position)
+	grande.subir(otro)
+	yo.aparecer(grande.global_transform * Vector3(0, 1.8, 1.0))
+	otro.mover = Vector2(0.3, 1)
+	await cuadros(10)
+	var l0 := grande.to_local(yo.global_position)
+	await cuadros(150)
+	revisar(grande.to_local(yo.global_position).distance_to(l0) < 0.6 and grande.rapidez > 4.0, "se puede estar parado en la sala mientras navega (se corrió %.2f m)" % grande.to_local(yo.global_position).distance_to(l0))
+	otro.mover = Vector2.ZERO
+	grande.rapidez = 0.0
+	await cuadros(60)
+	yo.aparecer(grande.global_transform * Vector3(0, -1.4, 13.2))
+	yo.giro = grande.rumbo
+	yo.mover = Vector2(0, 1)
+	await cuadros(260)
+	revisar(grande.to_local(yo.global_position).y > 1.5, "se aborda nadando por atrás y se sube a cubierta (%.1f m)" % grande.to_local(yo.global_position).y)
+	yo.mover = Vector2.ZERO
+	grande.danar(9999, yo)
+	await cuadros(400)
+	revisar(grande.global_position.y < -1.5, "destruido, se hunde")
+	for p in todos:
+		p.soltar_ordenes()
+	m.poner_mapa(0)
+	m.reiniciar()
+	m.pausar_bots(true)
+
 func _initialize() -> void:
 	_correr()
 
@@ -1271,6 +1388,7 @@ func _correr() -> void:
 	await _novedades(m, yo, otro)
 	await _pasajeros(m, yo, otro)
 	await _choferes(m, yo, otro)
+	await _agua(m, yo, otro)
 	# Combate automático entre los 4
 	m.prueba.duracion = 25.0
 	m._empezar_prueba()

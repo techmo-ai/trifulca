@@ -98,7 +98,7 @@ func _servidor() -> void:
 			break
 	var movida := R.piezas.filter(func(p): return p.tipo == Pieza.T.CAJA)[8] as Pieza
 	R.empujar(movida, Vector3(4, 0, 0))
-	limite = 26.0
+	limite = 34.0
 	var bici := m.autos.filter(func(a): return a is Bici)[0] as Bici
 	var paseo := false
 	var manejo := false
@@ -138,6 +138,17 @@ func _servidor() -> void:
 			bot.mover = Vector2.ZERO
 			camion.global_position = Vector3(-60, 0.2, 40)
 			ana.aparecer(Vector3(-19, 0.1, 21))
+		if m.numero_mapa == 5 and ana.paracaidas and ana.agachar: # por último, al agua
+			camion = null
+			paseo = false
+			m.elegir_mapa(7)
+			m.pausar_bots(true)
+			for b in m.find_children("*", "", false, false):
+				if b is Bot:
+					b.process_mode = Node.PROCESS_MODE_DISABLED
+			await physics_frame
+			ana.aparecer(Vector3(-60, -1.4, 100))
+			m.autos.filter(func(a): return a.clase == Auto.Clase.LANCHA)[0].global_position = Vector3(-60, 0, 93)
 		await espera(0.05)
 		limite -= 0.05
 	revisar(manejo, "Ana maneja el auto")
@@ -346,6 +357,38 @@ func _cliente() -> void:
 		yo.pide_auto = true
 		await espera(0.5)
 		revisar(yo.paracaidas and yo.visible and heli.cayendo, "salta en paracaídas y ve caer el helicóptero")
+		yo.agachar = true
+		limite = 3.0
+		while m.numero_mapa != 7 and limite > 0.0:
+			await espera(0.02)
+			limite -= 0.02
+		yo.agachar = false
+		await espera(0.8)
+		revisar(m.numero_mapa == 7 and yo.nadando, "pasa al Archipiélago y nada")
+		yo.giro = 0.0
+		correccion = 0.0
+		yo.mover = Vector2(0, 1)
+		var z0 := yo.global_position.z
+		for i in 50:
+			await physics_frame
+			correccion = maxf(correccion, m.red.ultimo_error)
+		yo.agachar = true
+		for i in 25:
+			await physics_frame
+			correccion = maxf(correccion, m.red.ultimo_error)
+		yo.agachar = false
+		yo.mover = Vector2.ZERO
+		revisar(z0 - yo.global_position.z > 1.5 and correccion < 0.5, "nada y se sumerge sin tirones (%.1f m, corrección %.2f m)" % [z0 - yo.global_position.z, correccion])
+		await espera(0.6) # si llegó a trepar al borde, que termine
+		yo.pide_auto = true
+		await espera(0.5)
+		revisar(yo.auto is Barco and yo.visible, "sube a la lancha y se la ve al timón")
+		if yo.auto:
+			var lancha := yo.auto
+			var desde := lancha.global_position
+			yo.mover = Vector2(0, 1)
+			await espera(1.6)
+			revisar(lancha.global_position.distance_to(desde) > 5.0 and yo.global_position.distance_to(lancha.global_position) < 2.0, "la maneja (%.1f m)" % lancha.global_position.distance_to(desde))
 	else:
 		var x := otro.global_position.x
 		var movido := 0.0

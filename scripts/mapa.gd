@@ -11,6 +11,7 @@ const LISTA := [
 	["Depósito", preload("res://scripts/mapas/deposito.gd")],
 	["Base militar", preload("res://scripts/mapas/base.gd")],
 	["Salar", preload("res://scripts/mapas/salar.gd")],
+	["Archipiélago", preload("res://scripts/mapas/archipielago.gd")],
 ]
 var lado_zona := 28.0 # tamaño de cada zona
 var baldosa := 3.0 # las caras grandes se parten para que las luces se noten
@@ -32,6 +33,8 @@ var objetos: Array = []
 var piezas: Array[Dictionary] = []
 var escaleras: Array[Dictionary] = [] # pie, alto, dir (hacia la pared), caja
 var peligros: Array[Dictionary] = [] # caja, tipo
+var aguas: Array[AABB] = [] # se nada: la cara de arriba es la superficie
+var limite_mar := 0.0 # pasado este radio, la corriente devuelve
 var cielo := Color(0.93, 0.66, 0.45)
 var ambiente := Color(0.62, 0.66, 0.8)
 var fuerza_ambiente := 0.7
@@ -99,6 +102,71 @@ func peligro_en(p: Vector3) -> String:
 		if d.caja.has_point(p):
 			return d.tipo
 	return ""
+
+# Altura de la superficie si ahí hay agua, o -1000.
+func agua_en(p: Vector3) -> float:
+	for c in aguas:
+		if p.x > c.position.x and p.z > c.position.z and p.x < c.end.x and p.z < c.end.z and p.y > c.position.y:
+			return c.end.y
+	return -1000.0
+
+func corriente(p: Vector3) -> Vector3:
+	if limite_mar <= 0.0:
+		return Vector3.ZERO
+	var d := Vector3(p.x - centro.x, 0, p.z - centro.z)
+	return -d.normalized() * minf(30.0, maxf(0.0, d.length() - limite_mar) * 1.2)
+
+# Agua para nadar y navegar. No es transparente: el que se sumerge se esconde. orillas: [centro, radio] más claras.
+func agua(x0: float, z0: float, x1: float, z1: float, y: float, fondo: float, orillas: Array = [], celda := 6.0, hondo := Color(0.08, 0.42, 0.62), claro := Color(0.32, 0.8, 0.78)) -> void:
+	aguas.append(AABB(Vector3(x0, fondo, z0), Vector3(x1 - x0, y - fondo, z1 - z0)))
+	var nx := maxi(1, int((x1 - x0) / celda))
+	var nz := maxi(1, int((z1 - z0) / celda))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in nz + 1:
+		for i in nx + 1:
+			var p := Vector3(lerpf(x0, x1, i / float(nx)), y, lerpf(z0, z1, j / float(nz)))
+			var k := 0.0
+			for o in orillas:
+				k = maxf(k, 1.0 - clampf((Vector2(p.x - o[0].x, p.z - o[0].z).length() - o[1]) / 14.0, 0.0, 1.0))
+			st.set_color(hondo.lerp(claro, k))
+			st.add_vertex(p)
+	for j in nz:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			for v in [a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]:
+				st.add_index(v)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var s := ShaderMaterial.new()
+	s.shader = preload("res://scripts/agua.gdshader")
+	m.material_override = s
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+# Isla o cerro redondo de una pieza: abajo mide r0 y arriba r1.
+func tronco(pos: Vector3, r0: float, r1: float, alto: float, color: Color, tapa: Color, lados := 12, giro := 0.0) -> void:
+	var puntos := PackedVector3Array()
+	var p := _parte(Vector2i(floori(pos.x / lado_zona), floori(pos.z / lado_zona)))
+	for k in lados:
+		var a := Vector3(cos(TAU * k / lados + giro), 0, sin(TAU * k / lados + giro))
+		var b := Vector3(cos(TAU * (k + 1) / lados + giro), 0, sin(TAU * (k + 1) / lados + giro))
+		puntos.append_array([a * r0, a * r1 + Vector3.UP * alto])
+		var arriba := Vector3.UP * alto
+		for t in [[a * r0, a * r1 + arriba, b * r1 + arriba, color], [a * r0, b * r1 + arriba, b * r0, color], [arriba, a * r1 + arriba, b * r1 + arriba, tapa]]:
+			var n: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
+			if n.dot(Vector3.UP * 0.2 + (t[0] + t[1] + t[2]) * Vector3(1, 0, 1)) < 0.0: # siempre para afuera
+				n = -n
+				t = [t[0], t[2], t[1], t[3]]
+			for i in 3:
+				p[0].append(pos + t[i])
+				p[1].append(n)
+				p[2].append(t[3])
+	var f := CollisionShape3D.new()
+	f.shape = ConvexPolygonShape3D.new()
+	f.shape.points = puntos
+	f.position = pos
+	_solido.add_child(f)
 
 func escalera_en(p: Vector3) -> Dictionary:
 	for e in escaleras:

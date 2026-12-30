@@ -63,7 +63,25 @@ func _saltar(m, nombre: String) -> void:
 			if Vector2(d.x, d.z).length() > 1.8 or absf(d.y) > 0.4:
 				mal.append([tanda[p], p.global_position])
 			p.soltar_ordenes()
-	revisar(mal.is_empty() and n > 0, "%s: %d saltos posibles para llegar a lugares altos %s" % [nombre, n, str(mal) if mal else ""])
+	revisar(mal.is_empty() and (n > 0 or m.mapa.aguas.size() > 0), "%s: %d saltos posibles para llegar a lugares altos %s" % [nombre, n, str(mal) if mal else ""])
+
+# En los mapas con agua: los puntos a los que se llega saliendo a nado, por una playa o trepando un borde bajo.
+func _desde_el_agua(m) -> Dictionary:
+	var r := {}
+	if m.mapa.aguas.is_empty():
+		return r
+	var a: AStar3D = m.rutas._a
+	var cola := []
+	for id in a.get_point_ids():
+		if a.get_point_position(id).y < m.mapa.aguas[0].end.y + 0.8:
+			r[id] = true
+			cola.append(id)
+	while cola:
+		for o in a.get_point_connections(cola.pop_back()):
+			if not r.has(o):
+				r[o] = true
+				cola.append(o)
+	return r
 
 func _mapa(m, k: int) -> void:
 	var nombre: String = Mapa.LISTA[k][0]
@@ -89,6 +107,7 @@ func _mapa(m, k: int) -> void:
 			var q: Vector3 = m.rutas._a.get_point_position(o)
 			if q.y - p.y > 1.25 and not m.mapa.escaleras.any(func(e): return Vector2(p.x - e.pie.x, p.z - e.pie.z).length() < 0.1):
 				techos += 1
+	var orilla := _desde_el_agua(m)
 	revisar(techos == 0, "%s: ningún camino atraviesa un piso (%d)" % [nombre, techos])
 	var ap: Array = m.mapa.apariciones
 	for a in ap:
@@ -103,8 +122,12 @@ func _mapa(m, k: int) -> void:
 			mal.append(a)
 		for b in ap:
 			var c: PackedVector3Array = m.rutas.camino(a, b)
-			if a != b and (c.is_empty() or c[-1].distance_to(b) > 2.0):
+			if orilla.is_empty() and a != b and (c.is_empty() or c[-1].distance_to(b) > 2.0):
 				mal.append([a, "->", b])
+	if orilla:
+		for a in ap:
+			if not orilla.has(m.rutas._cerca(a)):
+				mal.append(a)
 	revisar(mal.is_empty(), "%s: apariciones libres y unidas entre sí %s" % [nombre, str(mal.slice(0, 6)) if mal else ""])
 	mal = []
 	for a in m.autos:
@@ -114,6 +137,10 @@ func _mapa(m, k: int) -> void:
 		q.collision_mask = 1
 		var abajo := PhysicsRayQueryParameters3D.create(a.lugar + Vector3.UP * 0.3, a.lugar + Vector3.DOWN * 0.8, 1)
 		var c: PackedVector3Array = m.rutas.camino(ap[0], a.lugar)
+		if orilla:
+			if m.get_world_3d().direct_space_state.intersect_shape(q, 1) or (a.flota and m.mapa.agua_en(a.lugar) != a.lugar.y) or (not a.flota and not orilla.has(m.rutas._cerca(a.lugar))):
+				mal.append([a.nombre, a.lugar])
+			continue
 		var saltando: bool = m.mapa.recorridos.any(func(r): return r[-1].distance_to(a.lugar) < 12.0) # se llega solo por los saltos, que se prueban más abajo
 		if m.get_world_3d().direct_space_state.intersect_shape(q, 1) or m.get_world_3d().direct_space_state.intersect_ray(abajo).is_empty() or not (saltando or c and c[-1].distance_to(a.lugar) < 4.0):
 			mal.append([a.nombre, a.lugar])
@@ -123,6 +150,10 @@ func _mapa(m, k: int) -> void:
 		var q := PhysicsRayQueryParameters3D.create(o[1] + Vector3.UP * 0.6, o[1] + Vector3.DOWN * 0.3, 1)
 		var c: PackedVector3Array = m.rutas.camino(ap[0], o[1])
 		var vuelta: PackedVector3Array = m.rutas.camino(o[1], ap[0])
+		if orilla:
+			if m.get_world_3d().direct_space_state.intersect_ray(q).is_empty() or not orilla.has(m.rutas._cerca(o[1])):
+				mal.append([Objetos.nombre(o[0]), o[1]])
+			continue
 		if m.get_world_3d().direct_space_state.intersect_ray(q).is_empty() or c.is_empty() or c[-1].distance_to(o[1]) > 2.2 or vuelta.is_empty():
 			mal.append([Objetos.nombre(o[0]), o[1], c.size(), vuelta.size()])
 	revisar(mal.is_empty(), "%s: se llega a los %d objetos %s" % [nombre, m.mapa.objetos.size(), str(mal.slice(0, 8)) if mal else ""])

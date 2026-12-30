@@ -54,6 +54,14 @@ func estela(pos: Vector3) -> void:
 func llama(pos: Vector3, tam: float) -> void:
 	_nube(pos, Vector3(randf_range(-0.3, 0.3), 2.0, randf_range(-0.3, 0.3)), tam, 0.5, [Color(1, 0.85, 0.35), Color(1, 0.5, 0.12), Color(0.9, 0.25, 0.1)][_n % 3])
 
+func espuma(pos: Vector3) -> void:
+	_nube(pos, Vector3(randf_range(-0.8, 0.8), 0.6, randf_range(-0.8, 0.8)), 0.42, 0.7, Color(0.9, 0.97, 1.0))
+
+func chapuzon(pos: Vector3) -> void:
+	for k in 9:
+		var g := TAU * k / 9.0
+		_nube(pos, Vector3(cos(g) * 1.8, 3.4, sin(g) * 1.8), 0.3, 0.5, Color(0.85, 0.95, 1.0))
+
 func burbuja(pos: Vector3) -> void:
 	_nube(pos, Vector3(0, 0.5, 0), 0.3, 0.6, Color(0.7, 1, 0.4))
 

@@ -48,6 +48,7 @@ func _physics_process(_delta: float) -> void:
 			_etapa += 1
 			if _etapa == 2:
 				_escaleras()
+				_mares()
 				lista = true
 				return
 
@@ -70,6 +71,8 @@ func _pisos(iz: int) -> void:
 			if r.is_empty():
 				break
 			y = r.position.y - 0.15
+			if r.position.y < mapa.agua_en(r.position + Vector3.UP * 0.05) - 1.0: # al fondo del mar no se camina
+				break
 			if r.normal.y < 0.7 or mapa.peligro_en(r.position + Vector3.UP * 0.3) or _rayo(r.position + Vector3.UP * 0.1, r.position + Vector3.UP * 1.75):
 				continue
 			var id := _a.get_available_point_id()
@@ -135,6 +138,58 @@ func _escaleras() -> void:
 		_a.connect_points(abajo, pie)
 		_a.connect_points(pie, punta) # bajando, la escalera frena la caída
 		_a.connect_points(punta, arriba)
+
+# Grilla aparte para las lanchas: por dónde hay agua libre.
+const CELDA_MAR := 6.0
+var _mar: AStarGrid2D = null
+
+func _mares() -> void:
+	_mar = null
+	if mapa.aguas.is_empty():
+		return
+	_mar = AStarGrid2D.new()
+	_mar.region = Rect2i(0, 0, int(mapa.zona.size.x / CELDA_MAR), int(mapa.zona.size.y / CELDA_MAR))
+	_mar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_mar.update()
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = BoxShape3D.new()
+	q.shape.size = Vector3(CELDA_MAR + 1.5, 1.0, CELDA_MAR + 1.5)
+	q.collision_mask = 1
+	for x in _mar.region.size.x:
+		for z in _mar.region.size.y:
+			var p := _celda(Vector2i(x, z))
+			var sup := mapa.agua_en(p)
+			q.transform.origin = Vector3(p.x, sup, p.z)
+			_mar.set_point_solid(Vector2i(x, z), sup < -100.0 or not _espacio().intersect_shape(q, 1).is_empty())
+
+func _celda(c: Vector2i) -> Vector3:
+	return Vector3(mapa.zona.position.x + (c.x + 0.5) * CELDA_MAR, mapa.aguas[0].end.y - 0.2, mapa.zona.position.y + (c.y + 0.5) * CELDA_MAR)
+
+func _celda_libre(p: Vector3) -> Vector2i:
+	var c := Vector2i(floori((p.x - mapa.zona.position.x) / CELDA_MAR), floori((p.z - mapa.zona.position.y) / CELDA_MAR)).clamp(Vector2i.ZERO, _mar.region.size - Vector2i.ONE)
+	for r in 9:
+		var mejor := Vector2i(-1, -1)
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				var o := c + Vector2i(dx, dz)
+				if maxi(absi(dx), absi(dz)) == r and _mar.region.has_point(o) and not _mar.is_point_solid(o) and (mejor.x < 0 or _celda(o).distance_to(p) < _celda(mejor).distance_to(p)):
+					mejor = o
+		if mejor.x >= 0:
+			return mejor
+	return Vector2i(-1, -1)
+
+# Camino por agua hasta lo más cerca que se pueda llegar.
+func camino_mar(desde: Vector3, hasta: Vector3) -> PackedVector3Array:
+	var r := PackedVector3Array()
+	if _mar == null:
+		return r
+	var a := _celda_libre(desde)
+	var b := _celda_libre(hasta)
+	if a.x < 0 or b.x < 0:
+		return r
+	for c in _mar.get_id_path(a, b, true):
+		r.append(_celda(c))
+	return r
 
 func _cerca(p: Vector3) -> int:
 	var c := Vector2i(roundi((p.x - mapa.zona.position.x) / PASO), roundi((p.z - mapa.zona.position.y) / PASO))

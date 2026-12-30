@@ -124,6 +124,8 @@ func _cuidar_borde() -> void:
 	_lado = -_lado
 
 func _piso_seguro(donde: Vector3) -> bool:
+	if p.partida.mapa.agua_en(donde + Vector3.DOWN * 2.5) > -100.0:
+		return true
 	var q := PhysicsRayQueryParameters3D.create(donde + Vector3.UP * 0.6, donde + Vector3.DOWN * 4.6, 1)
 	var r := p.get_world_3d().direct_space_state.intersect_ray(q)
 	return not r.is_empty() and p.partida.mapa.peligro_en(r.position + Vector3.UP * 0.3) == ""
