@@ -86,6 +86,7 @@ func nombres_iniciales() -> void:
 		peleadores[0].nombre = "Rulo"
 
 func elegir_local(i: int) -> void:
+	local.primera = false
 	local = peleadores[i]
 	jugador.p = local
 
@@ -171,6 +172,13 @@ func ver_explosion(pos: Vector3) -> void:
 	efectos.explosion(pos)
 	sonidos.en("explosion", pos)
 	jugador.sacudir(pos, 1.0, 25.0)
+
+# Le confirma al tirador que su bala pegó.
+func acierto(autor: Peleador, cabeza: bool, mato: bool) -> void:
+	if autor == local and not red.dedicado:
+		hud.acierto(cabeza, mato)
+	else:
+		red.avisar_acierto(peleadores.find(autor), cabeza, mato)
 
 # Le muestra a la víctima de dónde vino el golpe.
 func dolor(victima: Peleador, autor: Peleador) -> void:

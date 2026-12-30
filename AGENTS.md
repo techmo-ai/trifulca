@@ -52,4 +52,5 @@
 - Los estados que uno empieza (golpe, patada, tackle) se predicen en el cliente. Los que impone otro (caer, ser agarrado, morir) van por `Peleador.imponer`, solo en el servidor.
 - El servidor decide vida, kills, auto y posiciones. El cliente nunca aplica daño.
 - Lo que cambia el movimiento va en `Peleador.paso`, para que servidor y cliente calculen lo mismo.
+- Los tiros se juzgan donde el tirador veía al rival (`Red.posicion_vista`), con hasta 0,4 s de retroceso.
 - Si cambia el formato de los mensajes, subir `PROTOCOLO` en `red.gd`.

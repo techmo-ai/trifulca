@@ -19,6 +19,11 @@ var _borde: Button
 var _rojo: ColorRect
 var _flecha: Polygon2D
 var _t_dolor := 0.0
+var _lente: Control
+var _punto := false
+var _marca: Control
+var _t_marca := 0.0
+var _color_marca := Color.WHITE
 var _origen := Vector3.ZERO
 var _t := 0.0
 var _peor := 0.0
@@ -28,11 +33,15 @@ var _t_aviso := 0.0
 var _t_baja := 0.0
 
 func _ready() -> void:
+	_lente = _capa(_dibujar_lente)
+	_lente.hide()
+	_marca = _capa(_dibujar_marca)
+	_marca.hide()
 	_rojo = ColorRect.new()
 	_rojo.color = Color(0.8, 0.05, 0.05, 0.0)
 	_rojo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rojo)
-	_rojo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rojo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_flecha = Polygon2D.new()
 	_flecha.polygon = PackedVector2Array([Vector2(-26, -120), Vector2(0, -158), Vector2(26, -120), Vector2(0, -130)])
 	_flecha.color = Color(1, 0.2, 0.15)
@@ -59,6 +68,43 @@ func _ready() -> void:
 	_armar_menu(fondo)
 	ayuda()
 
+func _capa(dibujo: Callable) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(c)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.draw.connect(dibujo)
+	return c
+
+# Mira telescópica del rifle: círculo con cruz y todo lo demás negro.
+func _dibujar_lente() -> void:
+	var c := _lente.size * 0.5
+	var r := _lente.size.y * 0.44
+	var ancho := _lente.size.length()
+	_lente.draw_arc(c, r + ancho * 0.5, 0, TAU, 64, Color(0.02, 0.02, 0.03), ancho)
+	_lente.draw_arc(c, r, 0, TAU, 64, Color(0.12, 0.12, 0.14), 6.0)
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		_lente.draw_line(c + d * 9.0, c + d * r, Color(0, 0, 0, 0.85), 2.0)
+		_lente.draw_line(c + d * r * 0.55, c + d * r, Color(0, 0, 0, 0.9), 6.0)
+	_lente.draw_circle(c, 2.5, Color(1, 0.15, 0.1))
+
+func telescopica(si: bool) -> void:
+	_lente.visible = si and not panel_abierto()
+
+# Cruz en el centro cuando la bala pega: blanca, amarilla en la cabeza, roja si elimina.
+func _dibujar_marca() -> void:
+	var c := _marca.size * 0.5
+	for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		_marca.draw_line(c + d * 8.0, c + d * 18.0, Color(0, 0, 0, 0.7), 6.0)
+		_marca.draw_line(c + d * 8.0, c + d * 18.0, _color_marca, 3.0)
+
+func acierto(cabeza: bool, mato: bool) -> void:
+	_color_marca = Color(1, 0.2, 0.15) if mato else (Color(1, 0.85, 0.2) if cabeza else Color.WHITE)
+	_t_marca = 0.3 if mato else 0.15
+	_marca.show()
+	_marca.queue_redraw()
+	partida.sonidos.propio("acierto")
+
 func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", tam)
@@ -71,7 +117,7 @@ func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	return l
 
 func ayuda() -> void:
-	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar\nC: rodar    Corriendo + C: tackle    Salto + clic con piñas o bate: patada\nClic izquierdo: atacar    Clic derecho: apuntar, o bloquear con piñas o bate\n1 piñas  2 melee  3 pistola  4 arma grande    R: recargar    E: cambiar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
+	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar\nC: rodar    Corriendo + C: tackle    Salto + clic con piñas o bate: patada\nClic izquierdo: atacar    Clic derecho: mira en primera persona, o bloquear con piñas o bate\n1 piñas  2 melee  3 pistola  4 arma grande    R: recargar    E: cambiar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
 
 # X arriba a la derecha y dos botones debajo del texto.
 func _botones_panel() -> void:
@@ -225,6 +271,9 @@ func baja(autor: String, victima: String) -> void:
 func _process(delta: float) -> void:
 	_t_aviso -= delta
 	_t_baja -= delta
+	_t_marca -= delta
+	_marca.visible = _t_marca > 0.0
+	_mira.visible = _punto and not partida.local.primera
 	_t_dolor = maxf(0.0, _t_dolor - delta)
 	_rojo.color.a = _t_dolor * 0.28
 	var hacia := _origen - partida.local.global_position
@@ -251,7 +300,7 @@ func _process(delta: float) -> void:
 		_fps.text += "   red %d ms" % partida.red.latencia
 	var p := partida.local
 	var a := Armas.LISTA[p.arma]
-	_mira.visible = not a.melee and p.vivo() and p.auto == null and not partida.prueba.activa and not panel_abierto()
+	_punto = not a.melee and p.vivo() and p.auto == null and not partida.prueba.activa and not panel_abierto()
 	if not p.vivo():
 		_estado.text = "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.auto:
