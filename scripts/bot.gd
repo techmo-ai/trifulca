@@ -24,9 +24,23 @@ var _recalcular := 0.0
 var _golpea := false
 var _ardiendo := 0.0
 var chofer: Chofer
+var jefe: Jefe
 
 func _ready() -> void:
 	chofer = Chofer.new(self)
+	jefe = Jefe.new(self)
+
+# Enemigo de la campaña que recién aparece en este lugar.
+func preparar() -> void:
+	atacando = null
+	_objetivo = null
+	_meta = {}
+	_pensar = 0.0
+	_ve = false
+	_viendo = 0.0
+	_camino.clear()
+	_recalcular = 0.0
+	jefe.empezar()
 
 func _physics_process(delta: float) -> void:
 	if not p.vivo() or p.partida.terminada:
@@ -34,6 +48,14 @@ func _physics_process(delta: float) -> void:
 		_viendo = 0.0
 		p.soltar_ordenes()
 		return
+	var c := p.partida.campana
+	if c.activa:
+		if c.en_cine or c.es_actor(p):
+			p.soltar_ordenes()
+			return
+		if p.rol.has("jefe"):
+			jefe.paso(delta)
+			return
 	# La dificultad es para cuidar a las personas: entre bots pelean siempre en serio.
 	var persona := _objetivo != null and p.partida.es_persona(_objetivo)
 	var n := NIVELES[p.partida.dificultad if persona else 2]
@@ -61,6 +83,8 @@ func _physics_process(delta: float) -> void:
 	p.apuntar = false
 	p.agachar = false
 	_viendo = _viendo + delta if _ve else 0.0
+	if c.activa and (_vecino(delta) if p.rol.get("modo", "") == "vecino" else p.equipo == 1 and _acompanar_heroe(delta)):
+		return
 	if p.auto and not p.pasajero():
 		chofer.manejar(delta)
 		return
@@ -68,7 +92,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if _objetivo == null or not _objetivo.vivo():
 		atacando = null
-		_caminar_a(_meta.pos if _meta else p.partida.mapa.centro, delta)
+		if c.activa:
+			p.mover = Vector2.ZERO
+		else:
+			_caminar_a(_meta.pos if _meta else p.partida.mapa.centro, delta)
 		return
 	var d := _objetivo.pecho() - p.pecho()
 	var plano := Vector2(d.x, d.z).length()
@@ -102,6 +129,68 @@ func _physics_process(delta: float) -> void:
 	p.correr = plano > 7.0 and not p.atacar
 	_destrabar(delta)
 	_cuidar_borde()
+
+# Vecino: se queda agachado hasta que lo mandan a un lugar.
+func _vecino(delta: float) -> bool:
+	if p.has_meta("va"):
+		_caminar_a(p.get_meta("va"), delta)
+	else:
+		p.soltar_ordenes()
+		p.agachar = true
+	return true
+
+# Compañero de la campaña: levanta a los caídos y no se separa de las personas.
+func _acompanar_heroe(delta: float) -> bool:
+	var c := p.partida.campana
+	if _esquivar():
+		return true
+	var caido := c.a_levantar(p)
+	if caido:
+		if caido.global_position.distance_to(p.global_position) > 1.4:
+			_caminar_a(caido.global_position, delta)
+		else:
+			p.mover = Vector2.ZERO
+			p.agachar = true
+		return true
+	var guia := c.lider(p)
+	if guia == null:
+		return false
+	var lejos := guia.global_position.distance_to(p.global_position)
+	if lejos > 45.0 and p.auto == null: # se perdió
+		p.global_position = c.lugar_libre(guia.global_position, 2.0, 5.0)
+		p.velocity = Vector3.ZERO
+		return true
+	if lejos > 20.0 or _objetivo == null or not _objetivo.vivo() or _objetivo.global_position.distance_to(p.global_position) > 32.0:
+		atacando = null
+		if lejos > 4.0:
+			_caminar_a(guia.global_position, delta)
+		else:
+			p.mover = Vector2.ZERO
+		return true
+	return false
+
+# Sale de los círculos rojos y del camino de un jefe que embiste.
+func _esquivar() -> bool:
+	var c := p.partida.campana
+	var m := c.marcas.adentro(p.global_position)
+	var sale := Vector3.ZERO
+	if m and m.t > 0.25:
+		sale = p.global_position - m.pos
+	else:
+		for o in p.partida.peleadores:
+			if o.estado == Peleador.E.EMBISTE and o.vivo():
+				var d := p.global_position - o.global_position
+				var ancho := o._dir.cross(Vector3.UP).dot(d)
+				if d.length() < 11.0 and o._dir.dot(d) > 0.0 and absf(ancho) < 2.6:
+					sale = o._dir.cross(Vector3.UP) * (1.0 if ancho >= 0.0 else -1.0)
+	if sale == Vector3.ZERO:
+		return false
+	sale.y = 0
+	var l := Basis(Vector3.UP, p.giro).inverse() * (sale.normalized() if sale.length() > 0.05 else Vector3.RIGHT)
+	p.mover = Vector2(l.x, -l.z)
+	p.correr = true
+	p.rodar = p.espera_rodar <= 0.0
+	return true
 
 func _cercano() -> Peleador:
 	var mejor: Peleador = null
@@ -207,7 +296,7 @@ func _decidir(n: Dictionary) -> void:
 	_objetivo = null
 	var mejor := INF
 	for o in p.partida.peleadores:
-		if o == p or not o.vivo() or p.aliado(o):
+		if o == p or not o.vivo() or p.aliado(o) or (p.partida.campana.activa and not p.partida.campana.blanco(o)):
 			continue
 		var costo := p.global_position.distance_to(o.global_position) + 7.0 * p.partida.atacantes(o, self)
 		if costo < mejor:
@@ -227,13 +316,14 @@ func _decidir(n: Dictionary) -> void:
 	# Objeto que le conviene buscar
 	_meta = {}
 	var cerca := 20.0
-	for o in p.partida.objetos.lista:
+	for o in p.partida.objetos.lista if p.rol.is_empty() else []:
 		var sirve: bool = p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.chaleco < 20 if o.tipo == Objetos.CHALECO else p.libre(Armas.LISTA[o.tipo].slot))
 		var lejos: float = p.global_position.distance_to(o.pos)
 		if sirve and lejos < cerca and absf(o.pos.y - p.global_position.y) < 1.5:
 			cerca = lejos
 			_meta = o
-	chofer.decidir(_objetivo)
+	if not p.partida.campana.activa:
+		chofer.decidir(_objetivo)
 	if _objetivo == null:
 		return
 	if dist < 2.8 or con_balas == 1:

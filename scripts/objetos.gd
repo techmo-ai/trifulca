@@ -21,11 +21,19 @@ func reiniciar() -> void:
 	lista.clear()
 	_espera.clear()
 	for i in partida.mapa.objetos.size():
-		_poner_del_mapa(i)
+		if _ganada(partida.mapa.objetos[i][0]):
+			_poner_del_mapa(i)
 	cambio()
+
+# Las armas que se ganan en la campaña no aparecen hasta tenerlas.
+func _ganada(tipo: int) -> bool:
+	return tipo >= BOTIQUIN or not Armas.LISTA[tipo].has("premio") or partida.campana.tiene(Armas.LISTA[tipo].premio)
 
 func _poner_del_mapa(i: int) -> void:
 	var tipo: int = partida.mapa.objetos[i][0]
+	if not partida.campana.activa and randf() < 0.5: # lo ganado en la campaña también sale en los demás mapas
+		var otra: int = {Armas.HACHA: Armas.MOTOSIERRA, Armas.LANZAGRANADAS: Armas.MOLOTOV}.get(tipo, tipo)
+		tipo = otra if _ganada(otra) else tipo
 	var a: Dictionary = {} if tipo >= BOTIQUIN else Armas.LISTA[tipo]
 	_agregar(tipo, partida.mapa.objetos[i][1], partida.mapa.objetos[i][1], a.get("cargador", 0), a.get("reserva", 0), i)
 
@@ -96,7 +104,7 @@ func _physics_process(delta: float) -> void:
 		if o.t < 0.6:
 			continue
 		for p in partida.peleadores:
-			if p.vivo() and not p.adentro() and p.estado == Peleador.E.NORMAL and p.global_position.distance_to(o.pos) < 1.2 and (o.de != p or o.t > 3.0) and _pasar(p, o):
+			if p.vivo() and not p.adentro() and not (partida.campana.activa and p.equipo == 2) and p.estado == Peleador.E.NORMAL and p.global_position.distance_to(o.pos) < 1.2 and (o.de != p or o.t > 3.0) and _pasar(p, o):
 				break
 
 # Al pasar por encima: cura, completa balas o llena un slot vacío.

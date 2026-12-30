@@ -10,7 +10,7 @@ func _initialize() -> void:
 	m.hud.cerrar_panel()
 	m.calidad = 2 # que la automática no cambie nada en el medio
 	var n := 0
-	for k in Mapa.LISTA.size():
+	for k in range(Mapa.LISTA.size()) + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size()):
 		m.poner_mapa(k)
 		m.poner_sombras(false)
 		m.reiniciar()
@@ -31,7 +31,7 @@ func _initialize() -> void:
 		await RenderingServer.frame_post_draw
 		var sombra := root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME) - este
 		n = maxi(n, este)
-		print("Órdenes de dibujo 3D en %s: %d (tope %d), más %d de sombras" % [Mapa.LISTA[k][0], este, TOPE, sombra])
+		print("Órdenes de dibujo 3D en %s: %d (tope %d), más %d de sombras" % [m.mapa.get_script().resource_path.get_file(), este, TOPE, sombra])
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--foto="):
 				root.get_texture().get_image().save_png(a.trim_prefix("--foto=") + "%d.png" % k)

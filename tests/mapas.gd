@@ -15,7 +15,7 @@ func _initialize() -> void:
 	m.hud.cerrar_panel()
 	m.jugador.set_physics_process(false)
 	seed(5)
-	var cuales := range(Mapa.LISTA.size())
+	var cuales := range(Mapa.LISTA.size()) + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size())
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mapa="):
 			cuales = [int(a.trim_prefix("--mapa="))]
@@ -84,7 +84,8 @@ func _desde_el_agua(m) -> Dictionary:
 	return r
 
 func _mapa(m, k: int) -> void:
-	var nombre: String = Mapa.LISTA[k][0]
+	var nombre: String = Mapa.LISTA[k][0] if k < Campana.DESDE else Campana.MISIONES[k - Campana.DESDE].nombre
+	m.campana.hechas = 0 if k < Campana.DESDE else 99 # sin guardar: las armas ganadas también tienen que estar apoyadas
 	m.pausar_bots(true)
 	m.bot_local.set_physics_process(false) # la pelea del mapa anterior lo deja prendido y con teclas apretadas
 	for p in m.peleadores:
@@ -168,6 +169,8 @@ func _mapa(m, k: int) -> void:
 		if p.roto or p.global_position.distance_to(p.origen) > 0.15:
 			mal.append([Pieza.T.keys()[p.tipo], p.origen, p.global_position])
 	revisar(mal.is_empty(), "%s: %d cosas rompibles bien apoyadas %s" % [nombre, m.rompibles.piezas.size(), str(mal.slice(0, 8)) if mal else ""])
+	if k >= Campana.DESDE: # la pelea de estos la hace el guion: ver tests/campana.gd
+		return
 	await _saltar(m, nombre)
 	# Pelea de bots
 	m.rompibles.reiniciar()

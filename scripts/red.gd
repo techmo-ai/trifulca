@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 11
+const PROTOCOLO := 12
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -35,6 +35,7 @@ var _rodadas := 0
 var _recargas := 0
 var _autos := 0
 var _soltadas := 0
+var _ganchos := 0
 const PASADO := 0.4 # cuánto retrocede el servidor, como máximo, para juzgar un tiro
 var _pasado: Array[Dictionary] = [] # posiciones recientes: {t, pos}
 var _pidio := 0.0 # segundos desde que apretó E
@@ -83,7 +84,10 @@ func crear(nombre: String, solo_servidor := false, puerto := PUERTO) -> String:
 	if not dedicado:
 		partida.local.nombre = limpiar_nombre(nombre)
 	partida.repartir()
-	partida.reiniciar()
+	if partida.campana.activa: # sigue la misma etapa, ahora en línea
+		partida.campana._intento(partida.campana.etapa)
+	else:
+		partida.reiniciar()
 	partida.pausar_bots(false)
 	return ""
 
@@ -126,6 +130,11 @@ func salir(motivo := "") -> void:
 		partida.jugador.set_physics_process(true)
 		partida.nombres_iniciales()
 		partida.elegir_local(0)
+		if partida.campana.activa:
+			if partida.campana.mision:
+				partida.campana.salir()
+			else:
+				partida.poner_mapa(1)
 		partida.repartir()
 		partida.reiniciar()
 		partida.pausar_bots(true)
@@ -141,23 +150,25 @@ func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 	if modo != Modo.SERVIDOR or _lugar_de.has(id):
 		return
 	var lugar := -1
-	for i in partida.peleadores.size(): # primero un lugar vacío, si no el de un bot
+	for i in partida.cupos(): # primero un lugar vacío, si no el de un bot
 		if not es_humano(i) and (lugar < 0 or (partida.peleadores[lugar].activo and not partida.peleadores[i].activo)):
 			lugar = i
 	if protocolo != PROTOCOLO:
 		_rechazar(id, "Tu versión del juego es distinta a la del servidor. Descarguen los dos la última.")
 		return
 	if lugar < 0:
-		_rechazar(id, "La partida está llena.")
+		_rechazar(id, "El equipo de la campaña ya tiene 3 personas." if partida.campana.activa else "La partida está llena.")
 		return
 	_lugar_de[id] = lugar
-	_datos[id] = {"cola": [], "credito": 4.0, "seq": 0, "saltos": 0, "rodadas": 0, "recargas": 0, "autos": 0, "soltadas": 0}
+	_datos[id] = {"cola": [], "credito": 4.0, "seq": 0, "saltos": 0, "rodadas": 0, "recargas": 0, "autos": 0, "soltadas": 0, "ganchos": 0}
 	var p := partida.peleadores[lugar]
 	if p.auto:
 		p.auto.bajar(p)
 	p.nombre = limpiar_nombre(nombre)
-	p.poner_estilo(estilo)
+	p.poner_estilo("B" if partida.campana.activa and estilo == "P8" else estilo)
 	p.externo = true
+	if partida.campana.activa:
+		p.equipo = 1
 	p.bajas = 0
 	p.soltar_ordenes()
 	partida.repartir()
@@ -166,6 +177,7 @@ func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 	bienvenida.rpc_id(id, lugar, partida.numero_mapa)
 	rompibles.rpc_id(id, partida.rompibles.empaquetar(), partida.rompibles.empaquetar_zonas())
 	objetos.rpc_id(id, partida.objetos.empaquetar())
+	campana_estado.rpc_id(id, partida.campana.estado)
 	mandar_plantel()
 	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
 	print("Entró %s (lugar %d)" % [p.nombre, lugar])
@@ -213,8 +225,9 @@ func pedir_cambio(estilo: String, equipo: int) -> void:
 	if modo != Modo.SERVIDOR or not _lugar_de.has(id):
 		return
 	var p := partida.peleadores[_lugar_de[id]]
-	p.poner_estilo(estilo)
-	p.equipo = clampi(equipo, 1, 2)
+	if Partida.PERSONAJES.has(estilo) and not (partida.campana.activa and estilo == "P8"):
+		p.poner_estilo(estilo)
+	p.equipo = 1 if partida.campana.activa else clampi(equipo, 1, 2)
 	mandar_plantel()
 
 @rpc("authority", "reliable")
@@ -233,6 +246,7 @@ func bienvenida(lugar: int, numero: int) -> void:
 	_recargas = 0
 	_autos = 0
 	_soltadas = 0
+	_ganchos = 0
 	_impuestos = -1
 	partida.pausar_bots(true)
 	for i in partida.peleadores.size():
@@ -300,6 +314,56 @@ func sonar(nombre: String, pos: Vector3) -> void:
 func objetos(f: PackedFloat32Array) -> void:
 	if modo == Modo.CLIENTE:
 		partida.objetos.desempaquetar(f)
+
+# --- Campaña ---
+
+@rpc("authority", "reliable")
+func campana_estado(d: Dictionary) -> void:
+	if modo == Modo.CLIENTE:
+		partida.campana.recibir(d)
+
+@rpc("authority", "reliable")
+func campana_evento(que: String, datos: Array) -> void:
+	if modo == Modo.CLIENTE:
+		partida.campana.ver(que, datos)
+
+@rpc("any_peer", "reliable")
+func saltar_escena() -> void:
+	if modo == Modo.SERVIDOR and _lugar_de.has(multiplayer.get_remote_sender_id()):
+		partida.campana.saltar = true
+
+# Pasa a todas las personas a los primeros lugares, para que formen el equipo de la campaña.
+func acomodar(cupos: int) -> String:
+	if modo != Modo.SERVIDOR:
+		return ""
+	if _lugar_de.size() + int(not dedicado) > cupos:
+		return "La campaña es para %d personas como máximo, y hay más en la partida." % cupos
+	for id in _lugar_de:
+		var i: int = _lugar_de[id]
+		if i < cupos:
+			continue
+		for k in cupos:
+			if not es_humano(k):
+				var viejo := partida.peleadores[i]
+				var p := partida.peleadores[k]
+				if viejo.auto:
+					viejo.auto.bajar(viejo)
+				_lugar_de[id] = k
+				p.nombre = viejo.nombre
+				p.poner_estilo(viejo.estilo)
+				p.externo = true
+				p.soltar_ordenes()
+				viejo.externo = false
+				viejo.soltar_ordenes()
+				partida.vestir(i)
+				for q in ["seq", "saltos", "rodadas", "recargas", "autos", "soltadas", "ganchos"]:
+					_datos[id][q] = 0
+				_datos[id].cola.clear()
+				_datos[id].erase("previa")
+				bienvenida.rpc_id(id, k, partida.numero_mapa)
+				break
+	mandar_plantel()
+	return ""
 
 # --- Mapa y cosas que se rompen ---
 
@@ -399,7 +463,7 @@ func dolor(desde: Vector3) -> void:
 @rpc("any_peer", "unreliable_ordered")
 func orden(seq: int, n: PackedFloat32Array, botones: int, contadores: PackedByteArray, vista: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if modo != Modo.SERVIDOR or not _datos.has(id) or n.size() != 7 or contadores.size() != 5 or not is_finite(vista):
+	if modo != Modo.SERVIDOR or not _datos.has(id) or n.size() != 7 or contadores.size() != 6 or not is_finite(vista):
 		return
 	for v in n:
 		if not is_finite(v) or absf(v) > 10000.0:
@@ -440,11 +504,13 @@ func _aplicar(p: Peleador, d: Dictionary, o: Dictionary) -> void:
 	p.pide_recargar = c[2] != d.recargas
 	p.pide_auto = c[3] != d.autos
 	p.pide_soltar = c[4] != d.soltadas
+	p.pide_gancho = c[5] != d.ganchos
 	d.saltos = c[0]
 	d.rodadas = c[1]
 	d.recargas = c[2]
 	d.autos = c[3]
 	d.soltadas = c[4]
+	d.ganchos = c[5]
 	d.seq = o.seq
 	d.vista = o.vista
 
@@ -486,10 +552,11 @@ func _mandar_orden() -> void:
 	_recargas = (_recargas + int(p.pide_recargar)) % 256
 	_autos = (_autos + int(p.pide_auto)) % 256
 	_soltadas = (_soltadas + int(p.pide_soltar)) % 256
+	_ganchos = (_ganchos + int(p.pide_gancho)) % 256
 	p.pide_auto = false # subir y bajar lo decide el servidor
 	var m := p.punto_mira
 	var botones := int(p.correr) | int(p.atacar) << 1 | int(p.apuntar) << 2 | int(p.freno) << 3 | p.slot << 4 | int(p.agachar) << 7
-	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos, _soltadas]), _reloj - RETRASO)
+	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos, _soltadas, _ganchos]), _reloj - RETRASO)
 
 # --- Fotos del estado: servidor -> clientes, 30 por segundo ---
 
@@ -497,7 +564,7 @@ func _mandar_foto() -> void:
 	if _lugar_de.is_empty():
 		return
 	var f := PackedFloat32Array()
-	for p in partida.peleadores:
+	for p: Peleador in partida.peleadores.slice(0, partida.lugares()):
 		var x := p.global_position
 		var v := p.velocity
 		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64, p.chaleco, p.quema, partida.autos.find(p.sobre)])
@@ -508,8 +575,101 @@ func _mandar_foto() -> void:
 		f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor), a.vida, a.marcas(), a.doblar, _pasajeros(a)])
 	f.append_array(partida.misiles.empaquetar())
 	var t := _tic / float(Engine.physics_ticks_per_second)
+	var apretada := _apretar(_resumir(f))
 	for id in _lugar_de:
-		foto.rpc_id(id, t, _datos[id].seq, f)
+		foto.rpc_id(id, t, _datos[id].seq, apretada)
+
+# Los vehículos quietos no van en todas las fotos, solo una de cada ocho: así entran los 20 del Archipiélago.
+# Después de lo general van dos números que dicen cuáles vienen.
+var _autos_antes := PackedFloat32Array()
+var _frescos: Array[int] = [] # fotos que faltan mandar de cada vehículo desde que cambió
+var _autos_vistos := PackedFloat32Array() # en el cliente: lo último que se supo de cada uno
+var _mapa_visto := -1
+
+func _resumir(f: PackedFloat32Array) -> PackedFloat32Array:
+	var n := partida.autos.size()
+	var a := POR_PELEADOR * partida.lugares() + GENERAL
+	var autos := f.slice(a, a + n * POR_AUTO)
+	if _autos_antes.size() != autos.size():
+		_autos_antes = autos
+		_frescos.resize(n)
+		_frescos.fill(15)
+	var cuales := 0
+	var lugar := 10 # más no entran en el paquete: primero los que alguien maneja, el resto por turno
+	for k in n:
+		for i in range(k * POR_AUTO, (k + 1) * POR_AUTO):
+			if absf(autos[i] - _autos_antes[i]) > 0.002:
+				_frescos[k] = 15
+				break
+		_frescos[k] -= 1
+		if partida.autos[k].conductor and lugar > 0:
+			lugar -= 1
+			cuales |= 1 << k
+	for j in n:
+		var k := (j + _tic / 2) % n
+		if lugar > 0 and not cuales & (1 << k) and (_frescos[k] >= 0 or (_tic / 2 + k) % 8 == 0):
+			lugar -= 1
+			cuales |= 1 << k
+	var van := PackedFloat32Array()
+	for k in n:
+		if cuales & (1 << k):
+			van.append_array(autos.slice(k * POR_AUTO, (k + 1) * POR_AUTO))
+	_autos_antes = autos
+	var r := f.slice(0, a)
+	r.append_array([cuales & 0xFFFF, cuales >> 16])
+	r.append_array(van)
+	r.append_array(f.slice(a + n * POR_AUTO))
+	return r
+
+func _completar(r: PackedFloat32Array) -> PackedFloat32Array:
+	var n := partida.autos.size()
+	var a := POR_PELEADOR * partida.lugares() + GENERAL
+	if r.size() < a + 2 or int(r[a - 1]) != partida.numero_mapa:
+		return PackedFloat32Array()
+	if _autos_vistos.size() != n * POR_AUTO or _mapa_visto != partida.numero_mapa:
+		_mapa_visto = partida.numero_mapa
+		_autos_vistos.clear()
+		for v in partida.autos:
+			var x := v.global_position
+			var q := v.global_basis.orthonormalized().get_rotation_quaternion()
+			_autos_vistos.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, 0, v.rumbo, -1, v.vida, 0, 0, 0])
+	var cuales := int(r[a]) | (int(r[a + 1]) << 16)
+	var i := a + 2
+	for k in n:
+		if cuales & (1 << k) and i + POR_AUTO <= r.size():
+			for d in POR_AUTO:
+				_autos_vistos[k * POR_AUTO + d] = r[i + d]
+			i += POR_AUTO
+	var f := r.slice(0, a)
+	f.append_array(_autos_vistos)
+	f.append_array(r.slice(i))
+	return f
+
+# Tres bytes por número en vez de cuatro, para que la foto entre en un solo paquete (1392 bytes). Los de menos de
+# 4096 van con precisión de un milésimo; los más grandes son siempre enteros y van tal cual.
+const ENTEROS := 0x400000
+
+static func _apretar(f: PackedFloat32Array) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(f.size() * 3)
+	var k := 0
+	for v in f:
+		var n := (roundi(v * 1024.0) if absf(v) < 4096.0 else ENTEROS + clampi(roundi(v), 0, ENTEROS - 1)) & 0xFFFFFF
+		b[k] = n & 0xFF
+		b[k + 1] = (n >> 8) & 0xFF
+		b[k + 2] = n >> 16
+		k += 3
+	return b
+
+static func _estirar(b: PackedByteArray) -> PackedFloat32Array:
+	var f := PackedFloat32Array()
+	f.resize(b.size() / 3)
+	for i in f.size():
+		var n := b[i * 3] | (b[i * 3 + 1] << 8) | (b[i * 3 + 2] << 16)
+		if n >= 0x800000:
+			n -= 0x1000000
+		f[i] = float(n - ENTEROS) if n >= ENTEROS else n / 1024.0
+	return f
 
 # Hasta cuatro pasajeros en un solo número.
 func _pasajeros(a: Auto) -> int:
@@ -519,8 +679,11 @@ func _pasajeros(a: Auto) -> int:
 	return n
 
 @rpc("authority", "unreliable_ordered")
-func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
-	var base := POR_PELEADOR * partida.peleadores.size() # después: lo general, los vehículos y los misiles
+func foto(t: float, visto: int, apretada: PackedByteArray) -> void:
+	if modo != Modo.CLIENTE:
+		return
+	var f := _completar(_estirar(apretada))
+	var base := POR_PELEADOR * partida.lugares() # después: lo general, los vehículos y los misiles
 	var fijo := base + GENERAL + POR_AUTO * partida.autos.size()
 	if modo != Modo.CLIENTE or f.size() < fijo or (f.size() - fijo) % POR_MISIL != 0 or int(f[base + 2]) != partida.numero_mapa:
 		return
@@ -552,7 +715,7 @@ func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
 		a.vida = int(f[n + 10])
 		a.poner_marcas(int(f[n + 11]))
 		a.doblar = f[n + 12]
-	for i in partida.peleadores.size():
+	for i in partida.lugares():
 		_aplicar_estado(i, f, visto, maneja.get(i))
 
 func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) -> void:
@@ -627,7 +790,7 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 	var k := int(f[b + 24])
 	if k >= 0 and k < partida.autos.size():
 		# Parado sobre un vehículo: se compara su lugar en el techo, porque acá el vehículo se ve un poco atrasado
-		var n := POR_PELEADOR * partida.peleadores.size() + GENERAL + POR_AUTO * k
+		var n := POR_PELEADOR * partida.lugares() + GENERAL + POR_AUTO * k
 		var alla := Transform3D(Basis(Quaternion(f[n + 3], f[n + 4], f[n + 5], f[n + 6]).normalized()), Vector3(f[n], f[n + 1], f[n + 2]))
 		pos = partida.autos[k].global_transform * (alla.affine_inverse() * pos)
 		if _arriba.has(visto) and _arriba[visto][0] == partida.autos[k]:
@@ -672,7 +835,7 @@ func _process(delta: float) -> void:
 	var a: Dictionary = _fotos[0]
 	var b: Dictionary = _fotos[mini(1, _fotos.size() - 1)]
 	var k := clampf((t - a.t) / maxf(0.001, b.t - a.t), 0.0, 1.0)
-	for i in partida.peleadores.size():
+	for i in partida.lugares():
 		var n := i * POR_PELEADOR
 		var p := partida.peleadores[i]
 		if i == _yo:
@@ -685,7 +848,7 @@ func _process(delta: float) -> void:
 		p.giro = lerp_angle(a.f[n + 6], b.f[n + 6], k)
 		p.inclinacion = lerpf(a.f[n + 7], b.f[n + 7], k)
 		p.rumbo = lerp_angle(a.f[n + 20], b.f[n + 20], k)
-	var c := partida.peleadores.size() * POR_PELEADOR
+	var c := partida.lugares() * POR_PELEADOR
 	for i in partida.autos.size():
 		var v := partida.autos[i]
 		var n := c + GENERAL + POR_AUTO * i

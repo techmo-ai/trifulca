@@ -1,0 +1,530 @@
+class_name Campana
+extends Node3D
+# Modo campaña: tres héroes (personas o bots) contra enemigos y jefes. El servidor corre el guion (mision.gd) y
+# manda lo que hay que mostrar: "estado" es lo que sigue siendo cierto y "emitir" lo que pasa una vez.
+const HEROES := 3
+const TODOS := 14 # héroes y enemigos a la vez
+const DESDE := 100 # los mapas de la campaña se numeran a partir de acá
+const GUARDADO := "user://campana.cfg"
+const VIDA_POR_PERSONAS: Array[float] = [0.55, 0.55, 0.8, 1.0]
+const CANTIDAD_POR_PERSONAS: Array[float] = [0.7, 0.7, 0.85, 1.0]
+const LEVANTAR := 2.2 # segundos al lado de un caído
+const MISIONES := [
+	{"nombre": "La invitación", "mapa": preload("res://scripts/mapas/parque.gd"), "guion": preload("res://scripts/misiones/invitacion.gd"), "premio": "gancho"},
+	{"nombre": "El frigorífico", "mapa": preload("res://scripts/mapas/frigorifico.gd"), "guion": preload("res://scripts/misiones/frigorifico.gd"), "premio": "motosierra"},
+	{"nombre": "Barrio en llamas", "mapa": preload("res://scripts/mapas/barrio.gd"), "guion": preload("res://scripts/misiones/barrio.gd"), "premio": "molotov"},
+]
+const PREMIOS := {
+	"gancho": ["GANCHO", "Q: se clava donde apuntas y te lleva volando"],
+	"motosierra": ["MOTOSIERRA", "Mantén apretado el clic. También aparece en los demás mapas"],
+	"molotov": ["MOLOTOV", "Prende fuego el piso. También aparece en los demás mapas"],
+}
+var partida: Partida
+var activa := false
+var numero := 0
+var etapa := 0
+var estado := {}
+var saltar := false
+var caidas := 0 # veces que cayó el equipo en esta etapa: los jefes aflojan un poco cada vez
+var hechas := 0 # misiones terminadas en esta PC
+var guardada := [0, 0] # misión y etapa por donde iba
+var en_cine: bool:
+	get: return activa and estado.get("cine", false)
+var mision: Mision
+var marcas := Marcas.new()
+var relato: Relato
+var actores: Array[Peleador] = [] # están en escena: no pelean ni reciben daño
+var _antes := {} # cómo estaba la partida común
+var _firmes: Array[Vector3] = []
+var _t_firmes := 0.0
+var _t_caidos := 0.0
+var _t_fin := 0.0
+var _camara: Camera3D
+var _plano := []
+var _t_plano := 0.0
+var _t_trampas := 0.0
+
+func _ready() -> void:
+	process_physics_priority = -20 # el guion va antes que los que pelean
+	_firmes.resize(HEROES)
+	_vaciar()
+	add_child(marcas)
+	relato = Relato.new()
+	relato.c = self
+	add_child(relato)
+	_camara = Camera3D.new()
+	_camara.fov = 60
+	add_child(_camara)
+	var g := ConfigFile.new()
+	if g.load(GUARDADO) == OK:
+		hechas = clampi(int(g.get_value("campana", "hechas", 0)), 0, MISIONES.size())
+		guardada = [clampi(int(g.get_value("campana", "mision", 0)), 0, MISIONES.size() - 1), maxi(0, int(g.get_value("campana", "etapa", 0)))]
+
+func _guardar() -> void:
+	var g := ConfigFile.new()
+	g.set_value("campana", "hechas", hechas)
+	g.set_value("campana", "mision", guardada[0])
+	g.set_value("campana", "etapa", guardada[1])
+	g.save(GUARDADO)
+
+func _vaciar() -> void:
+	estado = {"objetivo": "", "meta": Vector3.INF, "jefes": [], "abiertas": [], "musica": "", "cine": false, "quedan": 0, "premios": []}
+
+func tiene(premio: String) -> bool:
+	return premio in estado.premios if activa else premios().has(premio)
+
+# Lo que ya ganó esta PC.
+func premios() -> Array:
+	return MISIONES.slice(0, hechas).map(func(x): return x.premio)
+
+# --- Empezar, ganar, perder y salir. Solo quien hace de servidor ---
+
+func empezar(i: int, desde := 0) -> String:
+	if partida.red.es_cliente():
+		return "La misión la elige quien creó la partida."
+	var error := partida.red.acomodar(HEROES)
+	if error:
+		return error
+	if not activa:
+		_antes = {"equipos": partida.con_equipos, "mapa": partida.numero_mapa}
+	numero = i
+	caidas = 0
+	partida.con_equipos = true
+	partida.poner_mapa(DESDE + i) # pone activa
+	for k in HEROES:
+		var p := partida.peleadores[k]
+		p.equipo = 1
+		if p.estilo == "P8": # el villano no puede ser del equipo
+			p.poner_estilo("B")
+			if not partida.red.es_humano(k):
+				p.nombre = Partida.PERSONAJES[p.estilo]
+	_intento(desde)
+	return ""
+
+func _intento(desde: int) -> void:
+	if mision:
+		mision.queue_free()
+	mision = null
+	marcas.limpiar()
+	_plano = []
+	partida.jugador.camara.current = true
+	for i in range(HEROES, TODOS):
+		_retirar(partida.peleadores[i])
+	actores.clear()
+	_vaciar()
+	estado.premios = premios()
+	if numero > hechas: # jugó con el servidor de otro
+		estado.premios = MISIONES.slice(0, numero).map(func(x): return x.premio)
+	partida.tiempo = 0.0
+	partida.terminada = false
+	partida.limpiar_mapa()
+	etapa = desde
+	_t_caidos = 0.0
+	_t_fin = 0.0
+	mision = MISIONES[numero].guion.new()
+	mision.c = self
+	mision.m = partida
+	mision.mapa = partida.mapa
+	add_child(mision)
+	etapa = clampi(desde, 0, mision.etapas().size() - 1)
+	mision.preparar(etapa)
+	partida.repartir()
+	for i in HEROES:
+		var p := partida.peleadores[i]
+		p.aparecer(mision.inicio(etapa) + Vector3(1.4 * (i - 1), 0, 0).rotated(Vector3.UP, mision.mirada(etapa)))
+		p.giro = mision.mirada(etapa)
+		p.inclinacion = 0.0
+		_firmes[i] = p.global_position
+	partida.red.mandar_plantel()
+	partida.pausar_bots(false)
+	_mandar()
+	if etapa == 0:
+		emitir("titulo", ["Misión %d" % (numero + 1), MISIONES[numero].nombre])
+	mision.correr(etapa)
+
+# Punto de control: levanta a los caídos y guarda.
+func llego_a(i: int) -> void:
+	if i > etapa:
+		emitir("titulo", ["", "Punto de control"])
+	if i != etapa:
+		caidas = 0
+	etapa = i
+	guardada = [numero, i]
+	_guardar()
+	for h in heroes():
+		if not h.vivo():
+			_levantar(h)
+		h.vida = Peleador.VIDA_MAX
+
+func ganar() -> void:
+	for i in range(HEROES, TODOS):
+		_retirar(partida.peleadores[i])
+	var nueva: bool = not (MISIONES[numero].premio in estado.premios)
+	hechas = maxi(hechas, numero + 1)
+	guardada = [mini(numero + 1, MISIONES.size() - 1), 0]
+	_guardar()
+	cambiar("musica", "")
+	cambiar("objetivo", "")
+	cambiar("meta", Vector3.INF)
+	emitir("gano", [numero, MISIONES[numero].premio if nueva else ""])
+	_t_fin = 9.0
+
+func salir() -> void:
+	if not activa or partida.red.es_cliente():
+		return
+	if mision:
+		mision.queue_free()
+	mision = null
+	partida.con_equipos = _antes.get("equipos", false)
+	for i in range(HEROES, TODOS):
+		_retirar(partida.peleadores[i])
+	partida.poner_mapa(_antes.get("mapa", 1)) # apaga activa
+	partida.nombres_iniciales()
+	partida.repartir()
+	partida.reiniciar()
+	partida.red.mandar_plantel()
+
+# La llama Partida al cambiar de mapa, también en los clientes.
+func cambio_mapa(n: int) -> void:
+	activa = n >= DESDE
+	numero = maxi(0, n - DESDE)
+	marcas.limpiar()
+	actores.clear()
+	_plano = []
+	partida.jugador.camara.current = true
+	if not activa or partida.red.es_cliente():
+		_vaciar()
+	if not activa and not partida.red.es_cliente():
+		estado.premios = premios()
+	relato.limpiar()
+	if not activa:
+		partida.sonidos.musica("")
+
+# --- Mandar a los demás ---
+
+func cambiar(clave: String, valor: Variant) -> void:
+	if estado[clave] == valor:
+		return
+	estado[clave] = valor
+	_mandar()
+
+func _mandar() -> void:
+	_aplicar()
+	if partida.red.modo == Red.Modo.SERVIDOR:
+		partida.red.campana_estado.rpc(estado)
+
+func recibir(d: Dictionary) -> void:
+	for k in estado:
+		if d.has(k) and typeof(d[k]) == typeof(estado[k]):
+			estado[k] = d[k]
+	_aplicar()
+
+func _aplicar() -> void:
+	partida.mapa.abrir(estado.abiertas)
+	partida.sonidos.musica(estado.musica)
+	relato.ver()
+
+func emitir(que: String, datos: Array) -> void:
+	ver(que, datos)
+	if partida.red.modo == Red.Modo.SERVIDOR:
+		partida.red.campana_evento.rpc(que, datos)
+
+func ver(que: String, d: Array) -> void:
+	match que:
+		"dice": relato.dice(d[0], d[1], d[2])
+		"titulo": relato.titulo(d[0], d[1])
+		"marca": marcas.poner(d[0], d[1], d[2])
+		"humo":
+			for k in 8:
+				partida.efectos.humo(d[0] + Vector3(randf_range(-0.8, 0.8), randf_range(0, 2), randf_range(-0.8, 0.8)))
+		"plano":
+			_plano = d
+			_t_plano = 0.0
+			_camara.far = partida.mapa.lejos
+			_camara.global_transform = Transform3D(Basis.looking_at(d[1] - d[0]), d[0])
+			_camara.current = true
+		"fin_plano":
+			_plano = []
+			partida.jugador.camara.current = true
+		"gano":
+			if partida.red.es_cliente() and int(d[0]) + 1 > hechas:
+				hechas = mini(MISIONES.size(), int(d[0]) + 1)
+				_guardar()
+			relato.gano(MISIONES[int(d[0])].nombre, PREMIOS.get(d[1], []))
+			partida.sonidos.propio("triunfo")
+
+func abrir(puerta: String) -> void:
+	if not puerta in estado.abiertas:
+		cambiar("abiertas", estado.abiertas + [puerta])
+		if partida.mapa.portones.has(puerta):
+			partida.sonar("metal", partida.mapa.portones[puerta].global_position)
+
+func cerrar(puerta: String) -> void:
+	cambiar("abiertas", estado.abiertas.filter(func(x): return x != puerta))
+
+# --- Cuadro a cuadro ---
+
+func _physics_process(delta: float) -> void:
+	if not activa or partida.red.es_cliente() or (not partida.red.en_linea() and partida.hud.panel_abierto()):
+		return
+	partida.tiempo += delta
+	if _t_fin > 0.0:
+		_t_fin -= delta
+		if _t_fin <= 0.0:
+			if numero + 1 < MISIONES.size():
+				empezar(numero + 1)
+			else:
+				salir()
+				partida.avisar("Continuará...", 5.0)
+		return
+	if mision:
+		mision.tic.emit()
+	_cuidar_heroes(delta)
+	_trampas(delta)
+
+func _process(delta: float) -> void:
+	if not activa:
+		return
+	if _plano:
+		_t_plano += delta
+		var k := smoothstep(0.0, 1.0, clampf(_t_plano / maxf(0.1, _plano[4]), 0.0, 1.0))
+		var desde: Vector3 = _plano[0].lerp(_plano[2], k)
+		var mira: Vector3 = _plano[1].lerp(_plano[3], k)
+		if desde.distance_to(mira) > 0.1:
+			_camara.global_transform = Transform3D(Basis.looking_at(mira - desde), desde)
+		if _t_plano > _plano[4] + 4.0: # por si se perdió el aviso de fin
+			ver("fin_plano", [])
+	_t_trampas -= delta
+	if _t_trampas <= 0.0: # el fuego de las trampas
+		_t_trampas = 0.07
+		for l in partida.mapa.llamas: # incendios: de adorno
+			if randf() < 0.6 and l.distance_to(partida.jugador.camara.global_position) < 50.0:
+				partida.efectos.llama(l + Vector3(randf_range(-1.3, 1.3), randf_range(-0.2, 0.3), randf_range(-1.3, 1.3)), randf_range(0.8, 1.7))
+		for t in partida.mapa.trampas:
+			var c: AABB = t.caja
+			if c.get_center().distance_to(partida.local.global_position) > 45.0:
+				continue
+			if partida.mapa.trampa_prendida(t, partida.tiempo):
+				for k in 2:
+					partida.efectos.llama(c.position + Vector3(randf() * c.size.x, 0.2, randf() * c.size.z), 0.7)
+			elif partida.mapa.trampa_prendida(t, partida.tiempo + 0.7): # avisa con chispas
+				partida.efectos.polvo(c.position + Vector3(randf() * c.size.x, 0.1, randf() * c.size.z))
+
+func _input(e: InputEvent) -> void:
+	if en_cine and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and not partida.hud.panel_abierto():
+		pedir_salto()
+
+func pedir_salto() -> void:
+	if partida.red.es_cliente():
+		partida.red.saltar_escena.rpc_id(1)
+	else:
+		saltar = true
+
+func _trampas(_delta: float) -> void:
+	if en_cine or Engine.get_physics_frames() % 12 != 0:
+		return
+	for t in partida.mapa.trampas:
+		if partida.mapa.trampa_prendida(t, partida.tiempo):
+			for p in partida.peleadores:
+				if p.vivo() and t.caja.has_point(p.global_position + Vector3.UP * 0.3):
+					p.danar(7, Vector3.ZERO, null, "fuego")
+					p.prender(null)
+
+# --- Héroes ---
+
+func heroes() -> Array[Peleador]:
+	var l: Array[Peleador] = []
+	for i in HEROES:
+		if partida.peleadores[i].activo:
+			l.append(partida.peleadores[i])
+	return l
+
+func es_heroe(p: Peleador) -> bool:
+	return activa and partida.peleadores.find(p) < HEROES
+
+func personas() -> int:
+	var n := 0
+	for i in HEROES:
+		n += int(partida.red.es_humano(i))
+	return clampi(n, 1, 3)
+
+func cuantos(n: int) -> int:
+	return maxi(1, roundi(n * CANTIDAD_POR_PERSONAS[personas()]))
+
+func heroe_al_azar() -> Peleador:
+	var l := heroes().filter(func(h): return h.vivo())
+	return l.pick_random() if l else partida.peleadores[0]
+
+# A quién siguen los bots compañeros: la persona viva más cercana.
+func lider(p: Peleador) -> Peleador:
+	var mejor: Peleador = null
+	for h in heroes():
+		if h != p and h.vivo() and partida.es_persona(h) and (mejor == null or h.global_position.distance_to(p.global_position) < mejor.global_position.distance_to(p.global_position)):
+			mejor = h
+	return mejor
+
+func a_levantar(p: Peleador) -> Peleador:
+	var mejor: Peleador = null
+	for h in heroes():
+		if h != p and not h.vivo() and (mejor == null or partida.es_persona(h)):
+			mejor = h
+	return mejor
+
+func _cuidar_heroes(delta: float) -> void:
+	_t_firmes -= delta
+	var guardar := _t_firmes <= 0.0
+	if guardar:
+		_t_firmes = 0.4
+	var en_pie := 0
+	for i in HEROES:
+		var h := partida.peleadores[i]
+		if not h.activo:
+			continue
+		if h.vivo():
+			en_pie += 1
+			if guardar and h.is_on_floor() and h.auto == null and h.estado == Peleador.E.NORMAL and partida.mapa.peligro_en(h.global_position + Vector3.UP * 0.3) == "":
+				_firmes[i] = h.global_position
+			continue
+		if h.t_estado > 1.0 and (h.global_position.y < _firmes[i].y - 6.0 or partida.mapa.peligro_en(h.global_position + Vector3.UP * 0.3) != ""):
+			h.global_position = _firmes[i] # cayó donde nadie lo puede ayudar
+			h.velocity = Vector3.ZERO
+		var ayuda := heroes().any(func(o): return o != h and o.vivo() and o.auto == null and o.estado == Peleador.E.NORMAL and o.global_position.distance_to(h.global_position) < 2.2)
+		h.reaparece = clampf(h.reaparece - delta / LEVANTAR, 0.0, 1.0) if ayuda and h.t_estado > 0.8 else minf(1.0, h.reaparece + delta * 0.3)
+		if h.reaparece <= 0.0:
+			_levantar(h)
+			en_pie += 1
+	if en_pie:
+		_t_caidos = 0.0
+		return
+	if _t_caidos == 0.0:
+		emitir("titulo", ["", "Cayó todo el equipo"])
+	_t_caidos += delta
+	if _t_caidos > 3.0:
+		caidas += 1
+		_intento(etapa)
+
+func _levantar(h: Peleador) -> void:
+	h.levantar(50)
+	partida.sonar("recarga", h.pecho())
+
+# Dónde entra alguien que se suma o reaparece.
+func aparicion(p: Peleador) -> Vector3:
+	var l := lider(p)
+	if l:
+		return lugar_libre(l.global_position, 1.5, 4.0)
+	return mision.inicio(etapa) if mision else partida.mapa.apariciones[0]
+
+# --- Enemigos ---
+
+func es_actor(p: Peleador) -> bool:
+	return activa and p in actores
+
+# Contra quién vale pelear: los vecinos y los que están en escena no cuentan.
+func blanco(p: Peleador) -> bool:
+	return not (p in actores) and p.rol.get("modo", "") != "vecino"
+
+func vida_de(p: Peleador) -> int:
+	return roundi(p.rol.vida * VIDA_POR_PERSONAS[personas()] * maxf(0.55, 1.0 - 0.12 * caidas)) if p.rol.has("jefe") else int(p.rol.get("vida", Peleador.VIDA_MAX))
+
+func poner(estilo: String, pos: Vector3, arma := -1, equipo := 2, giro := 0.0) -> Peleador:
+	for i in range(HEROES, TODOS):
+		var p := partida.peleadores[i]
+		if p.activo:
+			continue
+		p.soltar_ordenes()
+		p.poner_estilo(estilo)
+		p.equipo = equipo
+		p.nombre = Enemigos.nombre(estilo)
+		p.activo = true
+		p.aparecer(pos)
+		p.proteccion = 0.0
+		p.giro = giro
+		p.rumbo = giro
+		p.slots[2] = -1
+		p.slot = 1
+		if arma < 0:
+			arma = p.rol.get("arma", -1)
+		if arma >= 0:
+			p.recibir_arma(arma, Armas.LISTA[arma].get("cargador", 0), 999, true)
+		p.revisar_slot()
+		partida.preparar_bot(i)
+		partida.red.mandar_plantel()
+		return p
+	return null
+
+# Personaje para una escena: se queda quieto y nadie lo toca.
+func actor(estilo: String, pos: Vector3, giro := 0.0, equipo := 2) -> Peleador:
+	var p := poner(estilo, pos, -1, equipo, giro)
+	if p:
+		actores.append(p)
+	return p
+
+func retirar(p: Peleador) -> void:
+	if p:
+		_retirar(p)
+
+func _retirar(p: Peleador) -> void:
+	actores.erase(p)
+	if p.activo:
+		p.poner_activo(false)
+
+func enemigos() -> Array[Peleador]:
+	var l: Array[Peleador] = []
+	for i in range(HEROES, TODOS):
+		var p := partida.peleadores[i]
+		if p.vivo() and p.equipo == 2 and not (p in actores):
+			l.append(p)
+	return l
+
+func lejos_de_todos(puntos: Array) -> Vector3:
+	var buenos := puntos.filter(func(q): return heroes().all(func(h): return h.global_position.distance_to(q) > 9.0))
+	return (buenos if buenos else puntos).pick_random() + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
+
+# --- Lo que usan los jefes ---
+
+func piso(p: Vector3) -> Vector3:
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, p + Vector3.DOWN * 20.0, 1))
+	return r.position if r else p
+
+func marcar(pos: Vector3, radio: float, seg: float) -> void:
+	emitir("marca", [pos, radio, seg])
+
+func humo(pos: Vector3) -> void:
+	emitir("humo", [pos])
+
+func golpear_area(autor: Peleador, pos: Vector3, radio: float, dano: int) -> void:
+	partida.golpe(pos + Vector3.UP * 0.3, true)
+	partida.sonar("derrumbe", pos)
+	partida.rompibles.explotar(pos + Vector3.UP * 0.5, radio, dano * 2, autor)
+	for h in heroes():
+		var d := h.global_position - pos
+		if h.vivo() and Vector2(d.x, d.z).length() < radio and absf(d.y) < 1.6:
+			var fuera := Vector3(d.x, 0, d.z).normalized()
+			if h.danar(dano, fuera * 5.0, autor, "explosion") and h.vivo():
+				h.derribar(fuera * 8.0 + Vector3.UP * 6.0)
+
+func puede_invocar() -> bool:
+	return enemigos().size() < 5
+
+func invocar(quien: String, n: int) -> void:
+	for k in cuantos(n):
+		var pos := lugar_libre(heroe_al_azar().global_position, 7.0, 13.0)
+		if poner(quien, pos, Armas.PISTOLA if Enemigos.rol(quien).modo == "tirador" else -1):
+			humo(pos)
+
+func cambio_fase(p: Peleador, _fase: int) -> void:
+	emitir("titulo", ["", p.nombre + " se enfureció"])
+
+func lugar_libre(centro: Vector3, mini_: float, maxi_: float) -> Vector3:
+	var espacio := get_world_3d().direct_space_state
+	for k in 24:
+		var g := randf() * TAU
+		var p := centro + Vector3(cos(g), 0, sin(g)) * randf_range(mini_, maxi_)
+		if not partida.mapa.zona.grow(-1.0).has_point(Vector2(p.x, p.z)):
+			continue
+		var r := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 3.0, 1))
+		if r.is_empty() or r.normal.y < 0.7 or absf(r.position.y - centro.y) > 1.5 or partida.mapa.peligro_en(r.position + Vector3.UP * 0.3) != "":
+			continue
+		if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(centro + Vector3.UP * 1.2, r.position + Vector3.UP * 1.2, 1)).is_empty(): # del mismo lado de las paredes
+			return r.position + Vector3.UP * 0.05
+	return centro + Vector3.UP * 0.05

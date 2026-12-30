@@ -145,13 +145,13 @@ func _ver_vida_y_balas() -> void:
 		falta = (0.85 if p.quema > Peleador.QUEMA_FUERTE else 0.45) + 0.15 * sin(Time.get_ticks_msec() * 0.03)
 	_agonia.visible = falta > 0.01 and not partida.prueba.activa
 	_agonia.modulate = Color(tono, falta)
-	var ve := p.vivo() and not partida.prueba.activa and not panel_abierto()
+	var ve := p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
 	var ahora := [ve, p.vida, p.chaleco]
 	if ahora != _visto:
 		_visto = ahora
 		_barras.queue_redraw()
 	var a := Armas.LISTA[p.arma]
-	_municion.visible = not a.melee and p.vivo() and not p.al_volante() and not p.en_torreta() and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
+	_municion.visible = not partida.campana.en_cine and not a.melee and p.vivo() and not p.al_volante() and not p.en_torreta() and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
 	if not _municion.visible:
 		return
 	var n := p.balas[p.arma]
@@ -256,10 +256,10 @@ func _process(delta: float) -> void:
 	var p := partida.local
 	var a := Armas.LISTA[p.arma]
 	for l in [_estado, _fps, _tabla, _azules, _rojos, _bajas]: # con el menú abierto, que no se mezclen
-		l.modulate.a = 0.0 if panel_abierto() else 1.0
-	_punto = (p.pilotea() or p.en_torreta() or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto()
+		l.modulate.a = 0.0 if panel_abierto() or partida.campana.en_cine else 1.0
+	_punto = (p.pilotea() or p.en_torreta() or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
 	if not p.vivo():
-		_estado.text = "Reapareces en %.1f" % maxf(0, p.reaparece)
+		_estado.text = "Te derribaron: un compañero te puede levantar quedándose a tu lado" if partida.campana.activa else "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.al_volante():
 		_estado.text = "%s %d%%   |   %d km/h" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
 		if p.auto is Helicoptero:
@@ -306,6 +306,12 @@ func _process(delta: float) -> void:
 		elif partida.vehiculo_cerca(p):
 			var v := partida.vehiculo_cerca(p)
 			aviso("E: subir (%s)" % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])
+	for l in [_tabla, _azules, _rojos]:
+		l.visible = not partida.campana.activa
+	if partida.campana.activa:
+		if partida.campana.tiene("gancho") and p.vivo() and p.auto == null:
+			_estado.text += "\nQ: gancho"
+		return
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)
 	var seg := int(maxf(0, partida.tiempo))

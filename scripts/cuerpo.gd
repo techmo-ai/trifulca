@@ -10,6 +10,9 @@ const ESTILOS := {
 	"BM": {"muslo": 0.36, "canilla": 0.37, "torso": 0.58, "hombro": 0.33, "cadera": 0.12, "brazo": 0.28, "ante": 0.28, "borde": 0.012},
 	"BR": {"muslo": 0.36, "canilla": 0.37, "torso": 0.58, "hombro": 0.33, "cadera": 0.12, "brazo": 0.28, "ante": 0.28, "borde": 0.012},
 	"P1": MEDIDAS, "P2": MEDIDAS, "P3": MEDIDAS, "P4": MEDIDAS, "P5": MEDIDAS, "P6": MEDIDAS, "P7": MEDIDAS, "P8": MEDIDAS,
+	"MIMO": MEDIDAS, "MATARIFE": MEDIDAS, "PIRO": MEDIDAS, "MAGO": MEDIDAS, "FOSFORO": MEDIDAS, "FOSFORA": MEDIDAS,
+	"FORZUDO": {"muslo": 0.33, "canilla": 0.33, "torso": 0.62, "hombro": 0.4, "cadera": 0.14, "brazo": 0.3, "ante": 0.29, "borde": 0.012},
+	"CARNICERO": {"muslo": 0.29, "canilla": 0.3, "torso": 0.64, "hombro": 0.42, "cadera": 0.17, "brazo": 0.31, "ante": 0.3, "borde": 0.012},
 	"C": {"muslo": 0.43, "canilla": 0.43, "torso": 0.56, "hombro": 0.215, "cadera": 0.095, "brazo": 0.29, "ante": 0.27, "borde": 0.0},
 }
 const PIEL := Color(0.87, 0.63, 0.47)
@@ -37,7 +40,10 @@ func _init(e := "A") -> void:
 		puntos.append([j["pie_" + l[0]], 0.09])
 		puntos.append([j["mano_" + l[0]], 0.06])
 		puntos.append([j["rodilla_" + l[0]], 0.08])
-	call("_vestir_" + e.to_lower())
+	if e in Disfraces.TIPOS:
+		Disfraces.vestir(self, e)
+	else:
+		call("_vestir_" + e.to_lower())
 	puntos.append([j.cadera, 0.15])
 	puntos.append([j.torso, 0.15])
 
@@ -506,7 +512,7 @@ func posar(p: Dictionary) -> void:
 func apoyar(pegar: bool) -> void:
 	var bajo := INF
 	for q in puntos:
-		bajo = minf(bajo, q[0].global_position.y - global_position.y - q[1])
+		bajo = minf(bajo, (q[0].global_position.y - global_position.y) / scale.y - q[1])
 	if pegar or bajo < 0.0:
 		j.cadera.position.y -= bajo
 
@@ -515,7 +521,7 @@ func alcanzar(l: String, meta: Vector3, codo: Vector3) -> void:
 	var hombro: Node3D = j["brazo_" + l]
 	var padre: Node3D = hombro.get_parent()
 	var inv := padre.global_basis.orthonormalized().inverse()
-	var d := inv * (meta - hombro.global_position)
+	var d := inv * (meta - hombro.global_position) / scale.y
 	var largo := clampf(d.length(), 0.05, m.brazo + m.ante - 0.002)
 	var t := d.normalized()
 	var p := inv * codo

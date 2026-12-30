@@ -13,6 +13,10 @@ const LISTA := [
 	["Salar", preload("res://scripts/mapas/salar.gd")],
 	["Archipiélago", preload("res://scripts/mapas/archipielago.gd")],
 ]
+# Los de la campaña van aparte: se numeran desde Campana.DESDE.
+var portones := {} # nombre -> cuerpo que se corre cuando la historia lo abre
+var trampas: Array[Dictionary] = [] # caja, ciclo, prendida, desfase: fuego que sale del piso
+var llamas: Array[Vector3] = [] # incendios que se ven pero no queman
 var lado_zona := 28.0 # tamaño de cada zona
 var baldosa := 3.0 # las caras grandes se parten para que las luces se noten
 var zona := Rect2(-32, -32, 64, 64) # x, z
@@ -47,7 +51,10 @@ var _partes := {} # zona -> [puntos, normales, colores]
 var _brillo := [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 
 static func crear(i: int) -> Mapa:
-	return LISTA[i][1].new()
+	return Campana.MISIONES[i - Campana.DESDE].mapa.new() if i >= Campana.DESDE else LISTA[i][1].new()
+
+static func existe(i: int) -> bool:
+	return (i >= 0 and i < LISTA.size()) or (i >= Campana.DESDE and i < Campana.DESDE + Campana.MISIONES.size())
 
 func armar() -> void:
 	pass
@@ -96,6 +103,47 @@ func _malla(p: Array, material: Material, sombra: bool) -> void:
 	if not sombra:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
+
+# --- Campaña: portones y trampas ---
+
+func porton(nombre: String, pos: Vector3, tam: Vector3, color := Color(0.75, 0.2, 0.2)) -> void:
+	var b := StaticBody3D.new()
+	var f := CollisionShape3D.new()
+	f.shape = BoxShape3D.new()
+	f.shape.size = tam
+	b.add_child(f)
+	b.position = pos + Vector3.UP * tam.y * 0.5
+	var n := Node3D.new()
+	Modelo.caja(n, tam, Vector3.ZERO, color)
+	var largo_x := tam.x > tam.z
+	for k in 5: # franjas de peligro
+		var x := (k - 2) * (tam.x if largo_x else tam.z) / 5.0
+		for s in [-1.0, 1.0]:
+			var p := Vector3(x, 0, s * tam.z * 0.52) if largo_x else Vector3(s * tam.x * 0.52, 0, x)
+			Modelo.caja(n, Vector3(0.35, tam.y * 0.85, 0.05) if largo_x else Vector3(0.05, tam.y * 0.85, 0.35), p, Color(0.95, 0.8, 0.2))
+	var m := MeshInstance3D.new()
+	m.mesh = Rompibles._fundir(n)
+	m.material_override = Util.material_unido()
+	b.add_child(m)
+	add_child(b)
+	portones[nombre] = b
+
+func abrir(cuales: Array) -> void:
+	for n in portones:
+		var si: bool = n in cuales
+		var b: StaticBody3D = portones[n]
+		if b.visible == si:
+			b.visible = not si
+			(b.get_child(0) as CollisionShape3D).set_deferred("disabled", si)
+
+func trampa(x0: float, z0: float, x1: float, z1: float, y: float, ciclo := 4.0, prendida := 1.6, desfase := 0.0) -> void:
+	trampas.append({"caja": AABB(Vector3(x0, y - 0.3, z0), Vector3(x1 - x0, 2.6, z1 - z0)), "ciclo": ciclo, "prendida": prendida, "desfase": desfase})
+	adorno(Vector3((x0 + x1) * 0.5, y + 0.02, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.05, z1 - z0), Color(0.16, 0.14, 0.15))
+	for k in int(x1 - x0) + 1:
+		adorno(Vector3(lerpf(x0, x1, (k + 0.5) / (int(x1 - x0) + 1)), y + 0.05, (z0 + z1) * 0.5), Vector3(0.12, 0.04, z1 - z0), Color(0.95, 0.45, 0.12))
+
+func trampa_prendida(t: Dictionary, tiempo: float) -> bool:
+	return fmod(tiempo + t.desfase, t.ciclo) < t.prendida
 
 func peligro_en(p: Vector3) -> String:
 	for d in peligros:

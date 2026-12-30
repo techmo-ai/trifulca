@@ -600,6 +600,8 @@ func _quemar() -> void:
 					golpear(p, 5, "bala", p.global_position + Vector3.UP * p.tam.y * 0.5, Vector3.UP, Vector3.UP, z.autor)
 	if vencida:
 		_cambio_zonas()
+	if partida.campana.en_cine:
+		return
 	for p in piezas: # los tachos con fuego queman a quien los toca
 		if p.tipo == T.FUEGO and not p.roto:
 			for o in partida.peleadores:
