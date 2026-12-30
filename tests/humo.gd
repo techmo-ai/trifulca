@@ -668,6 +668,54 @@ func _pasajeros(m, yo, otro) -> void:
 	m.reiniciar()
 	m.pausar_bots(true)
 
+# Bots que manejan y misiles del helicóptero, en el mapa abierto.
+func _choferes(m, yo, otro) -> void:
+	m.poner_mapa(6)
+	m.reiniciar()
+	m.pausar_bots(true)
+	for q in m.peleadores:
+		q.aparecer(Vector3(0, 0.1, 150))
+	while not m.rutas.lista:
+		await physics_frame
+	var auto: Auto = m.auto
+	var k: int = m.peleadores.find(otro)
+	var bot: Bot = m._bots[k]
+	otro.aparecer(auto.global_position + Vector3(6, 0, 0))
+	yo.aparecer(Vector3(125, 0.1, -10))
+	bot.chofer._espera = 0.0
+	bot.set_physics_process(true)
+	var tics := 0
+	while (otro.auto == null or otro.auto.rapidez < 9.0) and tics < 700:
+		await physics_frame
+		tics += 1
+	revisar(otro.auto != null and otro.auto.conductor == otro and otro.auto.rapidez >= 9.0, "un bot busca un vehículo y sale a manejar (%.1f s)" % (tics / 60.0))
+	tics = 0
+	yo.proteccion = 0.0
+	while yo.vivo() and tics < 1500:
+		await physics_frame
+		tics += 1
+	revisar(not yo.vivo(), "y persigue a su rival hasta alcanzarlo (%.1f s)" % (tics / 60.0))
+	bot.set_physics_process(false)
+	m.reiniciar()
+	var heli: Helicoptero = m.autos.filter(func(a): return a is Helicoptero)[0]
+	heli.global_position = Vector3(0, 40, 90)
+	yo.aparecer(heli.global_position)
+	heli.subir(yo)
+	heli.rumbo = 0.0
+	yo.giro = 0.0
+	await cuadros(4)
+	yo.punto_mira = heli.canon() + Vector3(0, 0, -60)
+	yo.apuntar = true
+	await cuadros(3)
+	revisar(m.misiles.lista.size() == 2 and heli.espera_misiles > 4.0, "clic derecho en el helicóptero: salen dos misiles")
+	await cuadros(30)
+	revisar(m.misiles.lista.size() == 2 and heli.vida == heli.VIDA_MAX, "hay que esperar para volver a tirarlos, y no lo lastiman")
+	yo.apuntar = false
+	m.misiles.reiniciar()
+	m.poner_mapa(0)
+	m.reiniciar()
+	m.pausar_bots(true)
+
 func _initialize() -> void:
 	_correr()
 
@@ -1222,6 +1270,7 @@ func _correr() -> void:
 	await _vehiculos(m, yo, otro)
 	await _novedades(m, yo, otro)
 	await _pasajeros(m, yo, otro)
+	await _choferes(m, yo, otro)
 	# Combate automático entre los 4
 	m.prueba.duracion = 25.0
 	m._empezar_prueba()

@@ -553,6 +553,8 @@ func _manejando(delta: float) -> void:
 	if pilotea():
 		if atacar and espera_ataque <= 0.0 and not (auto as Helicoptero).cayendo:
 			_ametrallar(auto as Helicoptero)
+		if apuntar and partida.mapa.misiles_heli:
+			(auto as Helicoptero).tirar_misiles(self)
 	elif not adentro():
 		var a := Armas.LISTA[arma]
 		_arranque = move_toward(_arranque, 1.0 if atacar else 0.0, delta)

@@ -19,6 +19,7 @@ func armar() -> void:
 	baldosa = 14.0
 	lejos = 460.0
 	con_auto = false
+	bots_manejan = true
 	cielo = Color(0.47, 0.73, 0.93)
 	ambiente = Color(0.8, 0.88, 1.0)
 	fuerza_ambiente = 0.55

@@ -23,6 +23,10 @@ var _camino := PackedVector3Array()
 var _recalcular := 0.0
 var _golpea := false
 var _ardiendo := 0.0
+var chofer: Chofer
+
+func _ready() -> void:
+	chofer = Chofer.new(self)
 
 func _physics_process(delta: float) -> void:
 	if not p.vivo() or p.partida.terminada:
@@ -57,6 +61,11 @@ func _physics_process(delta: float) -> void:
 	p.apuntar = false
 	p.agachar = false
 	_viendo = _viendo + delta if _ve else 0.0
+	if p.auto and not p.pasajero():
+		chofer.manejar(delta)
+		return
+	if chofer.buscar(delta):
+		return
 	if _objetivo == null or not _objetivo.vivo():
 		atacando = null
 		_caminar_a(_meta.pos if _meta else p.partida.mapa.centro, delta)
@@ -177,10 +186,10 @@ func _destrabar(delta: float) -> void:
 		_recalcular = 0.0
 		_cuidar_borde()
 
-# Por equipos, se sube con un compañero que maneja y dispara desde ahí. No se queda con el volante.
+# Por equipos, se sube con un compañero que maneja y dispara desde ahí.
 func _acompanar() -> void:
 	if p.auto:
-		if not p.pasajero():
+		if not p.pasajero() and not p.partida.mapa.bots_manejan: # se quedó con el volante
 			p.auto.bajar(p)
 		return
 	if not p.partida.con_equipos or p.estado != Peleador.E.NORMAL:
@@ -222,6 +231,7 @@ func _decidir(n: Dictionary) -> void:
 		if sirve and lejos < cerca and absf(o.pos.y - p.global_position.y) < 1.5:
 			cerca = lejos
 			_meta = o
+	chofer.decidir(_objetivo)
 	if _objetivo == null:
 		return
 	if dist < 2.8 or con_balas == 1:

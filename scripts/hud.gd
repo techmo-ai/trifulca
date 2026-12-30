@@ -255,6 +255,9 @@ func _process(delta: float) -> void:
 		_estado.text = "%s %d%%   |   %d km/h" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
 		if p.auto is Helicoptero:
 			_estado.text += "   |   altura %d m\nEspacio: subir   Ctrl: bajar   Clic: minigun   E: saltar" % p.auto.global_position.y
+			if partida.mapa.misiles_heli:
+				var falta := ceili((p.auto as Helicoptero).espera_misiles)
+				_estado.text += "\nClic derecho: misiles %s" % ("LISTOS" if falta <= 0 else "en %d s" % falta)
 			if (p.auto as Helicoptero).cayendo:
 				aviso("¡SE CAE! E: saltar en paracaídas")
 			elif (p.auto as Helicoptero).en_limite():
