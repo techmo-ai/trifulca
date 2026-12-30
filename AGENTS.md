@@ -50,6 +50,7 @@
 | `hud.gd` | Textos en pantalla, vida, chaleco y avisos |
 | `menu.gd` | Menú: partida, personajes, online, opciones y controles |
 | `red.gd` | Online: servidor, clientes y predicción |
+| `puerta.gd` | Código para entrar desde otra casa: pide al router que abra el puerto (UPnP) |
 | `efectos.gd` | Trazas, impactos, polvo, humo y explosión |
 | `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` |
 | `prueba.gd` | Prueba de rendimiento |

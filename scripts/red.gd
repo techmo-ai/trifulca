@@ -15,6 +15,7 @@ const TIRON := 2.5 # error en metros a partir del cual se corrige de golpe
 enum Modo { LOCAL, SERVIDOR, CLIENTE }
 
 var partida: Partida
+var puerta := Puerta.new()
 var modo := Modo.LOCAL
 var dedicado := false
 var latencia := 0
@@ -43,6 +44,7 @@ var _reloj := 0.0
 var _espera_conexion := 0.0
 
 func _ready() -> void:
+	add_child(puerta)
 	process_physics_priority = -10 # antes que los peleadores
 	process_priority = -5 # y antes que los vehículos
 	multiplayer.peer_disconnected.connect(_se_fue)
@@ -87,6 +89,11 @@ func crear(nombre: String, solo_servidor := false, puerto := PUERTO) -> String:
 
 func unirse(direccion: String, nombre: String, puerto := PUERTO) -> String:
 	salir()
+	var de_codigo := Puerta.direccion(direccion)
+	if de_codigo:
+		direccion = de_codigo
+	elif direccion.strip_edges() and not direccion.contains(".") and not direccion.contains(":") and direccion.strip_edges() != "localhost":
+		return "Ese código no es correcto. Revisa que esté bien copiado: son 8 letras y números."
 	var par := ENetMultiplayerPeer.new()
 	if direccion.strip_edges() == "" or par.create_client(direccion.strip_edges(), puerto) != OK:
 		return "Dirección no válida."
@@ -97,6 +104,7 @@ func unirse(direccion: String, nombre: String, puerto := PUERTO) -> String:
 
 func salir(motivo := "") -> void:
 	var estaba := en_linea()
+	puerta.cerrar()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	modo = Modo.LOCAL
 	dedicado = false
