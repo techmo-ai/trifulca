@@ -5,6 +5,9 @@ extends Node3D
 const ESTILOS := {
 	"A": {"muslo": 0.23, "canilla": 0.23, "torso": 0.43, "hombro": 0.25, "cadera": 0.115, "brazo": 0.19, "ante": 0.18, "borde": 0.0},
 	"B": {"muslo": 0.36, "canilla": 0.37, "torso": 0.58, "hombro": 0.33, "cadera": 0.12, "brazo": 0.28, "ante": 0.28, "borde": 0.012},
+	"BT": {"muslo": 0.36, "canilla": 0.37, "torso": 0.58, "hombro": 0.33, "cadera": 0.12, "brazo": 0.28, "ante": 0.28, "borde": 0.012},
+	"BM": {"muslo": 0.36, "canilla": 0.37, "torso": 0.58, "hombro": 0.33, "cadera": 0.12, "brazo": 0.28, "ante": 0.28, "borde": 0.012},
+	"BR": {"muslo": 0.36, "canilla": 0.37, "torso": 0.58, "hombro": 0.33, "cadera": 0.12, "brazo": 0.28, "ante": 0.28, "borde": 0.012},
 	"C": {"muslo": 0.43, "canilla": 0.43, "torso": 0.56, "hombro": 0.215, "cadera": 0.095, "brazo": 0.29, "ante": 0.27, "borde": 0.0},
 }
 const PIEL := Color(0.87, 0.63, 0.47)
@@ -124,6 +127,78 @@ func _vestir_b() -> void:
 	_c("cabeza", Vector3(0.06, 0.03, 0.012), Vector3(0.08, 0.1, -0.122), venda, Vector3(0, -35, 24))
 	puntos.append([_marca(0.15), 0.16])
 
+# Los demás peleadores con las proporciones de Chispa.
+func _tronco(c: Color) -> void:
+	_t("torso", [[0.0, 0.17, 0.13], [0.18, 0.205, 0.155], [0.38, 0.31, 0.18, -0.01], [0.5, 0.3, 0.16], [m.torso, 0.12, 0.1]], c)
+
+func _cabeza_base(piel: Color, ceja: Color, enojo: float) -> void:
+	_t("cabeza", [[-0.05, 0.08, 0.08], [0.02, 0.085, 0.09]], piel)
+	_t("cabeza", [[0.0, 0.085, 0.1, -0.02], [0.07, 0.125, 0.13, -0.01], [0.2, 0.135, 0.14], [0.29, 0.1, 0.11]], piel)
+	_ojos(0.16, -0.138, 0.052, 0.038, ceja, enojo)
+	_c("cabeza", Vector3(0.03, 0.05, 0.04), Vector3(0, 0.115, -0.145), piel.lightened(0.08))
+	puntos.append([_marca(0.15), 0.16])
+
+func _vestir_bt() -> void:
+	var mono := Color(0.36, 0.42, 0.52)
+	var cuero := Color(0.5, 0.29, 0.17)
+	var barba := Color(0.76, 0.76, 0.74)
+	var oscuro := Color(0.2, 0.18, 0.2)
+	_miembros(0.125, 0.105, 0.1, 0.112, mono, oscuro, mono, cuero, cuero.darkened(0.2), 0.15, 0.088)
+	_t("cadera", [[-0.09, 0.185, 0.15], [0.08, 0.2, 0.17]], mono)
+	_t("torso", [[0.0, 0.2, 0.17], [0.16, 0.235, 0.2, -0.02], [0.38, 0.315, 0.19, -0.01], [0.5, 0.3, 0.16], [m.torso, 0.12, 0.1]], mono)
+	_c("torso", Vector3(0.27, 0.42, 0.03), Vector3(0, 0.2, -0.205), cuero, Vector3(-1, 0, 0))
+	_c("cadera", Vector3(0.29, 0.26, 0.025), Vector3(0, -0.07, -0.19), cuero.darkened(0.12), Vector3(4, 0, 0))
+	_t("torso", [[0.02, 0.225, 0.2], [0.065, 0.235, 0.21]], oscuro)
+	for l in [-1.0, 1.0]:
+		_c("torso", Vector3(0.04, 0.04, 0.02), Vector3(0.105 * l, 0.37, -0.222), Color(0.88, 0.7, 0.3))
+	_cabeza_base(PIEL, barba, 12)
+	_t("cabeza", [[-0.12, 0.05, 0.035, -0.12], [-0.03, 0.11, 0.08, -0.08], [0.05, 0.14, 0.13, -0.025], [0.1, 0.143, 0.14, -0.012]], barba)
+	_c("cabeza", Vector3(0.06, 0.014, 0.02), Vector3(0, 0.062, -0.152), Color(0.35, 0.16, 0.14))
+	_t("cabeza", [[0.215, 0.143, 0.148], [0.25, 0.134, 0.14]], oscuro)
+	for l in [-1.0, 1.0]:
+		_t("cabeza", [[0.0, 0.048, 0.048], [0.035, 0.04, 0.04]], Color(0.8, 0.35, 0.15), 6, Vector3(0.056 * l, 0.238, -0.125), Vector3(-76, 0, 0))
+		_c("cabeza", Vector3(0.045, 0.045, 0.01), Vector3(0.056 * l, 0.246, -0.166), Color(0.95, 0.8, 0.3), Vector3(14, 0, 0))
+
+func _vestir_bm() -> void:
+	var campera := Color(0.52, 0.22, 0.46)
+	var oscuro := Color(0.17, 0.17, 0.24)
+	var mostaza := Color(0.94, 0.68, 0.2)
+	var pelo := Color(0.93, 0.91, 0.96)
+	_miembros(0.115, 0.098, 0.094, 0.1, oscuro, Color(0.38, 0.23, 0.17), campera, campera.darkened(0.15), Color(0.14, 0.13, 0.16), 0.24, 0.082)
+	_t("cadera", [[-0.16, 0.225, 0.19], [0.08, 0.18, 0.14]], campera)
+	_t("cadera", [[0.02, 0.195, 0.155], [0.075, 0.19, 0.15]], Color(0.3, 0.17, 0.12))
+	_c("cadera", Vector3(0.07, 0.06, 0.02), Vector3(0, 0.047, -0.155), mostaza)
+	_tronco(campera)
+	_c("torso", Vector3(0.025, 0.36, 0.02), Vector3(0, 0.26, -0.17), mostaza, Vector3(-6, 0, 0))
+	_t("torso", [[0.48, 0.19, 0.165], [0.555, 0.18, 0.165], [0.61, 0.13, 0.13]], mostaza)
+	_t("torso", [[-0.02, 0.04, 0.02], [0.34, 0.055, 0.02]], mostaza, 6, Vector3(0.1, 0.5, 0.17), Vector3(158, 0, 0))
+	_cabeza_base(PIEL.lightened(0.12), Color(0.5, 0.45, 0.55), 16)
+	_t("cabeza", [[0.0, 0.13, 0.11, 0.05], [0.16, 0.16, 0.145, 0.035], [0.29, 0.135, 0.14, 0.015], [0.36, 0.05, 0.07, 0.03]], campera.darkened(0.2))
+	_t("cabeza", [[0.215, 0.135, 0.07, -0.085], [0.3, 0.1, 0.07, -0.05]], pelo)
+	for k in 4:
+		_t("cabeza", [[-0.08, 0.022, 0.022], [-0.04, 0.042, 0.038], [0.0, 0.024, 0.024]], pelo, 6, Vector3(0.13, 0.06 - 0.07 * k, -0.11))
+
+func _vestir_br() -> void:
+	var rojo := Color(0.8, 0.22, 0.2)
+	var blanco := Color(0.95, 0.94, 0.9)
+	var piel := Color(0.78, 0.55, 0.4)
+	var pelo := Color(0.16, 0.12, 0.13)
+	_miembros(0.12, 0.1, 0.096, 0.1, rojo, blanco, rojo, rojo, piel, 0.07, 0.085)
+	_t("cadera", [[-0.09, 0.175, 0.135], [0.08, 0.185, 0.145]], rojo)
+	_tronco(rojo)
+	_t("torso", [[0.0, 0.18, 0.14], [0.05, 0.188, 0.146]], blanco)
+	_c("torso", Vector3(0.4, 0.07, 0.03), Vector3(0, 0.36, -0.175), blanco, Vector3(-4, 0, 0))
+	_c("torso", Vector3(0.018, 0.4, 0.02), Vector3(0, 0.25, -0.178), Color(0.3, 0.1, 0.1), Vector3(-5, 0, 0))
+	for l in ["i", "d"]:
+		var s := -1.0 if l == "i" else 1.0
+		_c("brazo_" + l, Vector3(0.015, m.brazo, 0.05), Vector3(0.1 * s, -m.brazo * 0.45, 0), blanco)
+		_c("pierna_" + l, Vector3(0.015, m.muslo * 0.9, 0.05), Vector3(0.115 * s, -m.muslo * 0.5, 0), blanco)
+		_t("codo_" + l, [[-m.ante + 0.02, 0.085, 0.087], [-m.ante + 0.08, 0.098, 0.1]], blanco)
+	_cabeza_base(piel, pelo, 8)
+	for r in [[0, 0.3, 0.02, 0.115], [-0.1, 0.27, -0.03, 0.08], [0.1, 0.27, -0.03, 0.08], [-0.125, 0.2, 0.07, 0.085], [0.125, 0.2, 0.07, 0.085], [0, 0.29, -0.09, 0.075], [0, 0.18, 0.13, 0.1], [0, 0.29, 0.1, 0.09]]:
+		_t("cabeza", [[-r[3], r[3] * 0.4, r[3] * 0.4], [-r[3] * 0.4, r[3], r[3]], [r[3] * 0.4, r[3], r[3]], [r[3], r[3] * 0.4, r[3] * 0.4]], pelo, 7, Vector3(r[0], r[1], r[2]))
+	_c("cabeza", Vector3(0.07, 0.016, 0.02), Vector3(0.012, 0.062, -0.136), Color(0.35, 0.12, 0.12), Vector3(0, 0, 10))
+
 # C - Mora: figura delgada, campera larga con capucha, bufanda y trenza.
 func _vestir_c() -> void:
 	var tapado := Color(0.46, 0.2, 0.42)
@@ -196,7 +271,7 @@ func empunar(tipo: String) -> void:
 	if arma:
 		arma.queue_free()
 	arma = Modelo.arma(tipo, _b * 0.6)
-	if tipo == "bate":
+	if tipo in ["bate", "espada"]:
 		j.mano_d.add_child(arma)
 		arma.position.y = -0.06
 	else:
