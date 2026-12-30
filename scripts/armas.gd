@@ -3,7 +3,7 @@ class_name Armas
 # slot: 1 melee (piñas o un arma), 2 pistolas, 3 armas grandes. Se lleva una sola por slot.
 # mira: altura de la mira sobre la empuñadura, distancia al ojo y zoom (fov) al apuntar en primera persona.
 # cadencia = segundos entre disparos; dispersion en radianes.
-enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA }
+enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA }
 const CABEZA := 2.0 # cuánto se multiplica el daño de una bala en la cabeza
 const LISTA: Array[Dictionary] = [
 	{"nombre": "Piñas", "slot": 1, "sonido": "aire", "melee": true, "dano": 8, "alcance": 2.1},
@@ -13,5 +13,9 @@ const LISTA: Array[Dictionary] = [
 	{"nombre": "Rifle", "slot": 3, "modelo": "rifle", "sonido": "rifle", "melee": false, "dano": 16, "mira": 0.166, "ojo": 0.42, "fov": 48.0, "cadencia": 0.18, "alcance": 120.0, "empuje": 1.4, "cargador": 20, "reserva": 60, "recarga": 1.6, "dispersion": 0.008, "pos": Vector3(0.12, 0.3, -0.28), "apoyo": Vector3(0, 0.04, -0.36)},
 	{"nombre": "Espada", "slot": 1, "modelo": "espada", "sonido": "aire", "melee": true, "dano": 32, "alcance": 2.8},
 	{"nombre": "Escopeta", "slot": 3, "modelo": "escopeta", "sonido": "escopeta", "melee": false, "dano": 6, "perdigones": 8, "mira": 0.166, "ojo": 0.42, "fov": 55.0, "cadencia": 0.8, "alcance": 35.0, "empuje": 1.0, "cargador": 5, "reserva": 20, "recarga": 1.5, "dispersion": 0.065, "dispersion_mira": 0.048, "pos": Vector3(0.12, 0.27, -0.3), "apoyo": Vector3(0, 0.03, -0.42)},
-	{"nombre": "Bazooca", "slot": 3, "modelo": "bazooca", "sonido": "bazooca", "melee": false, "dano": 0, "misil": true, "mira": 0.29, "mira_x": -0.09, "ojo": 0.35, "fov": 58.0, "cadencia": 0.5, "alcance": 120.0, "empuje": 0.0, "cargador": 1, "reserva": 2, "recarga": 1.4, "dispersion": 0.045, "dispersion_mira": 0.02, "pos": Vector3(0.27, 0.42, -0.22), "apoyo": Vector3(0, -0.02, -0.3)},
+	{"nombre": "Bazooca", "slot": 3, "modelo": "bazooca", "sonido": "bazooca", "melee": false, "dano": 0, "misil": true, "mira": 0.29, "mira_x": -0.09, "ojo": 0.35, "fov": 58.0, "cadencia": 0.5, "alcance": 120.0, "empuje": 0.0, "cargador": 1, "reserva": 3, "recarga": 1.1, "dispersion": 0.045, "dispersion_mira": 0.02, "pos": Vector3(0.27, 0.42, -0.22), "apoyo": Vector3(0, -0.02, -0.3)},
+	# arranque: segundos que tarda en empezar a tirar. pesada: se camina más lento.
+	{"nombre": "Minigun", "slot": 3, "modelo": "minigun", "sonido": "minigun", "melee": false, "dano": 8, "mira": 0.24, "ojo": 0.45, "fov": 60.0, "cadencia": 0.06, "arranque": 0.35, "pesada": true, "alcance": 70.0, "empuje": 0.5, "cargador": 200, "reserva": 200, "recarga": 3.0, "dispersion": 0.032, "dispersion_mira": 0.02, "pos": Vector3(0.2, 0.12, -0.3), "apoyo": Vector3(0, 0.2, -0.2)},
+	{"nombre": "Lanzagranadas", "slot": 3, "modelo": "lanzagranadas", "sonido": "lanzagranadas", "melee": false, "dano": 0, "misil": true, "granada": true, "mira": 0.19, "ojo": 0.4, "fov": 58.0, "cadencia": 0.55, "alcance": 60.0, "empuje": 0.0, "cargador": 10, "reserva": 20, "recarga": 2.2, "dispersion": 0.02, "dispersion_mira": 0.008, "pos": Vector3(0.12, 0.28, -0.3), "apoyo": Vector3(0, -0.02, -0.34)},
+	{"nombre": "Hacha", "slot": 1, "modelo": "hacha", "sonido": "aire", "melee": true, "dano": 38, "alcance": 2.7},
 ]

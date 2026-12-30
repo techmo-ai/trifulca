@@ -215,6 +215,9 @@ func _reponer(p: Pieza) -> void:
 	p.vel = Vector3.ZERO
 	p.despierta = false
 	p.autor = null
+	p.vaiven = Vector2.ZERO
+	p.vel_vaiven = Vector2.ZERO
+	p.rotation = Vector3.ZERO
 	p.vuelve = 0.0
 	p.global_position = p.origen
 	p.vista = p.origen
@@ -227,7 +230,7 @@ func _reponer(p: Pieza) -> void:
 func _dibujar(p: Pieza) -> void:
 	var t := NADA
 	if not p.roto:
-		t = Transform3D(Basis.from_scale(p.tam), p.vista)
+		t = Transform3D(p.basis * Basis.from_scale(p.tam), p.vista)
 		if p.caido:
 			var g := minf(1.0, p.t_caida / 0.7)
 			var pie := p.origen + Vector3(0, -p.tam.y * 0.5, p.tam.z * 0.5 * p.caido)
@@ -249,6 +252,8 @@ func golpear(p: Pieza, dano: float, tipo: String, donde: Vector3, normal: Vector
 		if tipo == "explosion":
 			fuerza *= 2.0
 		empujar(p, Vector3(dir.x, 0.0, dir.z).normalized() * fuerza + Vector3.UP * (4.0 if liviano or tipo == "explosion" else 0.0))
+	if p.cable >= 0 and tipo != "melee" or p.tipo == T.CABLE:
+		_empujon(p, dir * (0.0035 * dano if tipo == "bala" else 0.012 * dano))
 	var real := dano * float(p.dato(tipo))
 	if real <= 0.0:
 		if tipo != "explosion":
@@ -267,6 +272,57 @@ func golpear(p: Pieza, dano: float, tipo: String, donde: Vector3, normal: Vector
 func empujar(p: Pieza, vel: Vector3) -> void:
 	p.vel += vel
 	p.despierta = true
+
+# --- Cargas colgadas: se hamacan como un péndulo. Todas las PCs calculan lo mismo a partir del mismo empujón ---
+
+func _empujon(p: Pieza, fuerza: Vector3) -> void:
+	if p.tipo == T.CABLE:
+		for o in piezas:
+			if o.cable == p.id:
+				p = o
+				break
+	if p.cable < 0:
+		return
+	var v := Vector2(fuerza.x, fuerza.z).limit_length(0.9)
+	balancear(p.id, v)
+	if partida.red.modo == Red.Modo.SERVIDOR:
+		partida.red.balanceo.rpc(p.id, v)
+
+func balancear(id: int, v: Vector2) -> void:
+	if id >= 0 and id < piezas.size() and piezas[id].cable >= 0:
+		piezas[id].vel_vaiven = (piezas[id].vel_vaiven + v).limit_length(1.3)
+
+func _hamacar(p: Pieza, delta: float) -> void:
+	var cable := piezas[p.cable]
+	var techo := cable.origen + Vector3.UP * cable.tam.y * 0.5
+	var largo := techo.y - p.origen.y
+	# El que está parado encima la inclina con su peso
+	var peso := Vector2.ZERO
+	for o in partida.peleadores:
+		var d := o.global_position - p.global_position
+		if o.vivo() and absf(d.y - p.tam.y * 0.5) < 0.4 and absf(d.x) < p.tam.x * 0.5 + 0.3 and absf(d.z) < p.tam.z * 0.5 + 0.3:
+			peso += Vector2(d.x, d.z) * 0.12
+	if peso == Vector2.ZERO and p.vel_vaiven.length() < 0.004 and p.vaiven.length() < 0.002:
+		if p.vaiven != Vector2.ZERO: # se quedó quieta
+			p.vaiven = Vector2.ZERO
+			p.vel_vaiven = Vector2.ZERO
+			_colocar_colgada(p, cable, techo, largo)
+		return
+	p.vel_vaiven += (peso - p.vaiven * 14.0 / largo) * delta
+	p.vel_vaiven *= exp(-0.45 * delta)
+	p.vaiven = (p.vaiven + p.vel_vaiven * delta).limit_length(0.5)
+	_colocar_colgada(p, cable, techo, largo)
+
+func _colocar_colgada(p: Pieza, cable: Pieza, techo: Vector3, largo: float) -> void:
+	var b := Basis.from_euler(Vector3(-p.vaiven.y, 0, p.vaiven.x))
+	p.basis = b
+	p.global_position = techo + b * Vector3.DOWN * largo
+	p.vista = p.global_position
+	cable.basis = b
+	cable.global_position = techo + b * Vector3.DOWN * cable.tam.y * 0.5
+	cable.vista = cable.global_position
+	_dibujar(p)
+	_dibujar(cable)
 
 func romper(p: Pieza, dir: Vector3) -> void:
 	if p.roto or p.caido:
@@ -289,6 +345,7 @@ func romper(p: Pieza, dir: Vector3) -> void:
 		if not o.roto and o.dato("mueve") and (o.cable == p.id or (o.cable < 0 and _apoyado(o, p))):
 			o.cable = -1 if o.cable == p.id else o.cable
 			o.autor = p.autor
+			o.vel = Vector3(o.vel_vaiven.x, 0, o.vel_vaiven.y) * 3.0
 			o.despierta = true
 
 func _apoyado(arriba: Pieza, abajo: Pieza) -> bool:
@@ -376,6 +433,11 @@ func _cambio_zonas() -> void:
 # --- Simulación del servidor ---
 
 func _physics_process(delta: float) -> void:
+	for p in piezas:
+		if p.cable >= 0 and not p.roto and not p.despierta and not piezas[p.cable].roto:
+			_hamacar(p, delta)
+		elif p.despierta and p.basis != Basis.IDENTITY: # se endereza mientras cae
+			p.basis = Basis.IDENTITY if p.basis.is_equal_approx(Basis.IDENTITY) else p.basis.slerp(Basis.IDENTITY, minf(1.0, 6.0 * delta))
 	if partida.red.es_cliente():
 		return
 	for c in _cola.duplicate():
@@ -451,6 +513,7 @@ func _mover(p: Pieza, delta: float) -> void:
 
 func _dormir(p: Pieza) -> void:
 	p.despierta = false
+	p.basis = Basis.IDENTITY
 	p.vel = Vector3.ZERO
 	p.vuelve = p.dato("vuelve") if p.global_position.distance_to(p.origen) > 0.6 else 0.0
 	if partida.red.modo == Red.Modo.SERVIDOR:
@@ -586,6 +649,11 @@ func desempaquetar(f: PackedFloat32Array) -> void:
 		p.vida = f[i + 6]
 		p.global_position = Vector3(f[i + 3], f[i + 4], f[i + 5])
 		p.vista = p.global_position
+		if p.cable >= 0 and p.global_position.y < p.origen.y - 1.0:
+			p.cable = -1
+		if p.cable >= 0 or p.tipo == T.CABLE: # colgada: arranca quieta
+			p.global_position = p.origen
+			p.vista = p.origen
 		if f[i + 1] > 0.5:
 			p.roto = true
 			p.forma.disabled = true
@@ -612,7 +680,11 @@ func mover_a(id: int, pos: Vector3, ya: bool) -> void:
 		return
 	var p := piezas[id]
 	p.global_position = pos
+	if p.cable >= 0 and not ya and pos.y < p.origen.y - 0.3: # se cortó el cable
+		p.cable = -1
 	p.despierta = not ya
+	if ya:
+		p.basis = Basis.IDENTITY
 
 # --- Lo que se ve y suena, igual en todas las PCs ---
 

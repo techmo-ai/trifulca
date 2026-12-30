@@ -38,6 +38,124 @@ func poner(yo, otro, lejos: float) -> void:
 	yo.proteccion = 0.0
 	otro.proteccion = 0.0
 
+# Trepar, combos, armas nuevas, equipos y cargas que se hamacan.
+func _pelea(m, yo, otro) -> void:
+	# Combos: tres golpes distintos y el último tira
+	for w in [Armas.BATE, Armas.ESPADA, Armas.HACHA]:
+		await poner(yo, otro, 1.6)
+		yo.recibir_arma(w, 0, 0)
+		yo.elegir_slot(1)
+		yo.atacar = true
+		var golpes := []
+		for i in 110:
+			if otro.vivo():
+				otro.vida = maxi(otro.vida, 60)
+			await cuadros(1)
+			if Peleador.COMBO.has(yo.estado) and (golpes.is_empty() or golpes[-1] != yo.estado):
+				golpes.append(yo.estado)
+				if golpes.size() == 3:
+					yo.atacar = false
+		revisar(golpes.size() == 3 and golpes[0] != golpes[2], "%s: combo de %d golpes distintos" % [Armas.LISTA[w].nombre, golpes.size()])
+		revisar(otro.vida < 100, "%s: pega (vida %d)" % [Armas.LISTA[w].nombre, otro.vida])
+	# Trepar
+	var pared := StaticBody3D.new()
+	var forma := CollisionShape3D.new()
+	forma.shape = BoxShape3D.new()
+	forma.shape.size = Vector3(6, 3, 4)
+	pared.add_child(forma)
+	m.add_child(pared)
+	pared.global_position = Vector3(1.5, 1.5, 5)
+	await poner(yo, otro, 22.0)
+	yo.mover = Vector2(0, 1)
+	await cuadros(30)
+	revisar(yo.global_position.y < 0.2, "sin saltar no trepa")
+	yo.saltar = true
+	var trepo := false
+	for i in 90:
+		await cuadros(1)
+		trepo = trepo or yo.estado == Peleador.E.TREPAR
+	yo.mover = Vector2.ZERO
+	await cuadros(10)
+	revisar(trepo and yo.global_position.y > 2.9 and yo.is_on_floor(), "con un salto llega al borde de 3 m y se sube (y %.2f)" % yo.global_position.y)
+	forma.shape.size.y = 6.0
+	pared.global_position.y = 3.0
+	await poner(yo, otro, 22.0)
+	yo.mover = Vector2(0, 1)
+	yo.saltar = true
+	await cuadros(90)
+	revisar(yo.global_position.y < 0.2, "a 6 m no llega")
+	yo.mover = Vector2.ZERO
+	pared.free()
+	# Minigun
+	await poner(yo, otro, 7.0)
+	yo.recibir_arma(Armas.MINIGUN, 200, 200, true)
+	yo.punto_mira = otro.pecho()
+	yo.atacar = true
+	await cuadros(10)
+	revisar(yo.balas[Armas.MINIGUN] == 200, "la minigun primero gira")
+	for i in 80:
+		yo.punto_mira = otro.pecho()
+		await cuadros(1)
+	yo.atacar = false
+	revisar(yo.balas[Armas.MINIGUN] < 190 and otro.vida < 100, "y después escupe balas (quedan %d, vida %d)" % [yo.balas[Armas.MINIGUN], otro.vida])
+	# Lanzagranadas
+	await poner(yo, otro, 10.0)
+	yo.recibir_arma(Armas.LANZAGRANADAS, 10, 20, true)
+	await cuadros(20)
+	yo.punto_mira = otro.pecho() + Vector3.UP * 0.4
+	yo.atacar = true
+	await cuadros(1)
+	yo.atacar = false
+	var alto := 0.0
+	for i in 90:
+		await cuadros(1)
+		for g in m.misiles.lista:
+			alto = maxf(alto, g.pos.y)
+	revisar(m.misiles.lista.is_empty() and otro.vida < 60 and yo.balas[Armas.LANZAGRANADAS] == 9, "la granada vuela en curva y explota (vida %d, altura %.1f)" % [otro.vida, alto])
+	# Equipos
+	m.con_equipos = true
+	yo.equipo = 1
+	otro.equipo = 1
+	await poner(yo, otro, 1.6)
+	revisar(not otro.danar(30, Vector3.ZERO, yo) and otro.vida == 100, "a un compañero no se lo lastima")
+	otro.equipo = 2
+	revisar(otro.danar(30, Vector3.ZERO, yo) and otro.vida == 70, "a un rival sí")
+	var bajas_antes: int = m.puntos(1)
+	otro.danar(500, Vector3.ZERO, yo)
+	revisar(m.puntos(1) == bajas_antes + 1, "la kill suma para el equipo")
+	m.con_equipos = false
+	# Carga que se hamaca
+	var R = m.rompibles
+	m.poner_mapa(4)
+	await cuadros(5)
+	var carga: Pieza = R.piezas.filter(func(p): return p.cable >= 0)[0]
+	R.golpear(carga, 20, "bala", carga.global_position, Vector3.BACK, Vector3.RIGHT, yo)
+	var lejos := 0.0
+	for i in 60:
+		await cuadros(1)
+		lejos = maxf(lejos, absf(carga.global_position.x - carga.origen.x))
+	revisar(lejos > 0.03 and lejos < 1.5 and not carga.despierta, "un tiro hace hamacar la carga (%.2f m)" % lejos)
+	m.explotar(carga.global_position + Vector3(2.5, 0, 0), Misiles.RADIO, Misiles.DANO, yo)
+	lejos = 0.0
+	for i in 60:
+		await cuadros(1)
+		lejos = maxf(lejos, absf(carga.global_position.x - carga.origen.x))
+	revisar(lejos > 0.4, "una explosión, mucho más (%.2f m)" % lejos)
+	# Diez a la vez
+	m.elegir_mapa(0)
+	var tenia: int = m.cantidad_bots
+	m.cantidad_bots = 9
+	m.repartir()
+	m.reiniciar()
+	await cuadros(30)
+	revisar(m.peleadores.filter(func(p): return p.vivo() and p.is_on_floor()).size() == 10, "entran 10 peleadores")
+	var estilos := {}
+	for p in m.peleadores:
+		estilos[p.estilo] = true
+	revisar(estilos.size() == 10, "cada uno con un personaje distinto")
+	m.cantidad_bots = tenia
+	m.repartir()
+
 func _initialize() -> void:
 	_correr()
 
@@ -184,7 +302,7 @@ func _correr() -> void:
 		await cuadros(1)
 		tics += 1
 	revisar(not otro.vivo() and yo.bajas == antes + 1 and m.misiles.lista.is_empty(), "al explotar muere y la kill es de quien disparó")
-	revisar(yo.balas[Armas.BAZOOCA] == 1 and yo.reservas[Armas.BAZOOCA] == 1, "la bazooca se recarga sola: quedan 2 misiles")
+	revisar(yo.balas[Armas.BAZOOCA] == 1 and yo.reservas[Armas.BAZOOCA] == 1, "la bazooca se recarga sola")
 	# Venganza: el que va arriba vuelve contra quien le disparó
 	await poner(yo, otro, 8.0)
 	antes = otro.bajas
@@ -379,7 +497,9 @@ func _correr() -> void:
 		await cuadros(1)
 		m.jugador._cuidar_balas()
 		yo.atacar = i < 5
-	revisar(yo.arma == Armas.PUNOS, "sin balas pasa sola a lo que quede")
+	revisar(yo.arma == Armas.PUNOS and yo.slots[2] < 0, "sin una sola bala, el arma se va del inventario")
+	yo.recibir_arma(Armas.PISTOLA, 0, 0)
+	yo.elegir_slot(1)
 	m.objetos._agregar(Objetos.MUNICION, yo.global_position, yo.global_position, 0, 0, -1)
 	await cuadros(40)
 	revisar(yo.reservas[Armas.PISTOLA] == 48, "la caja de munición llena la reserva")
@@ -572,6 +692,7 @@ func _correr() -> void:
 	m.auto._vuelve = 0.0
 	await cuadros(2)
 	revisar(m.auto.visible and m.auto.vida == 300, "el auto vuelve")
+	await _pelea(m, yo, otro)
 	# Combate automático entre los 4
 	m.prueba.duracion = 25.0
 	m._empezar_prueba()

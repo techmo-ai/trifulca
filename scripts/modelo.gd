@@ -150,6 +150,46 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 			for y in [0.26, 0.32]:
 				caja(n, Vector3(0.063, 0.007, 0.012), Vector3(-0.09, y, -0.235), goma)
 			caja(n, Vector3(0.008, 0.1, 0.012), Vector3(-0.09, 0.24, -0.5), Color(1, 0.55, 0.1))
+		"minigun":
+			caja(n, Vector3(0.05, 0.15, 0.07), Vector3(0, -0.02, 0.04), goma, Vector3(-10, 0, 0), borde)
+			caja(n, Vector3(0.15, 0.16, 0.34), Vector3(0, 0.1, -0.02), Color(0.34, 0.38, 0.3), Vector3.ZERO, borde)
+			tubo(n, 0.1, 0.1, -0.26, -0.18, 0.1, metal, 10, borde)
+			for k in 6:
+				var g := TAU * k / 6.0
+				tubo(n, 0.02, 0.02, -0.86, -0.24, 0.1 + cos(g) * 0.062, claro, 6).position.x = sin(g) * 0.062
+			for z in [-0.5, -0.82]:
+				tubo(n, 0.09, 0.09, z - 0.018, z + 0.018, 0.1, metal, 10, borde)
+			caja(n, Vector3(0.12, 0.17, 0.2), Vector3(-0.13, 0.02, 0.0), Color(0.42, 0.47, 0.3), Vector3.ZERO, borde)
+			for k in 3:
+				caja(n, Vector3(0.05, 0.03, 0.05), Vector3(-0.09, 0.14, -0.05 + k * 0.05), Color(0.95, 0.72, 0.2))
+			caja(n, Vector3(0.03, 0.03, 0.2), Vector3(0, 0.24, -0.12), goma, Vector3.ZERO, borde)
+			for z in [-0.2, -0.04]:
+				caja(n, Vector3(0.03, 0.07, 0.03), Vector3(0, 0.2, z), goma)
+		"lanzagranadas":
+			caja(n, Vector3(0.05, 0.14, 0.07), Vector3(0, -0.03, 0.02), goma, Vector3(-16, 0, 0), borde)
+			caja(n, Vector3(0.07, 0.09, 0.2), Vector3(0, 0.07, 0.0), metal, Vector3.ZERO, borde)
+			tubo(n, 0.095, 0.095, -0.27, -0.08, 0.07, Color(0.36, 0.42, 0.26), 6, borde)
+			for k in 6:
+				var g := TAU * k / 6.0
+				tubo(n, 0.024, 0.024, -0.278, -0.268, 0.07 + cos(g) * 0.058, goma, 6).position.x = sin(g) * 0.058
+			tubo(n, 0.046, 0.046, -0.58, -0.26, 0.11, metal, 8, borde)
+			tubo(n, 0.054, 0.054, -0.62, -0.56, 0.11, Color(0.92, 0.55, 0.15), 8, borde)
+			caja(n, Vector3(0.045, 0.14, 0.05), Vector3(0, -0.02, -0.34), goma, Vector3(6, 0, 0), borde)
+			caja(n, Vector3(0.045, 0.1, 0.22), Vector3(0, 0.05, 0.2), goma, Vector3.ZERO, borde)
+			for x in [-0.018, 0.018]:
+				caja(n, Vector3(0.011, 0.04, 0.03), Vector3(x, 0.175, -0.05), goma)
+			caja(n, Vector3(0.01, 0.036, 0.012), Vector3(0, 0.172, -0.55), Color(1, 0.55, 0.1))
+		"granada":
+			poner(n, torno([[-0.1, 0.05, 0.05], [0.02, 0.065, 0.065], [0.09, 0.045, 0.045], [0.13, 0.01, 0.01]], 8), Vector3.ZERO, Color(0.36, 0.42, 0.26), Vector3(-90, 0, 0), borde)
+			tubo(n, 0.068, 0.068, -0.04, 0.0, 0.0, Color(0.95, 0.75, 0.2))
+		"hacha":
+			tubo(n, 0.024, 0.024, -0.72, 0.16, 0.0, madera.lightened(0.1), 7, borde)
+			for z in [0.1, 0.04, -0.02]:
+				tubo(n, 0.029, 0.029, z - 0.02, z + 0.02, 0.0, goma)
+			caja(n, Vector3(0.05, 0.13, 0.11), Vector3(0, 0, -0.66), Color(0.78, 0.16, 0.13), Vector3.ZERO, borde)
+			caja(n, Vector3(0.036, 0.09, 0.16), Vector3(0, -0.1, -0.66), Color(0.78, 0.16, 0.13), Vector3.ZERO, borde)
+			caja(n, Vector3(0.018, 0.05, 0.22), Vector3(0, -0.165, -0.66), claro.lightened(0.3), Vector3.ZERO, borde)
+			caja(n, Vector3(0.03, 0.12, 0.035), Vector3(0, 0.11, -0.66), claro, Vector3.ZERO, borde)
 		"misil":
 			poner(n, torno([[-0.28, 0.05, 0.05], [0.0, 0.07, 0.07], [0.12, 0.07, 0.07], [0.27, 0.015, 0.015]], 8), Vector3.ZERO, Color(0.85, 0.24, 0.2), Vector3(-90, 0, 0), borde)
 			tubo(n, 0.074, 0.074, -0.06, -0.01, 0.0, Color(0.96, 0.93, 0.85))

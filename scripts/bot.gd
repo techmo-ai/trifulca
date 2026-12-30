@@ -64,6 +64,8 @@ func _physics_process(delta: float) -> void:
 		_caminar_a(_objetivo.global_position, delta)
 		return
 	p.punto_mira = _objetivo.pecho() + _punteria * d.length()
+	if p.arma == Armas.LANZAGRANADAS: # tira por arriba, para que la curva llegue
+		p.punto_mira.y += plano * plano * Misiles.GRANADA_CAE / (2.0 * Misiles.GRANADA_VEL * Misiles.GRANADA_VEL) - plano * 2.0 / Misiles.GRANADA_VEL - 0.5
 	p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 9.0 * delta))
 	p.inclinacion = atan2(d.y, plano)
 	var listo: bool = _viendo > n.reaccion and atacando != null
@@ -88,7 +90,7 @@ func _physics_process(delta: float) -> void:
 func _cercano() -> Peleador:
 	var mejor: Peleador = null
 	for o in p.partida.peleadores:
-		if o != p and o.vivo() and (mejor == null or p.global_position.distance_to(o.global_position) < p.global_position.distance_to(mejor.global_position)):
+		if o != p and o.vivo() and not p.aliado(o) and (mejor == null or p.global_position.distance_to(o.global_position) < p.global_position.distance_to(mejor.global_position)):
 			mejor = o
 	return mejor
 
@@ -173,7 +175,7 @@ func _decidir(n: Dictionary) -> void:
 	_objetivo = null
 	var mejor := INF
 	for o in p.partida.peleadores:
-		if o == p or not o.vivo():
+		if o == p or not o.vivo() or p.aliado(o):
 			continue
 		var costo := p.global_position.distance_to(o.global_position) + 7.0 * p.partida.atacantes(o, self)
 		if costo < mejor:
@@ -185,7 +187,7 @@ func _decidir(n: Dictionary) -> void:
 	for s in [3, 2]:
 		var w := p.slots[s]
 		# La bazooca de cerca lo vuela a él; la escopeta de lejos no sirve.
-		if (w == Armas.BAZOOCA and dist < 7.0) or (w == Armas.ESCOPETA and dist > 18.0 and p.slots[2] >= 0):
+		if (w == Armas.BAZOOCA and dist < 7.0) or (w == Armas.LANZAGRANADAS and (dist < 6.0 or dist > 24.0)) or (w == Armas.ESCOPETA and dist > 18.0 and p.slots[2] >= 0):
 			continue
 		if w >= 0 and p.balas[w] + p.reservas[w] > 0:
 			con_balas = s

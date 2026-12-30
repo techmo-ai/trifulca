@@ -4,12 +4,12 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 6
+const PROTOCOLO := 7
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 22
 const POR_AUTO := 11
-const POR_MISIL := 7
+const POR_MISIL := 8
 const TIRON := 2.5 # error en metros a partir del cual se corrige de golpe
 enum Modo { LOCAL, SERVIDOR, CLIENTE }
 
@@ -43,7 +43,7 @@ var _espera_conexion := 0.0
 func _ready() -> void:
 	process_physics_priority = -10 # antes que los peleadores
 	multiplayer.peer_disconnected.connect(_se_fue)
-	multiplayer.connected_to_server.connect(func(): saludar.rpc_id(1, PROTOCOLO, _nombre))
+	multiplayer.connected_to_server.connect(func(): saludar.rpc_id(1, PROTOCOLO, _nombre, partida.plantel[0].estilo))
 	multiplayer.connection_failed.connect(func(): salir("No se pudo conectar. Revisa la dirección y que el servidor esté abierto."))
 	multiplayer.server_disconnected.connect(func(): salir("Se cortó la conexión con el servidor."))
 
@@ -68,7 +68,7 @@ func limpiar_nombre(n: String) -> String:
 func crear(nombre: String, solo_servidor := false, puerto := PUERTO) -> String:
 	salir()
 	var par := ENetMultiplayerPeer.new()
-	if par.create_server(puerto, 8) != OK:
+	if par.create_server(puerto, Partida.LUGARES) != OK:
 		return "No se pudo abrir el puerto UDP %d. ¿Ya hay otro servidor abierto?" % puerto
 	multiplayer.multiplayer_peer = par
 	modo = Modo.SERVIDOR
@@ -123,7 +123,7 @@ func salir(motivo := "") -> void:
 # --- Entrada de jugadores ---
 
 @rpc("any_peer", "reliable")
-func saludar(protocolo: int, nombre: String) -> void:
+func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if modo != Modo.SERVIDOR or _lugar_de.has(id):
 		return
@@ -143,6 +143,7 @@ func saludar(protocolo: int, nombre: String) -> void:
 	if p.auto:
 		p.auto.bajar()
 	p.nombre = limpiar_nombre(nombre)
+	p.poner_estilo(estilo)
 	p.externo = true
 	p.bajas = 0
 	p.soltar_ordenes()
@@ -152,7 +153,7 @@ func saludar(protocolo: int, nombre: String) -> void:
 	bienvenida.rpc_id(id, lugar, partida.numero_mapa)
 	rompibles.rpc_id(id, partida.rompibles.empaquetar(), partida.rompibles.empaquetar_zonas())
 	objetos.rpc_id(id, partida.objetos.empaquetar())
-	_mandar_nombres()
+	mandar_plantel()
 	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
 	print("Entró %s (lugar %d)" % [p.nombre, lugar])
 
@@ -175,16 +176,33 @@ func _se_fue(id: int) -> void:
 		p.auto.bajar()
 	p.externo = false
 	p.soltar_ordenes()
-	p.nombre = Partida.DATOS[i][0] if i > 0 else "Rulo"
+	partida.vestir(i)
 	partida.repartir()
 	partida.pausar_bots(false)
-	_mandar_nombres()
+	mandar_plantel()
 
-func _mandar_nombres() -> void:
-	var lista := PackedStringArray()
+# Quién es quién: nombre, personaje y equipo de cada lugar.
+func mandar_plantel() -> void:
+	if modo != Modo.SERVIDOR:
+		return
+	var nombres := PackedStringArray()
+	var estilos := PackedStringArray()
+	var equipos := PackedByteArray()
 	for p in partida.peleadores:
-		lista.append(p.nombre)
-	nombres.rpc(lista)
+		nombres.append(p.nombre)
+		estilos.append(p.estilo)
+		equipos.append(p.equipo)
+	plantel.rpc(nombres, estilos, equipos, partida.con_equipos)
+
+@rpc("any_peer", "reliable")
+func pedir_cambio(estilo: String, equipo: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if modo != Modo.SERVIDOR or not _lugar_de.has(id):
+		return
+	var p := partida.peleadores[_lugar_de[id]]
+	p.poner_estilo(estilo)
+	p.equipo = clampi(equipo, 1, 2)
+	mandar_plantel()
 
 @rpc("authority", "reliable")
 func rechazo(motivo: String) -> void:
@@ -213,9 +231,16 @@ func bienvenida(lugar: int, numero: int) -> void:
 	partida.jugar()
 
 @rpc("authority", "reliable")
-func nombres(lista: PackedStringArray) -> void:
-	for i in mini(lista.size(), partida.peleadores.size()):
-		partida.peleadores[i].nombre = lista[i]
+func plantel(nombres: PackedStringArray, estilos: PackedStringArray, equipos: PackedByteArray, por_equipos: bool) -> void:
+	if modo != Modo.CLIENTE or estilos.size() != nombres.size() or equipos.size() != nombres.size():
+		return
+	partida.con_equipos = por_equipos
+	for i in mini(nombres.size(), partida.peleadores.size()):
+		var p := partida.peleadores[i]
+		p.nombre = nombres[i]
+		p.poner_estilo(estilos[i])
+		p.equipo = clampi(equipos[i], 1, 2)
+	partida.hud.ver_plantel()
 
 @rpc("authority", "reliable")
 func aviso(texto: String, segundos: float) -> void:
@@ -297,6 +322,10 @@ func mueven(f: PackedFloat32Array) -> void:
 @rpc("authority", "reliable")
 func quieta(id: int, pos: Vector3) -> void:
 	partida.rompibles.mover_a(id, pos, true)
+
+@rpc("authority", "unreliable")
+func balanceo(id: int, golpe_: Vector2) -> void:
+	partida.rompibles.balancear(id, golpe_)
 
 @rpc("authority", "reliable")
 func zonas(f: PackedFloat32Array) -> void:
@@ -445,7 +474,7 @@ func _mandar_foto() -> void:
 	for p in partida.peleadores:
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 10 + (p.slots[3] + 1) * 100, p.rumbo, int(p.agachado) + p.muerte * 2])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2])
 	var a := partida.auto
 	var x := a.global_position
 	var q := a.global_basis.get_rotation_quaternion()
@@ -555,8 +584,8 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) ->
 func _aplicar_slots(p: Peleador, codigo: int, propio: bool) -> void:
 	var pinas := p.arma == Armas.PUNOS
 	for s in [1, 2, 3]:
-		var n := codigo % 10 - 1
-		codigo /= 10
+		var n := codigo % 16 - 1
+		codigo /= 16
 		if n >= Armas.LISTA.size() or p.slots[s] == n:
 			continue
 		p.slots[s] = n
@@ -604,7 +633,7 @@ func _process(delta: float) -> void:
 		for v in range(fijo, a.f.size(), POR_MISIL):
 			if a.f[v] == b.f[n]:
 				pos = Vector3(a.f[v + 1], a.f[v + 2], a.f[v + 3]).lerp(pos, k)
-		misiles.append({"pos": pos, "dir": Vector3(b.f[n + 4], b.f[n + 5], b.f[n + 6])})
+		misiles.append({"pos": pos, "dir": Vector3(b.f[n + 4], b.f[n + 5], b.f[n + 6]), "granada": b.f[n + 7] > 0.5})
 	partida.misiles.ver(misiles, delta)
 
 func _mezclar(a: PackedFloat32Array, b: PackedFloat32Array, n: int, k: float) -> Vector3:

@@ -1,11 +1,16 @@
 class_name Partida
 extends Node3D
-# Reglas: todos contra todos, 4 peleadores, 5 minutos o 20 kills.
+# Reglas: hasta 10 peleadores, todos contra todos o azules contra rojos, 5 minutos o una cantidad de kills.
 const META_BAJAS := 20
+const META_EQUIPO := 30
+const LUGARES := 10
+const COLORES: Array[Color] = [Color.WHITE, Color(0.25, 0.55, 1.0), Color(1.0, 0.28, 0.22)]
 const DURACION := 300.0
-const DATOS := [["Vos", "BR"], ["Chispa", "B"], ["Tuerca", "BT"], ["Mora", "BM"]]
+const PERSONAJES := {"BR": "Rulo", "P8": "Carcajada", "P3": "Cero", "P5": "Fierro", "P1": "Tano", "P2": "Yuri", "P4": "Bruno", "P6": "Vito", "P7": "Nico", "B": "Chispa", "BT": "Tuerca", "BM": "Mora"}
 const OPCIONES := "user://opciones.cfg"
 var cantidad_bots := 3
+var con_equipos := false
+var plantel: Array[Dictionary] = [] # lo elegido en esta PC para cada lugar: estilo y equipo
 var dificultad := 0
 var mapa_elegido := -1 # -1: cambia en cada ronda
 var con_sombras := true
@@ -29,6 +34,8 @@ var tiempo := DURACION
 var terminada := false
 var _reinicio := 0.0
 var _bots: Array[Bot] = []
+var _insignias: MultiMesh
+var _nodo_insignias: MultiMeshInstance3D
 
 func _ready() -> void:
 	_leer_opciones()
@@ -54,11 +61,12 @@ func _ready() -> void:
 	misiles = Misiles.new()
 	misiles.partida = self
 	add_child(misiles)
-	for d in DATOS:
+	for d in plantel:
 		var p := Peleador.new()
 		p.partida = self
-		p.nombre = d[0]
-		p.estilo = d[1]
+		p.estilo = d.estilo
+		p.equipo = d.equipo
+		p.nombre = PERSONAJES[d.estilo]
 		add_child(p)
 		peleadores.append(p)
 		var b := Bot.new()
@@ -66,6 +74,8 @@ func _ready() -> void:
 		add_child(b)
 		_bots.append(b)
 	local = peleadores[0]
+	local.nombre = "Vos"
+	_armar_insignias()
 	sonidos = Sonidos.new()
 	sonidos.partida = self
 	add_child(sonidos)
@@ -96,9 +106,71 @@ func pausar_bots(si: bool) -> void:
 
 func nombres_iniciales() -> void:
 	for i in peleadores.size():
-		peleadores[i].nombre = DATOS[i][0]
-	if red.dedicado:
-		peleadores[0].nombre = "Rulo"
+		vestir(i)
+	if not red.dedicado:
+		peleadores[0].nombre = "Vos"
+
+# Pone en ese lugar el personaje y el equipo elegidos en esta PC.
+func vestir(i: int) -> void:
+	var p := peleadores[i]
+	p.poner_estilo(plantel[i].estilo)
+	p.equipo = plantel[i].equipo
+	p.nombre = PERSONAJES[p.estilo]
+
+# Pasa al siguiente personaje que no esté usando otro.
+func otro_personaje(i: int, paso := 1) -> String:
+	var todos := PERSONAJES.keys()
+	var k := todos.find(peleadores[i].estilo)
+	for n in todos.size():
+		k = posmod(k + paso, todos.size())
+		if not peleadores.any(func(p): return p != peleadores[i] and p.estilo == todos[k]):
+			break
+	return todos[k]
+
+# Cambios hechos en el menú. En línea, cada uno elige su personaje y quien hace de servidor, los equipos y los bots.
+func cambiar_lugar(i: int, estilo: String, equipo: int) -> void:
+	var p := peleadores[i]
+	if red.es_cliente():
+		if p == local:
+			plantel[0].estilo = estilo
+			red.pedir_cambio.rpc_id(1, estilo, equipo)
+		return
+	p.equipo = equipo
+	plantel[i].equipo = equipo
+	if not p.externo:
+		p.poner_estilo(estilo)
+		plantel[i].estilo = estilo
+		if not es_persona(p):
+			p.nombre = PERSONAJES[estilo]
+	red.mandar_plantel()
+
+func poner_equipos(si: bool) -> void:
+	con_equipos = si
+	red.mandar_plantel()
+
+# Rombos sobre las cabezas: una sola orden de dibujo para todos.
+func _armar_insignias() -> void:
+	_insignias = MultiMesh.new()
+	_insignias.transform_format = MultiMesh.TRANSFORM_3D
+	_insignias.use_colors = true
+	_insignias.mesh = Modelo.torno([[0.0, 0.01, 0.01], [0.2, 0.13, 0.13], [0.24, 0.06, 0.06]], 4)
+	_insignias.instance_count = LUGARES
+	_nodo_insignias = MultiMeshInstance3D.new()
+	_nodo_insignias.multimesh = _insignias
+	_nodo_insignias.material_override = Rompibles._material_charco()
+	_nodo_insignias.custom_aabb = AABB(Vector3(-300, -50, -300), Vector3(600, 300, 600))
+	_nodo_insignias.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_nodo_insignias)
+
+func _ver_insignias() -> void:
+	_nodo_insignias.visible = con_equipos
+	if not con_equipos:
+		return
+	for i in peleadores.size():
+		var p := peleadores[i]
+		var se_ve := p != local and p.equipo > 0 and p.vivo() and p.is_visible_in_tree()
+		_insignias.set_instance_transform(i, Transform3D(Basis.IDENTITY, p.global_position + Vector3.UP * (p.alto() + 0.3)) if se_ve else Rompibles.NADA)
+		_insignias.set_instance_color(i, COLORES[p.equipo])
 
 func elegir_local(i: int) -> void:
 	local.primera = false
@@ -115,9 +187,19 @@ func _pc_rapida() -> bool:
 
 func _leer_opciones() -> void:
 	con_sombras = _pc_rapida()
+	for i in LUGARES:
+		plantel.append({"estilo": PERSONAJES.keys()[i], "equipo": 1 + i % 2})
 	var c := ConfigFile.new()
 	if c.load(OPCIONES) == OK:
-		cantidad_bots = clampi(int(c.get_value("juego", "bots", 3)), 0, 3)
+		cantidad_bots = clampi(int(c.get_value("juego", "bots", 3)), 0, LUGARES - 1)
+		con_equipos = bool(c.get_value("juego", "equipos", false))
+		var usados := []
+		for i in LUGARES:
+			var e := str(c.get_value("plantel", "estilo%d" % i, plantel[i].estilo))
+			if PERSONAJES.has(e) and not usados.has(e):
+				plantel[i].estilo = e
+			usados.append(plantel[i].estilo)
+			plantel[i].equipo = clampi(int(c.get_value("plantel", "equipo%d" % i, plantel[i].equipo)), 1, 2)
 		dificultad = clampi(int(c.get_value("juego", "dificultad", 0)), 0, 2)
 		mapa_elegido = clampi(int(c.get_value("juego", "mapa", -1)), -1, Mapa.LISTA.size() - 1)
 		con_sombras = bool(c.get_value("juego", "sombras", _pc_rapida()))
@@ -127,6 +209,10 @@ func guardar_opciones() -> void:
 	var c := ConfigFile.new()
 	c.set_value("juego", "bots", cantidad_bots)
 	c.set_value("juego", "dificultad", dificultad)
+	c.set_value("juego", "equipos", con_equipos)
+	for i in LUGARES:
+		c.set_value("plantel", "estilo%d" % i, plantel[i].estilo)
+		c.set_value("plantel", "equipo%d" % i, plantel[i].equipo)
 	c.set_value("juego", "mapa", mapa_elegido)
 	c.set_value("juego", "sombras", con_sombras)
 	c.set_value("juego", "borde", Modelo.borde_activo)
@@ -170,7 +256,7 @@ func poner_sombras(si: bool) -> void:
 func repartir() -> void:
 	if red.es_cliente():
 		return
-	var quedan := 4 if prueba.activa else cantidad_bots
+	var quedan := maxi(4, cantidad_bots + 1) if prueba.activa else cantidad_bots
 	for i in peleadores.size():
 		var si := red.es_humano(i)
 		if not si and quedan > 0:
@@ -297,8 +383,9 @@ func reiniciar() -> void:
 	for i in peleadores.size():
 		peleadores[i].bajas = 0
 		peleadores[i].muertes = 0
-		peleadores[i].aparecer(mapa.apariciones[i])
-		var hacia := mapa.centro - mapa.apariciones[i]
+		var donde := mapa.apariciones[i % mapa.apariciones.size()]
+		peleadores[i].aparecer(donde + Vector3(0.9, 0, 0) * floorf(i / float(mapa.apariciones.size())))
+		var hacia := mapa.centro - donde
 		peleadores[i].giro = atan2(-hacia.x, -hacia.z)
 		peleadores[i].inclinacion = 0.0
 
@@ -308,7 +395,7 @@ func mejor_aparicion(quien: Peleador) -> Vector3:
 	for punto in mapa.apariciones:
 		var cerca := INF
 		for o in peleadores:
-			if o != quien and o.vivo() and o.visible:
+			if o != quien and o.vivo() and o.visible and not o.aliado(quien):
 				cerca = minf(cerca, punto.distance_to(o.global_position))
 		if cerca > record:
 			record = cerca
@@ -324,12 +411,24 @@ func anotar_baja(autor: Peleador, victima: Peleador) -> void:
 	sonidos.baja(autor, victima)
 	if red.modo == Red.Modo.SERVIDOR:
 		red.baja.rpc(peleadores.find(autor), peleadores.find(victima))
-	if autor and autor.bajas >= META_BAJAS and not prueba.activa:
+	if autor and (puntos(autor.equipo) >= META_EQUIPO if con_equipos else autor.bajas >= META_BAJAS) and not prueba.activa:
 		_terminar()
+
+func puntos(equipo: int) -> int:
+	var n := 0
+	for p in peleadores:
+		if p.activo and p.equipo == equipo:
+			n += p.bajas
+	return n
 
 func _terminar() -> void:
 	terminada = true
 	_reinicio = 6.0
+	if con_equipos:
+		var a := puntos(1)
+		var r := puntos(2)
+		avisar(("Empate %d a %d" % [a, r] if a == r else "Ganó el equipo %s %d a %d" % ["azul" if a > r else "rojo", maxi(a, r), mini(a, r)]) + ". Nueva ronda en 6 s", 6.0)
+		return
 	var g := peleadores[0]
 	for p in peleadores:
 		if p.bajas > g.bajas:
@@ -337,6 +436,7 @@ func _terminar() -> void:
 	avisar("Ganó %s con %d kills. Nueva ronda en 6 s" % [g.nombre, g.bajas], 6.0)
 
 func _process(delta: float) -> void:
+	_ver_insignias()
 	if red.es_cliente():
 		return
 	if terminada:
