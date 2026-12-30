@@ -161,6 +161,51 @@ def fabrica():  # martillos
             for q, d in [(0, 24), (1, 27), (2, 25), (3, 22)]: t.nota(c * 4 + q, b + d + 12, 0.9, "sierra", 0.12, caida=0.4, corte=2400, vib=1.0)
     return t.x
 
+def pueblo():  # caja de música desafinada, viento y latidos
+    t = Tema(60 / 96, 64)
+    for c, b in enumerate([38, 38, 34, 33] * 4):
+        t.bombo(c * 4, 0.7); t.bombo(c * 4 + 0.5, 0.45)
+        for k in range(8):
+            if k != 3: t.nota(c * 4 + k / 2, b + (0 if k % 4 else 12), 0.45, "tri", 0.34, caida=0.16, corte=600)
+        t.nota(c * 4, b + 24, 4.0, "sierra", 0.05, ataque=0.8, caida=3.0, sost=0.7, corte=900, vib=1.5)
+        t.nota(c * 4, b + 30, 4.0, "sierra", 0.035, ataque=1.0, caida=3.0, sost=0.7, corte=900, vib=2.0)
+        if c >= 4:
+            for k in (1, 3): t.caja(c * 4 + k, 0.3)
+            for k in range(8): t.plato(c * 4 + k / 2, 0.06)
+    for k, n in enumerate([86, 84, 81, 77, 80, 81, 74, 0, 86, 89, 84, 80, 81, 77, 73, 74] * 2):
+        if n: t.nota(k * 2, n + (0.18 if k % 3 == 1 else 0), 1.6, "seno", 0.13, ataque=0.002, caida=0.4, vib=0.6)
+    return t.x
+
+def mar():  # marcha marinera
+    t = Tema(60 / 152, 48)
+    for c, b in enumerate([38, 38, 41, 36, 38, 38, 45, 45, 43, 41, 36, 38, 34, 36, 38, 38]):
+        t.bombo(c * 3, 0.9); t.bombo(c * 3 + 1.5, 0.4)
+        for k in (1, 2): t.caja(c * 3 + k, 0.32)
+        for k in range(6): t.plato(c * 3 + k / 2, 0.08 if k % 2 else 0.12)
+        t.nota(c * 3, b, 1.3, "sierra", 0.4, caida=0.5, corte=700)
+        t.nota(c * 3 + 2, b + 7, 0.8, "sierra", 0.28, caida=0.3, corte=700)
+        for k in (1, 2):
+            for a in (24, 31): t.nota(c * 3 + k, b + a, 0.5, "cuad", 0.07, caida=0.12, corte=2200)
+    linea = [(0, 62), (1, 65), (2, 69), (3, 74), (5, 72), (6, 69), (8, 65), (9, 64), (10, 67), (11, 72), (12, 74), (14, 72), (15, 69), (18, 76), (20, 73), (21, 69), (24, 70), (26, 74), (27, 72), (29, 69), (30, 67), (32, 64), (33, 65), (36, 62), (37, 65), (38, 70), (39, 72), (41, 67), (42, 74), (44, 69), (45, 62)]
+    for q, n in linea:
+        t.nota(q, n, 1.5, "sierra", 0.15, ataque=0.02, caida=0.6, sost=0.5, corte=2600, vib=1.4)
+        t.nota(q, n + 12, 1.2, "cuad", 0.05, caida=0.4, corte=3000)
+    return t.x
+
+def selva():  # tambores
+    t = Tema(60 / 132, 64)
+    for c, b in enumerate([40, 40, 43, 41] * 4):
+        for k, v in [(0, 1.0), (0.75, 0.6), (1.5, 0.8), (2.5, 0.9), (3.25, 0.6)]: t.bombo(c * 4 + k, v)
+        for k, f in [(0.5, 170), (1.0, 220), (1.25, 220), (2.0, 170), (2.75, 260), (3.0, 220), (3.5, 170), (3.75, 200)]: # tambores altos
+            s = desliza(0.16, f * 1.25, f)
+            t.pon(c * 4 + k, s * env(len(s), 0.001, 0.06), 0.4)
+        for k in range(8): t.plato(c * 4 + k / 2 + 0.25, 0.05, 0.02)
+        t.nota(c * 4, b, 2.0, "sierra", 0.3, caida=0.8, corte=500)
+        t.nota(c * 4 + 2.5, b + 3, 1.2, "sierra", 0.26, caida=0.5, corte=500)
+        if c % 4 >= 2:
+            for q, d in [(0, 36), (0.5, 39), (1, 43), (2, 41), (3, 38)]: t.nota(c * 4 + q, b + d, 0.7, "tri", 0.14, ataque=0.03, caida=0.35, vib=1.8)
+    return t.x
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -177,6 +222,14 @@ def main():
     guardar("musica_ruta", ruta(), 0.85)
     guardar("musica_sigilo", sigilo(), 0.7)
     guardar("musica_fabrica", fabrica(), 0.82)
+    guardar("musica_pueblo", pueblo(), 0.78)
+    guardar("musica_mar", mar(), 0.8)
+    guardar("musica_selva", selva(), 0.85)
+    n = int(0.7 * R); t = np.arange(n) / R
+    guardar("chillido", (np.tanh(3 * desliza(0.7, 620, 1150, "sierra") * (1 + 0.8 * np.sin(2 * np.pi * 44 * t))) * 0.6 + ruido(0.7, 0.25, 5000) * 0.6) * env(n, 0.03, 0.25, 0.1), 0.6)
+    n = int(0.9 * R); t = np.arange(n) / R
+    guardar("quejido", grave(np.tanh(2.5 * desliza(0.9, 128, 84, "sierra") * (1 + 0.35 * np.sin(2 * np.pi * 13 * t))), 750) * env(n, 0.18, 0.5, 0.2), 0.6)
+    guardar("propulsor", ruido(0.24, 0.12, 2200, 0.02) + desliza(0.24, 150, 90, "sierra") * env(int(0.24 * R), 0.02, 0.12) * 0.3, 0.45)
     guardar("laser", (desliza(0.16, 1900, 700, "sierra") * 0.5 + desliza(0.16, 950, 500) * 0.6) * env(int(0.16 * R), 0.002, 0.06), 0.42)
     guardar("ballesta", ruido(0.2, 0.02, 3500) + desliza(0.2, 260, 90) * env(int(0.2 * R), 0.001, 0.05), 0.5)
     guardar("alarma", desliza(0.55, 520, 880, "sierra") * env(int(0.55 * R), 0.02, 0.6, 0.6), 0.4)

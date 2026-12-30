@@ -37,7 +37,7 @@ func _initialize() -> void:
 		await _reglas()
 	for k: int in cuales:
 		await _jugar(k)
-	for s in (["gancho", "motosierra", "triunfo"] if reglas else ([] if cuales in [[3], [4]] else ["aviso", "rugido"])):
+	for s in (["gancho", "motosierra", "triunfo"] if reglas else ([] if cuales in [[3], [4]] else (["quejido"] if cuales == [6] else (["chillido"] if cuales == [8] else ["aviso", "rugido"])))):
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s" % s)
 	c.hechas = hechas
 	c.guardada = guardada
@@ -133,6 +133,44 @@ func _reglas() -> void:
 	yo.atacar = false
 	await cuadros(80)
 	revisar(m.rompibles.zonas.size() > zonas, "la molotov deja fuego en el piso")
+	# Minas: esperan en el piso y no le explotan al dueño
+	yo.aparecer(Vector3(12, 0.1, 50))
+	yo.recibir_arma(Armas.MINA, 1, 3, true)
+	yo.slot = 3
+	yo.revisar_slot()
+	yo.giro = 0.0
+	yo.punto_mira = yo.global_position + Vector3(0, 0, -5)
+	await cuadros(60)
+	yo.atacar = true
+	await cuadros(3)
+	yo.atacar = false
+	await cuadros(150)
+	var minas := m.misiles.lista.filter(func(x): return x.mina and x.quieta)
+	revisar(minas.size() == 1, "la mina queda en el piso")
+	if minas:
+		yo.aparecer(minas[0].pos + Vector3(0.5, 0.1, 0))
+		await cuadros(30)
+		revisar(m.misiles.lista.size() == 1, "al dueño no le explota")
+		yo.aparecer(Vector3(12, 0.1, 56))
+		var pisa := c.poner("MIMO", minas[0].pos + Vector3(0.6, 0.1, 0))
+		m.pausar_bots(true)
+		await cuadros(20)
+		revisar(m.misiles.lista.is_empty() and not pisa.vivo(), "explota cuando pasa un enemigo")
+	# Mochila cohete
+	var alto := [0.0, 0.0]
+	for con in 2:
+		c.estado.premios = ["mochila"] if con else []
+		yo.aparecer(Vector3(12, 0.1, 50))
+		await cuadros(80)
+		yo.saltar = true
+		yo.freno = true
+		for i in 120:
+			await physics_frame
+			alto[con] = maxf(alto[con], yo.global_position.y)
+		yo.freno = false
+		await cuadros(80)
+	revisar(alto[1] > alto[0] + 2.5 and yo.vida == 100 and yo.is_on_floor(), "la mochila levanta más que un salto (%.1f y %.1f m)" % [alto[1], alto[0]])
+	c.estado.premios = []
 	# Caen los tres: se repite la etapa
 	var vieja := c.mision
 	for h in c.heroes():
@@ -174,6 +212,22 @@ func _jugar(k: int) -> void:
 					m.peleadores[0].global_position = a.global_position + Vector3(2.4, 0, 0)
 					a.subir(m.peleadores[0])
 					break
+		if k in [7, 8] and c.etapa == k - 6 and not c.en_cine and m.peleadores[0].vivo(): # lanchas y huida en auto
+			var yo := m.peleadores[0]
+			var a := yo.auto
+			if a == null and t % 120 == 0 and not c.estado.objetivo.begins_with("Suban al"):
+				for v in m.autos.slice(0, 2):
+					if v.sano() and v.conductor == null:
+						yo.global_position = v.global_position + Vector3(2.4, 0.5, 0)
+						v.subir(yo)
+						break
+			elif a and k == 8:
+				m._bots[0].set_physics_process(false)
+				yo.soltar_ordenes()
+				for w: Vector3 in m.mapa.circuito + [Vector3(0, 0, -698)]:
+					if w.z < a.global_position.z - 9.0:
+						m._bots[0].chofer._seguir(a, w, 1.0, 1 / 60.0)
+						break
 		if t % 60 == 0:
 			for p in m.peleadores:
 				var q := p.global_position
@@ -182,7 +236,9 @@ func _jugar(k: int) -> void:
 			for h in c.heroes(): # esto prueba el guion, no la dificultad
 				if h.vivo():
 					h.vida = mini(100, h.vida + 6)
-		if t % 90 == 0 and c.estado.meta != Vector3.INF and m.peleadores[0].vivo() and not c.en_cine:
+		if t % 90 == 0 and c.estado.meta != Vector3.INF and m.peleadores[0].vivo() and not c.en_cine and not (k == 8 and c.etapa == 2):
+			if m.peleadores[0].auto:
+				m.peleadores[0].auto.bajar(m.peleadores[0])
 			m.peleadores[0].global_position = c.estado.meta + Vector3(0.8, 0.2, 0.8)
 	revisar(c._t_fin > 0.0, "%s: se termina (%d s, hasta %d repeticiones, etapa %d, quedan %d)" % [nombre, t / 60, veces, c.etapa, c.estado.quedan])
 	revisar(perdidos.is_empty(), "%s: nadie se cae del mapa %s" % [nombre, str(perdidos) if perdidos else ""])

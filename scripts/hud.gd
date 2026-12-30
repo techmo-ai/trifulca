@@ -302,11 +302,11 @@ func _process(delta: float) -> void:
 			if _consejo > 0.0 and p.pasajero():
 				aviso("Vas con %s   Clic: disparar   E: bajar" % (p.auto.conductor.nombre if p.auto.conductor else "nadie"))
 			elif _consejo > 0.0: # solo al principio
-				aviso("Clic: disparar   Espacio: saltar   Ctrl: willy   E: bajar")
+				aviso("Clic: disparar   Espacio: saltar   Ctrl: %s   E: bajar" % ("morder" if p.auto is Dino else "willy"))
 		elif p.paracaidas:
 			aviso("WASD: dirigir el paracaídas   Espacio: soltarlo")
-		elif partida.autos.any(func(v): return v is Buggy and v.trabado() and v.global_position.distance_to(p.global_position) < 3.5):
-			aviso("Buggy artillado: se gana en la campaña")
+		elif partida.autos.any(func(v): return (v is Buggy or v is Dino) and v.trabado() and v.global_position.distance_to(p.global_position) < 3.5):
+			aviso("Esto se gana en la campaña")
 		elif partida.vehiculo_cerca(p):
 			var v := partida.vehiculo_cerca(p)
 			aviso("E: subir (%s)" % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])
@@ -315,6 +315,8 @@ func _process(delta: float) -> void:
 	if partida.campana.activa:
 		if partida.campana.tiene("gancho") and p.vivo() and p.auto == null:
 			_estado.text += "\nQ: gancho"
+		if partida.campana.tiene("mochila") and p.vivo() and p.auto == null:
+			_estado.text += "   Espacio en el aire: mochila %d%%" % roundi(maxf(0.0, p.nafta) * 100.0)
 		return
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)

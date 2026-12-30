@@ -20,6 +20,7 @@ var partida: Partida
 var lista: Array[Dictionary] = [] # id, pos, dir, autor, pasajero, t
 var _dibujos: Array[MeshInstance3D] = []
 var _granadas: Array[MeshInstance3D] = []
+var _minas: Array[MeshInstance3D] = []
 var _id := 0
 var _estela := 0.0
 
@@ -33,22 +34,49 @@ func _ready() -> void:
 		g.hide()
 		add_child(g)
 		_granadas.append(g)
+		var n := Modelo.arma_unida("mina")
+		n.hide()
+		add_child(n)
+		_minas.append(n)
 
 func reiniciar() -> void:
 	lista.clear()
 
-func lanzar(autor: Peleador, pos: Vector3, dir: Vector3, granada := false, molotov := false) -> void:
+func lanzar(autor: Peleador, pos: Vector3, dir: Vector3, granada := false, molotov := false, mina := false) -> void:
+	if mina:
+		_dejar_lugar(autor)
 	if lista.size() >= MAX:
 		return
 	_id = (_id + 1) % 10000
-	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "molotov": molotov, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0, "sin": [autor.auto.get_rid()] if autor.auto else []})
+	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "molotov": molotov, "mina": mina, "quieta": false, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0, "sin": [autor.auto.get_rid()] if autor.auto else []})
+
+# Hasta dos minas por persona: al poner otra, la más vieja se va.
+func _dejar_lugar(autor: Peleador) -> void:
+	var suyas := lista.filter(func(m): return m.mina and m.autor == autor)
+	if suyas.size() >= 2:
+		lista.erase(suyas[0])
+
+func _vigilar(m: Dictionary) -> void:
+	if m.t > 60.0:
+		lista.erase(m)
+		return
+	if m.t < 1.4:
+		return
+	for o in partida.peleadores:
+		if o != m.autor and o.vivo() and not o.aliado(m.autor) and partida.campana.es_actor(o) == false and o.global_position.distance_to(m.pos) < (3.2 if o.auto else 1.9) + 0.4 * (o.escala - 1.0):
+			partida.sonar("aviso", m.pos)
+			lista.erase(m)
+			partida.explotar(m.pos + Vector3.UP * 0.3, 5.0, 105, m.autor)
+			return
 
 func _physics_process(delta: float) -> void:
 	if partida.red.es_cliente():
 		return
 	for m in lista.duplicate():
 		m.t += delta
-		if m.granada:
+		if m.quieta:
+			_vigilar(m)
+		elif m.granada:
 			_rebotar(m, delta)
 		elif m.pasajero:
 			_llevar(m, delta)
@@ -66,13 +94,20 @@ func _rebotar(m: Dictionary, delta: float) -> void:
 			m.pos = fin
 			_explotar(m, r.collider as Auto)
 			return
+		if m.mina and r.normal.y > 0.6:
+			m.pos = fin
+			m.dir = Vector3.FORWARD
+			m.t = 0.0
+			m.quieta = true
+			return
 		if m.molotov:
 			m.pos = fin
 			_explotar(m)
 			return
 		m.vel = m.vel.bounce(r.normal) * 0.45
-		m.mecha = minf(m.mecha, 1.0)
-	for o in partida.peleadores:
+		if not m.mina:
+			m.mecha = minf(m.mecha, 1.0)
+	for o in partida.peleadores if not m.mina else []:
 		if o == m.autor and m.t < 0.4 or not o.vivo() or o.adentro() or o.aliado(m.autor):
 			continue
 		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * o.alto())
@@ -173,7 +208,7 @@ func _explotar(m: Dictionary, contra: Auto = null) -> void:
 func empaquetar() -> PackedFloat32Array:
 	var f := PackedFloat32Array()
 	for m in lista:
-		f.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.dir.x, m.dir.y, m.dir.z, float(m.granada)])
+		f.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.dir.x, m.dir.y, m.dir.z, float(m.granada) + float(m.mina)])
 	return f
 
 func _process(delta: float) -> void:
@@ -188,8 +223,9 @@ func ver(misiles: Array[Dictionary], delta: float) -> void:
 	for i in MAX:
 		_dibujos[i].hide()
 		_granadas[i].hide()
+		_minas[i].hide()
 		if i < misiles.size():
-			var d := _granadas[i] if misiles[i].granada else _dibujos[i]
+			var d := _minas[i] if misiles[i].mina else (_granadas[i] if misiles[i].granada else _dibujos[i])
 			d.show()
 			var dir: Vector3 = misiles[i].dir
 			d.global_transform = Transform3D(Basis.looking_at(dir, Vector3.RIGHT if absf(dir.y) > 0.98 else Vector3.UP), misiles[i].pos)

@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 13
+const PROTOCOLO := 14
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -218,7 +218,7 @@ func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 	bienvenida.rpc_id(id, lugar, partida.numero_mapa)
 	rompibles.rpc_id(id, partida.rompibles.empaquetar(), partida.rompibles.empaquetar_zonas())
 	objetos.rpc_id(id, partida.objetos.empaquetar())
-	campana_estado.rpc_id(id, partida.campana.estado)
+	campana_estado.rpc_id(id, partida.campana.para_mandar())
 	mandar_plantel()
 	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
 	print("Entró %s (lugar %d)" % [p.nombre, lugar])
@@ -608,7 +608,7 @@ func _mandar_foto() -> void:
 	for p: Peleador in partida.peleadores.slice(0, partida.lugares()):
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64, p.chaleco, p.quema, partida.autos.find(p.sobre)])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 16 + (p.slots[3] + 1) * 256, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64 + int(p.volando) * 128, p.chaleco, p.quema, partida.autos.find(p.sobre)])
 	f.append_array([partida.tiempo, float(partida.terminada), partida.numero_mapa])
 	for a in partida.autos:
 		var x := a.global_position
@@ -773,10 +773,11 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 	p.reaparece = f[b + 17]
 	p.auto = maneja
 	p.muerte = int(f[b + 21]) % 64 / 2
-	p.paracaidas = int(f[b + 21]) >= 64
+	p.paracaidas = int(f[b + 21]) & 64 != 0
 	p.chaleco = int(f[b + 22])
 	p.quema = f[b + 23]
 	if i != _yo:
+		p.volando = int(f[b + 21]) & 128 != 0
 		p.agachado = int(f[b + 21]) % 2 == 1
 	p.collision_layer = 2 if p.vivo() else 0
 	var se_ve := p.activo and not p.adentro()
@@ -905,7 +906,7 @@ func _process(delta: float) -> void:
 		for v in range(fijo, a.f.size(), POR_MISIL):
 			if a.f[v] == b.f[n]:
 				pos = Vector3(a.f[v + 1], a.f[v + 2], a.f[v + 3]).lerp(pos, k)
-		misiles.append({"pos": pos, "dir": Vector3(b.f[n + 4], b.f[n + 5], b.f[n + 6]), "granada": b.f[n + 7] > 0.5})
+		misiles.append({"pos": pos, "dir": Vector3(b.f[n + 4], b.f[n + 5], b.f[n + 6]), "granada": b.f[n + 7] > 0.5, "mina": b.f[n + 7] > 1.5})
 	partida.misiles.ver(misiles, delta)
 
 func _mezclar(a: PackedFloat32Array, b: PackedFloat32Array, n: int, k: float) -> Vector3:

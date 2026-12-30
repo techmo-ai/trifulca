@@ -2,7 +2,7 @@ class_name Auto
 extends CharacterBody3D
 # Vehículo base y auto. Arcade: un solo cuerpo, sin simular ruedas ni suspensión.
 # El que va adentro no recibe daño: lo recibe el vehículo. La bici (bici.gd) es la excepción.
-enum Clase { AUTO, BICI, HELICOPTERO, MILITAR, MOTO_AGUA, LANCHA, YATE, YATE_GRANDE, BUGGY, CAMION }
+enum Clase { AUTO, BICI, HELICOPTERO, MILITAR, MOTO_AGUA, LANCHA, YATE, YATE_GRANDE, BUGGY, CAMION, HALCON, PLATILLO, MADRE, DINO }
 const VEL_MAX := 24.0
 const ACELERACION := 17.0
 const VUELVE := 30.0 # cuánto queda el vehículo roto; después espera a que no haya nadie cerca

@@ -16,6 +16,9 @@ const MISIONES := [
 	{"nombre": "Ruta salvaje", "mapa": preload("res://scripts/mapas/ruta.gd"), "guion": preload("res://scripts/misiones/ruta.gd"), "premio": "buggy"},
 	{"nombre": "Sin hacer ruido", "mapa": preload("res://scripts/mapas/cuartel.gd"), "guion": preload("res://scripts/misiones/cuartel.gd"), "premio": "ballesta"},
 	{"nombre": "La fábrica", "mapa": preload("res://scripts/mapas/fabrica.gd"), "guion": preload("res://scripts/misiones/fabrica.gd"), "premio": "laser"},
+	{"nombre": "Pueblo enfermo", "mapa": preload("res://scripts/mapas/pueblo.gd"), "guion": preload("res://scripts/misiones/pueblo.gd"), "premio": "mina"},
+	{"nombre": "Mar adentro", "mapa": preload("res://scripts/mapas/yate.gd"), "guion": preload("res://scripts/misiones/yate.gd"), "premio": "mochila"},
+	{"nombre": "La isla", "mapa": preload("res://scripts/mapas/isla.gd"), "guion": preload("res://scripts/misiones/isla.gd"), "premio": "dino"},
 ]
 const PREMIOS := {
 	"gancho": ["GANCHO", "Q: se clava donde apuntas y te lleva volando"],
@@ -24,6 +27,9 @@ const PREMIOS := {
 	"buggy": ["BUGGY ARTILLADO", "El que maneja también dispara. Te espera en el Salar"],
 	"ballesta": ["BALLESTA", "Pega muy fuerte y nadie la escucha. También aparece en los demás mapas"],
 	"laser": ["RIFLE LÁSER", "Rayo continuo de 100 cargas. También aparece en los demás mapas"],
+	"mina": ["MINAS", "Se tiran al piso y explotan cuando alguien pasa cerca. También aparecen en los demás mapas"],
+	"mochila": ["MOCHILA COHETE", "Mantén Espacio en el aire. Se recarga sola en el piso"],
+	"dino": ["PANCHO, EL DINOSAURIO", "Corre, salta y con Ctrl muerde. Te espera en el Salar"],
 }
 var partida: Partida
 var activa := false
@@ -90,7 +96,7 @@ func _vaciar() -> void:
 			estado.tapadas.append(q.id)
 
 func tiene(premio: String) -> bool:
-	return premio in estado.premios if activa else premios().has(premio)
+	return premio in estado.premios if activa or partida.red.es_cliente() else premios().has(premio) # en línea valen los del que creó la partida
 
 # Lo que ya ganó esta PC.
 func premios() -> Array:
@@ -232,10 +238,15 @@ func cambiar(clave: String, valor: Variant) -> void:
 	estado[clave] = valor
 	_mandar()
 
+func para_mandar() -> Dictionary:
+	if not activa:
+		estado.premios = premios()
+	return estado
+
 func _mandar() -> void:
 	_aplicar()
 	if partida.red.modo == Red.Modo.SERVIDOR:
-		partida.red.campana_estado.rpc(estado)
+		partida.red.campana_estado.rpc(para_mandar())
 
 func recibir(d: Dictionary) -> void:
 	for k in estado:
@@ -728,6 +739,12 @@ func invocar(quien: String, n: int) -> void:
 		var pos := lugar_libre(heroe_al_azar().global_position, 7.0, 13.0)
 		if poner(quien, pos, Armas.PISTOLA if Enemigos.rol(quien).modo == "tirador" else -1):
 			humo(pos)
+
+# Algunos enemigos hacen algo al caer.
+func murio(p: Peleador) -> void:
+	if activa and p.rol.has("revienta") and not partida.red.es_cliente():
+		bomba(piso(p.global_position), 3.4, 0.7, 30)
+		partida.rompibles._poner_zona(p.global_position + Vector3.UP * 0.3, 2.0, Rompibles.Z.ACIDO, null, 5.0)
 
 func cambio_fase(p: Peleador, _fase: int) -> void:
 	emitir("titulo", ["", p.nombre + " se enfureció"])

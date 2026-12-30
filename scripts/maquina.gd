@@ -120,6 +120,19 @@ static func malla(tipo_: String, t: Vector3) -> MeshInstance3D:
 				Modelo.caja(n, Vector3(t.x * 0.6, t.y * 0.3, t.z * 0.7), Vector3(0, t.y * 0.62, 0), rojo)
 				Modelo.caja(n, Vector3(t.x, t.y * 0.24, t.z), Vector3(0, t.y * 0.12, 0), oscuro)
 				Modelo.caja(n, Vector3(t.x * 0.4, t.y * 0.14, t.z * 0.5), Vector3(0, t.y * 0.31, 0), Color(0.6, 0.65, 0.72))
+			"turbina": # al costado de una nave
+				Modelo.poner(n, Modelo.torno([[-t.z * 0.5, t.y * 0.36, t.x * 0.36], [-t.z * 0.4, t.y * 0.48, t.x * 0.48], [t.z * 0.3, t.y * 0.48, t.x * 0.48], [t.z * 0.5, t.y * 0.3, t.x * 0.3]], 10), Vector3(0, t.y * 0.5, 0), gris, Vector3(90, 0, 0))
+				Modelo.poner(n, Modelo.torno([[t.z * 0.42, t.y * 0.3, t.x * 0.3], [t.z * 0.52, t.y * 0.24, t.x * 0.24]], 10), Vector3(0, t.y * 0.5, 0), Color(1.0, 0.5, 0.15), Vector3(90, 0, 0))
+				for z in [-0.2, 0.1]:
+					Modelo.poner(n, Modelo.torno([[-0.05, t.y * 0.5, t.x * 0.5], [0.05, t.y * 0.5, t.x * 0.5]], 10), Vector3(0, t.y * 0.5, z * t.z), rojo, Vector3(90, 0, 0))
+			"incubadora": # cápsula con un huevo adentro
+				Modelo.poner(n, Modelo.torno([[0.0, t.x * 0.5, t.z * 0.5], [t.y * 0.2, t.x * 0.5, t.z * 0.5], [t.y * 0.21, t.x * 0.4, t.z * 0.4]], 10), Vector3.ZERO, oscuro)
+				Modelo.poner(n, Modelo.torno([[t.y * 0.2, t.x * 0.16, t.z * 0.16], [t.y * 0.36, t.x * 0.3, t.z * 0.3], [t.y * 0.6, t.x * 0.22, t.z * 0.22], [t.y * 0.74, t.x * 0.04, t.z * 0.04]], 9), Vector3.ZERO, Color(0.95, 0.9, 0.72))
+				for k in 5:
+					Modelo.caja(n, Vector3(t.x * 0.1, t.y * 0.09, 0.05), Vector3((k - 2) * t.x * 0.09, t.y * (0.36 + 0.07 * (k % 3)), -t.z * 0.27), Color(0.45, 0.6, 0.35))
+				for k in 6:
+					Modelo.caja(n, Vector3(t.x * 0.06, t.y * 0.66, t.z * 0.06), Vector3(cos(k * PI / 3) * t.x * 0.43, t.y * 0.52, sin(k * PI / 3) * t.z * 0.43), Color(0.5, 0.9, 1.0))
+				Modelo.poner(n, Modelo.torno([[t.y * 0.84, t.x * 0.5, t.z * 0.5], [t.y, t.x * 0.3, t.z * 0.3]], 10), Vector3.ZERO, aviso)
 			_: # tanque de veneno
 				Modelo.poner(n, Modelo.torno([[0.0, t.x * 0.5, t.z * 0.5], [t.y * 0.16, t.x * 0.5, t.z * 0.5], [t.y * 0.17, t.x * 0.42, t.z * 0.42]], 12), Vector3.ZERO, oscuro)
 				Modelo.poner(n, Modelo.torno([[t.y * 0.17, t.x * 0.42, t.z * 0.42], [t.y * 0.85, t.x * 0.42, t.z * 0.42]], 12), Vector3.ZERO, Color(0.45, 1.0, 0.25))

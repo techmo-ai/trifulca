@@ -1,7 +1,7 @@
 class_name Relato
 extends CanvasLayer
 # Lo que se ve de la historia: objetivo, flecha, vida de los jefes, diálogos, títulos y franjas de cine.
-const COLORES := {"P8": Color(0.8, 0.5, 1.0), "CARNICERO": Color(1.0, 0.55, 0.5), "FOSFORO": Color(1.0, 0.6, 0.2), "FOSFORA": Color(1.0, 0.8, 0.25), "COLOSO": Color(1.0, 0.4, 0.3), "GENERAL": Color(0.85, 0.75, 0.4), "MAGO": Color(1.0, 0.45, 0.45)}
+const COLORES := {"DOCTORA": Color(0.5, 0.95, 0.9), "ALMIRANTE": Color(0.6, 0.75, 1.0), "PACIENTE": Color(0.6, 1.0, 0.4), "P8": Color(0.8, 0.5, 1.0), "CARNICERO": Color(1.0, 0.55, 0.5), "FOSFORO": Color(1.0, 0.6, 0.2), "FOSFORA": Color(1.0, 0.8, 0.25), "COLOSO": Color(1.0, 0.4, 0.3), "GENERAL": Color(0.85, 0.75, 0.4), "MAGO": Color(1.0, 0.45, 0.45)}
 var c: Campana
 var _lienzo: Control
 var _objetivo: Label
@@ -151,9 +151,14 @@ func _dibujar() -> void:
 		var color := Color(0.85, 0.16, 0.14)
 		if int(j[0]) < 0: # hecho de partes: la barra suma lo que queda de todas
 			nombre_jefe = j[2]
+			var entero := 0.0
 			for q in c.maquinas:
-				parte += q.vida
-			parte /= maxf(1.0, c.maquinas.reduce(func(n, q): return n + q.vida_max, 0))
+				if j.size() < 4 or q.id in j[3]:
+					parte += q.vida
+					entero += q.vida_max
+			parte /= maxf(1.0, entero)
+			if parte <= 0.0 and j.size() > 3:
+				continue
 		else:
 			var p: Peleador = c.partida.peleadores[clampi(int(j[0]), 0, c.partida.peleadores.size() - 1)]
 			if not p.vivo():
