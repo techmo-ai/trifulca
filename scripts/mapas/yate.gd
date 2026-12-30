@@ -27,6 +27,7 @@ func armar() -> void:
 	sol_giro = Vector3(-26, 60, 0)
 	piso(-190, -190, 190, 190, AGUA_FONDO, Color(0.2, 0.34, 0.45), [], 1.0)
 	agua(-200, -200, 200, 200, 0.0, AGUA_FONDO - 1.0, [[Vector3(0, 0, 100), 20.0]], 9.0, Color(0.1, 0.32, 0.5), Color(0.6, 0.62, 0.7))
+	parapetos([[-8, 97], [2.5, 100.5], [3.5, 92.5], [-3.5, 102.5]], Color(0.5, 0.36, 0.24), 1.2)
 	_puerto()
 	_barco()
 	for k in 26:

@@ -67,7 +67,7 @@ func _physics_process(delta: float) -> void:
 			return
 	# La dificultad es para cuidar a las personas: entre bots pelean siempre en serio.
 	var persona := _objetivo != null and p.partida.es_persona(_objetivo)
-	var n := NIVELES[p.partida.dificultad if persona else 2]
+	var n := p.partida.nivel_bots(p, persona)
 	if p.estado == Peleador.E.MONTADO: # dirige el misil contra el más cercano
 		var o := _cercano()
 		if o:
@@ -278,6 +278,12 @@ func _esquivar() -> bool:
 				var ancho := o._dir.cross(Vector3.UP).dot(d)
 				if d.length() < 11.0 and o._dir.dot(d) > 0.0 and absf(ancho) < 2.6:
 					sale = o._dir.cross(Vector3.UP) * (1.0 if ancho >= 0.0 else -1.0)
+	if sale == Vector3.ZERO: # fuego y ácido en el piso
+		for z in p.partida.rompibles.zonas:
+			var d: Vector3 = p.global_position - z.pos
+			if absf(d.y) < 1.5 and Vector2(d.x, d.z).length() < z.radio + 0.5:
+				sale = d if Vector2(d.x, d.z).length() > 0.1 else Vector3.RIGHT
+				break
 	if sale == Vector3.ZERO:
 		return false
 	sale.y = 0
@@ -431,8 +437,8 @@ func _decidir(n: Dictionary) -> void:
 		q.exclude = [vidrio.get_rid()]
 	_ve = p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	var persona := p.partida.es_persona(_objetivo)
-	atacando = _objetivo if _ve and (not persona or p.partida.atacantes(_objetivo, self) < NIVELES[p.partida.dificultad].juntos) else null
-	var e: float = NIVELES[p.partida.dificultad].error if persona else 0.03
+	atacando = _objetivo if _ve and (not persona or p.partida.atacantes(_objetivo, self) < p.partida.nivel_bots(p, true).juntos) else null
+	var e: float = p.partida.nivel_bots(p, true).error if persona else 0.03
 	_punteria = Vector3(randfn(0, e), randfn(0, e * 0.7), randfn(0, e))
 	if randf() < 0.15:
 		_lado = -_lado

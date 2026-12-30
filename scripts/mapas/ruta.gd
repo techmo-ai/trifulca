@@ -26,6 +26,7 @@ func armar() -> void:
 	sol_giro = Vector3(-36, 40, 0)
 	apariciones = [Vector3(0, 0.1, 46), Vector3(-6, 0.1, 44), Vector3(6, 0.1, 44), Vector3(-40, 0.1, 60), Vector3(40, 0.1, 60), Vector3(0, 0.1, 98)]
 	piso(-168, -124, 168, 124, 0, ARENA, [], 1.0)
+	parapetos([[15, 54], [-14, 47.5], [6.5, 47], [4, 58], [6.5, 40.5], [-9, 41]], MADERA)
 	_ruta()
 	_rocas()
 	_parador()

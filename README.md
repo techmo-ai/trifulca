@@ -7,6 +7,8 @@ Ocho mapas con partes que se rompen (Archipiélago, casi todo agua, Salar, enorm
 
 **Campaña** para 3 (también 2, o solo con bots compañeros): menú **F2 → Campaña**. Son 11 misiones, con jefes, escenas, música y cosas que se desbloquean.
 
+En esa misma página se elige la **dificultad de la campaña** (fácil, normal o difícil; va aparte de la de los bots) y está el botón **Jugarla online con amigos**, que muestra el código para pasarles. Los enemigos salen por lugares fijos con una marca roja, que avisa dos segundos antes. Agachado (Ctrl) detrás de un parapeto no te pegan y, si pasan unos segundos sin golpes, te vas curando.
+
 ## Abrirlo
 1. Descargar Godot 4.6 desde godotengine.org (gratis, no se instala).
 2. Importar `project.godot` y presionar F5 en el editor.

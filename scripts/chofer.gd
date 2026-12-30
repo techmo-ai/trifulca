@@ -109,7 +109,7 @@ func manejar(delta: float) -> void:
 	if _lejos > 2.5 or _trabas > 3 or (v.cerrado and v.vida < v.VIDA_MAX * 0.22) or v.pinchadas() > 2:
 		bajarse()
 		return
-	var tope := TOPE[p.partida.dificultad if p.partida.es_persona(o) else 2]
+	var tope: float = p.partida.campana.nivel().manejo if p.partida.campana.activa else TOPE[p.partida.dificultad if p.partida.es_persona(o) else 2]
 	if v is Barco and v.ocupantes().size() > 1 and plano < 30.0: # con tiradores a bordo, da vueltas
 		_seguir(v, o.global_position + Vector3(-d.z, 0, d.x).normalized() * _lado * 16.0, 0.7, delta)
 		return
@@ -126,7 +126,7 @@ func manejar(delta: float) -> void:
 	p.giro = lerp_angle(p.giro, atan2(-h.x, -h.z), minf(1.0, 9.0 * delta))
 	p.inclinacion = atan2(h.y, plano)
 	p.punto_mira = o.pecho() + b._punteria * h.length()
-	var n: Dictionary = Bot.NIVELES[p.partida.dificultad if p.partida.es_persona(o) else 2]
+	var n := p.partida.nivel_bots(p, p.partida.es_persona(o))
 	p.atacar = b._ve and b._viendo > n.reaccion and plano < 45.0 and fmod(b._ciclo, n.rafaga + n.pausa) < n.rafaga
 
 # Dobla hacia la meta, por el camino si está lejos, y esquiva lo que tiene adelante.
@@ -215,7 +215,7 @@ func _volar(h: Helicoptero, o: Peleador, delta: float) -> void:
 		p.mover = Vector2(_lado * 0.6 if plano < 34.0 else 0.0, clampf((plano - 24.0) / 12.0, -1.0, 1.0))
 	if randf() < delta * 0.25:
 		_lado = -_lado
-	var n: Dictionary = Bot.NIVELES[p.partida.dificultad if p.partida.es_persona(o) else 2]
+	var n := p.partida.nivel_bots(p, p.partida.es_persona(o))
 	p.punto_mira = o.pecho() + b._punteria * m.length() * 1.3
 	p.atacar = b._ve and b._viendo > n.reaccion and plano < 70.0 and fmod(b._ciclo, n.rafaga + n.pausa) < n.rafaga
 	p.apuntar = p.atacar and plano > 14.0 and fmod(b._ciclo, 14.0) < 1.0

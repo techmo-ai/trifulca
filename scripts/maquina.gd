@@ -41,13 +41,16 @@ func centro() -> Vector3:
 func sana() -> bool:
 	return vida > 0
 
+var _resto := 0.0
 func danar(cantidad: int, autor: Peleador) -> void:
 	if partida.red.es_cliente() or not sana() or partida.campana.en_cine or (autor and autor.equipo == 2):
 		return
 	if tapada:
 		partida.sonar("metal", centro())
 		return
-	poner_vida(vida - cantidad)
+	_resto += cantidad / float(partida.campana.nivel().jefe) # más dura según la dificultad
+	poner_vida(vida - int(_resto))
+	_resto -= int(_resto)
 	if autor and partida.es_persona(autor):
 		partida.campana.toco_maquina(autor, vida <= 0)
 	if vida <= 0:

@@ -56,10 +56,17 @@ func _entrada() -> void:
 	porton("entrada", Vector3(0, 0, 33), Vector3(14.4, 3.9, 0.5))
 	# Tarima desde donde habla Carcajada
 	bloque(Vector3(0, 0, 25), Vector3(7, 1.1, 5), Color(0.5, 0.2, 0.55))
+	for p in [[-5, 48, 0.0], [5, 48, 0.0], [0, 43.6, 0.0], [-6.5, 39, 0.5], [6.5, 39, -0.5], [-9, 53, 0.3], [9, 53, -0.3]]:
+		_carrito(Vector3(p[0], 0, p[1]), p[2])
 	lampara(Vector3(0, 6, 47), LUZ, 18, 2.6)
 	lampara(Vector3(-15, 5, 38), Color(1, 0.4, 0.6), 14, 2.2)
 	cajas([Vector3(-18, 0, 50), Vector3(-19.3, 0, 50), Vector3(-18.6, 1.2, 50), Vector3(18, 0, 38), Vector3(19.4, 0, 38)])
 	barriles([Vector3(20, 0, 52)])
+
+# Carritos y vallas a media altura: agachado tapan entero, y parado se tira por arriba.
+func _carrito(p: Vector3, giro := 0.0, color := ROJO) -> void:
+	bloque(p, Vector3(3.0, 1.15, 0.9), color, giro)
+	adorno(p + Vector3.UP * 0.75, Vector3(3.06, 0.3, 0.96), CREMA, false, Vector3(0, giro, 0))
 
 func _puesto(x: float, z: float, color: Color, dir: float) -> void:
 	bloque(Vector3(x, 0, z), Vector3(0.9, 1.1, 5.2), color)
@@ -88,6 +95,8 @@ func _kermes() -> void:
 	trampa(5, 17, 10, 19.4, 0, 4.5, 1.6, 2.2)
 	trampa(-10, 4, -4, 6.4, 0, 4.5, 1.6, 1.1)
 	trampa(4, 4, 10, 6.4, 0, 4.5, 1.6, 3.3)
+	for p in [[-8.5, 23, 0.0], [8.5, 22.6, 0.0], [-3.6, 20.2, 0.3], [3.6, 20.2, -0.3], [-8, 11, 1.2], [8, 11, -1.2], [-3.5, 4.2, 0.0], [2.6, 5.4, 0.0]]:
+		_carrito(Vector3(p[0], 0, p[1]), p[2], Color(0.2, 0.55, 0.7))
 	lampara(Vector3(-8, 5.5, 22), LUZ, 17, 2.4)
 	lampara(Vector3(9, 5.5, 8), Color(0.5, 0.7, 1), 17, 2.4)
 	cajas([Vector3(-7, 0, 27), Vector3(8, 0, 26), Vector3(9.3, 0, 26), Vector3(-9, 0, 9), Vector3(11, 0, 1.6)])

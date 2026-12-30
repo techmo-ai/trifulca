@@ -25,6 +25,7 @@ func armar() -> void:
 	muro(Vector2(-24, 56), Vector2(24, 56), 0, 4, PARED.darkened(0.4))
 	muro(Vector2(-24, -66), Vector2(24, -66), 0, 7, PARED)
 	ciudad(110, -4, Color(0.08, 0.1, 0.16), Color(0.8, 0.8, 0.6))
+	parapetos([[8.5, 47.5], [2.5, 46], [-10.5, 45], [-3.5, 49.5], [2.5, 37.5], [-5, 37.5], [3, 17], [-10.5, 11], [9.5, 18], [-7, 17.5], [-8.5, -10.5], [9, -11], [6.5, -19.5], [-9, -19.5]], PARED.darkened(0.3))
 	_playa()
 	_camara_fria()
 	_corte()

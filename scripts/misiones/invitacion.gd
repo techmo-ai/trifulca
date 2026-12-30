@@ -30,8 +30,8 @@ func _entrada() -> void:
 	c.cerrar("entrada")
 	musica("pelea")
 	objetivo("Era una trampa: derroten a los mimos")
-	decir("H0", "Trampa. Definitivamente era una trampa.")
-	await oleada([["MIMO", 4, Armas.PISTOLA], ["MIMO", 4]], [Vector3(-20, 0.1, 36), Vector3(20, 0.1, 36), Vector3(-20, 0.1, 54), Vector3(20, 0.1, 54)], 6)
+	charla([["H0", "Trampa. Definitivamente era una trampa."], ["H2", "Salen siempre por donde está la marca roja. ¡Cúbranse atrás de los carritos, con Ctrl!"]])
+	await oleada([["MIMO", 4, Armas.PISTOLA], ["MIMO", 4]], [Vector3(-20, 0.1, 36), Vector3(20, 0.1, 36)], 6)
 	c.abrir("entrada")
 
 func objetivo_llegar(texto: String, pos: Vector3, radio: float) -> void:
@@ -46,7 +46,7 @@ func _kermes() -> void:
 	decir("P8", "¡Pasen y prueben! ¡Tres tiros por un hueso roto!")
 	musica("pelea")
 	objetivo("Limpien la kermés. Ojo con el fuego del piso")
-	var lados := [Vector3(-18.5, 0.1, 17.5), Vector3(18.5, 0.1, 17.5), Vector3(-12, 0.1, 2.5), Vector3(12, 0.1, 2.5), Vector3(-19, 0.1, 22), Vector3(19, 0.1, 22)]
+	var lados := [Vector3(-12, 0.1, 2.5), Vector3(12, 0.1, 2.5), Vector3(0, 0.1, 2.5)]
 	await oleada([["MIMO", 6, Armas.PISTOLA], ["MIMO", 3, Armas.BATE], ["FORZUDO", 1]], lados, 7)
 	decir("H2", "¿Ese tipo levantaba pesas o autos?")
 	await oleada([["MIMO", 4, Armas.SUBFUSIL], ["MIMO", 3], ["FORZUDO", 2]], lados, 7)

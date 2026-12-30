@@ -180,6 +180,10 @@ func _dibujar() -> void:
 	var yo := c.partida.local
 	if c.estado.meta != Vector3.INF:
 		_senal(cam, c.estado.meta + Vector3.UP * 1.6, Color(1.0, 0.82, 0.25), "%d m" % yo.global_position.distance_to(c.estado.meta), letra)
+	for q in c.estado.bocas: # por dónde salen
+		var pronto: bool = c.bocas.avisa.has(q)
+		if pronto or q.distance_to(yo.global_position) < 40.0:
+			_senal(cam, q + Vector3.UP * 3.2, Color(1.0, 0.7, 0.15) if pronto and fmod(c.bocas._t, 0.4) < 0.25 else Color(1.0, 0.5, 0.42), "¡VIENEN POR ACÁ!" if pronto else "Salen por acá", letra)
 	for q in c.maquinas: # lo que hay que romper, con su vida
 		var lejos := q.centro().distance_to(yo.global_position)
 		if q.sana() and not q.tapada and lejos < 75.0 and not cam.is_position_behind(q.centro()):

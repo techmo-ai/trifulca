@@ -6,8 +6,17 @@ const HEROES := 3
 const TODOS := 14 # héroes y enemigos a la vez
 const DESDE := 100 # los mapas de la campaña se numeran a partir de acá
 const GUARDADO := "user://campana.cfg"
-const VIDA_POR_PERSONAS: Array[float] = [0.55, 0.55, 0.8, 1.0]
+const VIDA_POR_PERSONAS: Array[float] = [0.75, 0.75, 0.9, 1.05]
 const CANTIDAD_POR_PERSONAS: Array[float] = [0.7, 0.7, 0.85, 1.0]
+# La dificultad de la campaña va aparte de la de los bots de la partida común.
+# cantidad y tanda: cuántos vienen en total y cuántos a la vez; juntos: cuántos le tiran a la vez a la misma persona;
+# vida y jefe: vida de los comunes y de los jefes; bocas: por cuántos lugares salen; cura: hasta dónde se recupera solo quien se cubre
+const NIVELES: Array[Dictionary] = [
+	{"nombre": "fácil", "que": "Pocos enemigos, de a uno y por un solo lugar. Cubierto te vas curando.", "cantidad": 0.65, "tanda": 0.55, "dano": 0.5, "vida": 0.85, "jefe": 1.15, "bocas": 1, "cura": 75, "error": 0.11, "reaccion": 1.1, "rafaga": 0.3, "pausa": 1.5, "juntos": 1, "tecnica": 0.06, "manejo": 0.55},
+	{"nombre": "normal", "que": "Salen por uno o dos lugares marcados. Cubierto te curás hasta la mitad.", "cantidad": 0.85, "tanda": 0.75, "dano": 0.66, "vida": 1.0, "jefe": 1.35, "bocas": 2, "cura": 50, "error": 0.085, "reaccion": 0.85, "rafaga": 0.4, "pausa": 1.15, "juntos": 1, "tecnica": 0.15, "manejo": 0.7},
+	{"nombre": "difícil", "que": "Más enemigos, con más puntería, y jefes con mucha más vida. Cubrirse casi no cura.", "cantidad": 1.0, "tanda": 0.9, "dano": 0.78, "vida": 1.05, "jefe": 1.75, "bocas": 2, "cura": 25, "error": 0.065, "reaccion": 0.55, "rafaga": 0.6, "pausa": 0.8, "juntos": 2, "tecnica": 0.35, "manejo": 1.0},
+]
+const CURA_ESPERA := 4.0 # segundos sin que le peguen
 const LEVANTAR := 2.2 # segundos al lado de un caído
 const MISIONES := [
 	{"nombre": "La invitación", "mapa": preload("res://scripts/mapas/parque.gd"), "guion": preload("res://scripts/misiones/invitacion.gd"), "premio": "gancho"},
@@ -50,6 +59,9 @@ var mision: Mision
 var marcas := Marcas.new()
 var relato: Relato
 var actores: Array[Peleador] = [] # están en escena: no pelean ni reciben daño
+var dificultad := 1
+var bocas := Bocas.new()
+var _sanos: Array[Dictionary] = [{}, {}, {}] # de cada héroe: vida que tenía y hace cuánto no le pegan
 var _antes := {} # cómo estaba la partida común
 var _firmes: Array[Vector3] = []
 var _t_firmes := 0.0
@@ -74,6 +86,7 @@ func _ready() -> void:
 	add_child(marcas)
 	conos.partida = partida
 	add_child(conos)
+	add_child(bocas)
 	relato = Relato.new()
 	relato.c = self
 	add_child(relato)
@@ -84,16 +97,39 @@ func _ready() -> void:
 	if g.load(GUARDADO) == OK:
 		hechas = clampi(int(g.get_value("campana", "hechas", 0)), 0, MISIONES.size())
 		guardada = [clampi(int(g.get_value("campana", "mision", 0)), 0, MISIONES.size() - 1), maxi(0, int(g.get_value("campana", "etapa", 0)))]
+		dificultad = clampi(int(g.get_value("campana", "dificultad", 1)), 0, NIVELES.size() - 1)
 
 func _guardar() -> void:
 	var g := ConfigFile.new()
 	g.set_value("campana", "hechas", hechas)
 	g.set_value("campana", "mision", guardada[0])
 	g.set_value("campana", "etapa", guardada[1])
+	g.set_value("campana", "dificultad", dificultad)
 	g.save(GUARDADO)
 
+func nivel() -> Dictionary:
+	return NIVELES[dificultad]
+
+# Se puede cambiar en cualquier momento: vale para los que salgan desde ahí. Un jefe conserva la parte de vida que le quedaba.
+func poner_dificultad(i: int) -> void:
+	if partida.red.es_cliente():
+		return
+	dificultad = clampi(i, 0, NIVELES.size() - 1)
+	_guardar()
+	estado.nivel = dificultad
+	if not activa:
+		return
+	for j in estado.jefes:
+		if int(j[0]) >= 0:
+			var p := partida.peleadores[int(j[0])]
+			var parte := p.vida / maxf(1.0, p.vida_max)
+			p.vida_max = vida_de(p)
+			j[1] = p.vida_max
+			p.vida = ceili(p.vida_max * parte)
+	_mandar()
+
 func _vaciar() -> void:
-	estado = {"objetivo": "", "meta": Vector3.INF, "jefes": [], "abiertas": [], "musica": "", "cine": false, "quedan": 0, "premios": [], "sigilo": false, "alarma": false, "alertas": [], "maquinas": [], "tapadas": []}
+	estado = {"objetivo": "", "meta": Vector3.INF, "jefes": [], "abiertas": [], "musica": "", "cine": false, "quedan": 0, "premios": [], "sigilo": false, "alarma": false, "alertas": [], "maquinas": [], "tapadas": [], "bocas": [], "nivel": dificultad}
 	for q in maquinas:
 		estado.maquinas.append(q.vida_max)
 		if q.tapada:
@@ -265,6 +301,7 @@ func _aplicar() -> void:
 		if q.id < estado.maquinas.size():
 			q.tapada = q.id in estado.tapadas
 			q.poner_vida(int(estado.maquinas[q.id]))
+	bocas.poner(estado.bocas if activa else [])
 	relato.ver()
 
 func emitir(que: String, datos: Array) -> void:
@@ -277,6 +314,9 @@ func ver(que: String, d: Array) -> void:
 		"dice": relato.dice(d[0], d[1], d[2])
 		"titulo": relato.titulo(d[0], d[1])
 		"marca": marcas.poner(d[0], d[1], d[2])
+		"boca":
+			bocas.avisar(d[0], d[1])
+			partida.sonidos.en("aviso", d[0])
 		"humo":
 			for k in 8:
 				partida.efectos.humo(d[0] + Vector3(randf_range(-0.8, 0.8), randf_range(0, 2), randf_range(-0.8, 0.8)))
@@ -411,7 +451,10 @@ func personas() -> int:
 	return clampi(n, 1, 3)
 
 func cuantos(n: int) -> int:
-	return maxi(1, roundi(n * CANTIDAD_POR_PERSONAS[personas()]))
+	return maxi(1, roundi(n * CANTIDAD_POR_PERSONAS[personas()] * nivel().cantidad))
+
+func tanda(n: int) -> int: # cuántos pueden estar peleando a la vez
+	return maxi(2, roundi(n * CANTIDAD_POR_PERSONAS[personas()] * nivel().tanda))
 
 func heroe_al_azar() -> Peleador:
 	var l := heroes().filter(func(h): return h.vivo())
@@ -432,6 +475,18 @@ func a_levantar(p: Peleador) -> Peleador:
 			mejor = h
 	return mejor
 
+# Quien se cubre un rato se recupera, hasta donde deje la dificultad.
+func _curar(i: int, h: Peleador, delta: float) -> void:
+	var s := _sanos[i]
+	if h.vida < s.get("vida", 0) or h.quema > 0.0:
+		s.t = 0.0
+	s.vida = h.vida
+	s.t = s.get("t", 0.0) + delta
+	if s.t > CURA_ESPERA and h.vida < nivel().cura:
+		s.t -= 0.12
+		h.vida += 1
+		s.vida = h.vida
+
 func _cuidar_heroes(delta: float) -> void:
 	_t_firmes -= delta
 	var guardar := _t_firmes <= 0.0
@@ -444,6 +499,7 @@ func _cuidar_heroes(delta: float) -> void:
 			continue
 		if h.vivo():
 			en_pie += 1
+			_curar(i, h, delta)
 			if guardar and h.is_on_floor() and h.auto == null and h.estado == Peleador.E.NORMAL and partida.mapa.peligro_en(h.global_position + Vector3.UP * 0.3) == "":
 				_firmes[i] = h.global_position
 			continue
@@ -486,7 +542,9 @@ func blanco(p: Peleador) -> bool:
 	return not (p in actores) and p.rol.get("modo", "") != "vecino"
 
 func vida_de(p: Peleador) -> int:
-	return roundi(p.rol.vida * VIDA_POR_PERSONAS[personas()] * maxf(0.55, 1.0 - 0.12 * caidas)) if p.rol.has("jefe") else int(p.rol.get("vida", Peleador.VIDA_MAX))
+	if p.rol.has("jefe"):
+		return roundi(p.rol.vida * VIDA_POR_PERSONAS[personas()] * nivel().jefe * maxf(0.55, 1.0 - 0.12 * caidas))
+	return roundi(p.rol.vida * nivel().vida) if p.rol.has("vida") and p.rol.get("modo", "") != "vecino" else int(p.rol.get("vida", Peleador.VIDA_MAX))
 
 func poner(estilo: String, pos: Vector3, arma := -1, equipo := 2, giro := 0.0) -> Peleador:
 	for i in range(HEROES, TODOS):
@@ -537,6 +595,35 @@ func enemigos() -> Array[Peleador]:
 		if p.vivo() and p.equipo == 2 and not (p in actores):
 			l.append(p)
 	return l
+
+# Elige por dónde van a salir: lugares que estén adelante de las personas, no pegados a nadie y, si son varios, para el mismo lado.
+func elegir_bocas(puntos: Array, cuantas: int) -> Array:
+	var guias := heroes().filter(func(h): return h.vivo() and partida.es_persona(h))
+	if guias.is_empty():
+		guias = heroes()
+	var yo: Vector3 = guias[0].global_position
+	for g in guias: # el que va más adelante
+		if g.global_position.z < yo.z:
+			yo = g.global_position
+	var costo := func(q: Vector3) -> float:
+		var d := q - yo
+		var l := Vector2(d.x, d.z).length()
+		return absf(l - 20.0) + (80.0 if l < 9.0 else 0.0) + (40.0 if d.z > 3.0 else 0.0) + absf(d.y) * 4.0
+	var orden := puntos.duplicate()
+	orden.sort_custom(func(a, b): return costo.call(a) < costo.call(b))
+	var elegidas := [orden.pop_front()]
+	var frente: Vector3 = (elegidas[0] - yo) * Vector3(1, 0, 1)
+	while elegidas.size() < cuantas and orden:
+		var mejor = null
+		for q in orden:
+			var a: float = frente.angle_to((q - yo) * Vector3(1, 0, 1))
+			if a < 1.75 and costo.call(q) < 40.0 and (mejor == null or a < frente.angle_to((mejor - yo) * Vector3(1, 0, 1))):
+				mejor = q
+		if mejor == null:
+			break
+		elegidas.append(mejor)
+		orden.erase(mejor)
+	return elegidas
 
 func lejos_de_todos(puntos: Array) -> Vector3:
 	var buenos := puntos.filter(func(q): return heroes().all(func(h): return h.global_position.distance_to(q) > 9.0))
@@ -663,7 +750,7 @@ func tirar(desde: Vector3, meta: Vector3, dano: int, sin: Array[RID], error := 0
 	var q := PhysicsRayQueryParameters3D.create(desde, desde + d * 1.15, 1 | 4, sin)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	var fin: Vector3 = r.position if r else q.to
-	var real := maxi(1, roundi(dano * Bot.NIVELES[partida.dificultad].dano))
+	var real := maxi(1, roundi(dano * nivel().dano))
 	for h in heroes():
 		if h.vivo() and not h.adentro():
 			var c := Geometry3D.get_closest_points_between_segments(desde, fin, h.global_position + Vector3.UP * 0.3, h.global_position + Vector3.UP * h.alto())

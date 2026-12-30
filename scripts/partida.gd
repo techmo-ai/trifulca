@@ -425,10 +425,16 @@ func atacantes(o: Peleador, menos: Bot) -> int:
 func es_persona(p: Peleador) -> bool:
 	return not prueba.activa and red.es_humano(peleadores.find(p))
 
+# En la campaña los enemigos usan la dificultad de la campaña, le peguen a quien le peguen.
+func nivel_bots(b: Peleador, contra_persona: bool) -> Dictionary:
+	if campana.activa and b.equipo == 2:
+		return campana.nivel()
+	return Bot.NIVELES[dificultad if contra_persona else 2]
+
 func factor_dano(autor: Peleador, victima: Peleador) -> float:
 	if campana.activa:
 		if autor.equipo == 2:
-			return autor.rol.get("dano", 1.0) * Bot.NIVELES[dificultad].dano
+			return autor.rol.get("dano", 1.0) * campana.nivel().dano
 		return 1.0 if es_persona(autor) else 0.6 # los compañeros ayudan, pero no hacen todo
 	if not es_persona(autor) and es_persona(victima):
 		return Bot.NIVELES[dificultad].dano
