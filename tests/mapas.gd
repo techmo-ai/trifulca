@@ -34,13 +34,17 @@ func _saltar(m, nombre: String) -> void:
 		for i in r.size() - 1:
 			todos.append([r[i], r[i + 1]])
 	n = todos.size()
-	while todos: # varios a la vez, uno por peleador
+	while todos: # varios a la vez, en tramos separados para que no se choquen
 		var tanda := {}
 		for p in quienes:
-			if todos:
-				tanda[p] = todos.pop_back()
+			var libres := todos.filter(func(t): return tanda.values().all(func(u): return ((t[0] + t[1]) * 0.5).distance_to((u[0] + u[1]) * 0.5) > 12.0))
+			if libres:
+				tanda[p] = libres.back()
+				todos.erase(tanda[p])
 				p.aparecer(tanda[p][0] + Vector3.UP * 0.1)
 				p.proteccion = 99.0
+			else: # que no quede en el camino
+				p.aparecer(m.mapa.apariciones[quienes.find(p)] + Vector3.UP * 0.1)
 		for i in 20:
 			await physics_frame
 		for i in 150:
@@ -64,6 +68,9 @@ func _saltar(m, nombre: String) -> void:
 func _mapa(m, k: int) -> void:
 	var nombre: String = Mapa.LISTA[k][0]
 	m.pausar_bots(true)
+	m.bot_local.set_physics_process(false) # la pelea del mapa anterior lo deja prendido y con teclas apretadas
+	for p in m.peleadores:
+		p.soltar_ordenes()
 	m.poner_mapa(k)
 	m.reiniciar()
 	var tics := 0
