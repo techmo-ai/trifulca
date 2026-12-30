@@ -36,6 +36,7 @@ var efectos: Efectos
 var hud: Hud
 var prueba: Prueba
 var red: Red
+var campana: Campana
 var sonidos: Sonidos
 var objetos: Objetos
 var misiles: Misiles
@@ -61,12 +62,16 @@ func _ready() -> void:
 	red.name = "Red" # mismo nombre en todas las PCs para que se encuentren los mensajes
 	red.partida = self
 	add_child(red)
+	campana = Campana.new()
+	campana.partida = self
 	objetos = Objetos.new()
 	objetos.partida = self
 	add_child(objetos)
 	misiles = Misiles.new()
 	misiles.partida = self
 	add_child(misiles)
+	for k in Campana.TODOS - plantel.size(): # lugares de más, para los enemigos de la campaña
+		plantel.append({"estilo": PERSONAJES.keys()[k], "equipo": 2})
 	for d in plantel:
 		var p := Peleador.new()
 		p.partida = self
@@ -92,6 +97,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.partida = self
 	add_child(hud)
+	add_child(campana)
 	add_child(prueba)
 	con_sombras = nivel == 3
 	poner_mapa(mapa_elegido if mapa_elegido >= 0 else 1)
@@ -119,6 +125,18 @@ func nombres_iniciales() -> void:
 		peleadores[0].nombre = "Vos"
 
 # Pone en ese lugar el personaje y el equipo elegidos en esta PC.
+# Lugares en uso: en la campaña hay más, porque los enemigos también ocupan uno.
+func lugares() -> int:
+	return Campana.TODOS if campana.activa else LUGARES
+
+# En cuántos puede entrar una persona.
+func cupos() -> int:
+	return Campana.HEROES if campana.activa else LUGARES
+
+func preparar_bot(i: int) -> void:
+	_bots[i].preparar()
+	_bots[i].set_physics_process(true)
+
 func vestir(i: int) -> void:
 	var p := peleadores[i]
 	p.poner_estilo(plantel[i].estilo)
@@ -132,6 +150,8 @@ func _renombrar() -> void:
 		var p := peleadores[i]
 		if red.es_humano(i) or not p.activo:
 			continue
+		if campana.activa and i >= Campana.HEROES:
+			break
 		var n: String = PERSONAJES[p.estilo]
 		veces[n] = veces.get(n, 0) + 1
 		p.nombre = n if veces[n] == 1 else "%s %d" % [n, veces[n]]
@@ -139,12 +159,17 @@ func _renombrar() -> void:
 # Cambios hechos en el menú. En línea, cada uno elige su personaje y quien hace de servidor, los equipos y los bots.
 func cambiar_lugar(i: int, estilo: String, equipo: int) -> void:
 	var p := peleadores[i]
+	if campana.activa: # ahí son un solo equipo, y Carcajada es el villano
+		equipo = plantel[i].equipo
+		if estilo == "P8":
+			hud.aviso("En la campaña Carcajada juega para él mismo", 3.0)
+			return
 	if red.es_cliente():
 		if p == local:
 			plantel[0].estilo = estilo
 			red.pedir_cambio.rpc_id(1, estilo, equipo)
 		return
-	p.equipo = equipo
+	p.equipo = 1 if campana.activa else equipo
 	plantel[i].equipo = equipo
 	if not p.externo:
 		p.poner_estilo(estilo)
@@ -212,7 +237,7 @@ func _armar_insignias() -> void:
 	_insignias.transform_format = MultiMesh.TRANSFORM_3D
 	_insignias.use_colors = true
 	_insignias.mesh = Modelo.torno([[0.0, 0.01, 0.01], [0.2, 0.13, 0.13], [0.24, 0.06, 0.06]], 4)
-	_insignias.instance_count = LUGARES
+	_insignias.instance_count = Campana.TODOS
 	_nodo_insignias = MultiMeshInstance3D.new()
 	_nodo_insignias.multimesh = _insignias
 	_nodo_insignias.material_override = Rompibles._material_charco()
@@ -226,7 +251,7 @@ func _ver_insignias() -> void:
 		return
 	for i in peleadores.size():
 		var p := peleadores[i]
-		var se_ve := p != local and p.equipo > 0 and p.vivo() and p.is_visible_in_tree()
+		var se_ve := p != local and p.equipo > 0 and p.vivo() and p.is_visible_in_tree() and not campana.es_actor(p)
 		_insignias.set_instance_transform(i, Transform3D(Basis.IDENTITY, p.global_position + Vector3.UP * (p.alto() + 0.3)) if se_ve else Rompibles.NADA)
 		_insignias.set_instance_color(i, COLORES[p.equipo])
 
@@ -299,26 +324,28 @@ func _leer_opciones() -> void:
 		mapa_elegido = clampi(int(c.get_value("juego", "mapa", -1)), -1, Mapa.LISTA.size() - 1)
 		calidad = clampi(int(c.get_value("juego", "calidad", -1)), -1, CALIDADES.size() - 1)
 		nivel = calidad if calidad >= 0 else clampi(int(c.get_value("juego", "nivel", nivel)), 0, nivel)
+		Sonidos.con_musica = bool(c.get_value("juego", "musica", true))
 		Modelo.poner_borde(bool(c.get_value("juego", "borde", true)))
 
 func guardar_opciones() -> void:
 	var c := ConfigFile.new()
 	c.set_value("juego", "bots", cantidad_bots)
 	c.set_value("juego", "dificultad", dificultad)
-	c.set_value("juego", "equipos", con_equipos)
+	c.set_value("juego", "equipos", campana._antes.equipos if campana.activa and campana._antes else con_equipos)
 	for i in LUGARES:
 		c.set_value("plantel", "estilo%d" % i, plantel[i].estilo)
 		c.set_value("plantel", "equipo%d" % i, plantel[i].equipo)
 	c.set_value("juego", "mapa", mapa_elegido)
 	c.set_value("juego", "calidad", calidad)
 	c.set_value("juego", "nivel", nivel)
+	c.set_value("juego", "musica", Sonidos.con_musica)
 	c.set_value("juego", "borde", Modelo.borde_activo)
 	c.save(OPCIONES)
 
 # --- Mapa ---
 
 func poner_mapa(i: int) -> void:
-	numero_mapa = clampi(i, 0, Mapa.LISTA.size() - 1)
+	numero_mapa = i if Mapa.existe(i) else 1
 	for a in autos:
 		a.vaciar()
 	if mapa:
@@ -330,6 +357,10 @@ func poner_mapa(i: int) -> void:
 	rompibles.armar(mapa.piezas)
 	_armar_vehiculos()
 	jugador.camara.far = mapa.lejos
+	campana.cambio_mapa(numero_mapa)
+	for k in range(lugares(), peleadores.size()): # los que sobran al volver a la partida común
+		if peleadores[k].activo:
+			peleadores[k].poner_activo(false)
 	_t_medida = -4.0
 	_medidos = 0
 	efectos.sangre.limpiar()
@@ -337,13 +368,18 @@ func poner_mapa(i: int) -> void:
 	for p in rompibles.piezas:
 		if p.dato("mueve") or p.tipo in [Pieza.T.CABLE, Pieza.T.TANQUE]:
 			sueltas.append(p.get_rid())
+	for b: StaticBody3D in mapa.portones.values(): # se van a abrir: que no corten los caminos
+		sueltas.append(b.get_rid())
 	if not red.es_cliente():
 		rutas.armar(mapa, sueltas)
 	if red.modo == Red.Modo.SERVIDOR:
 		red.mapa.rpc(numero_mapa)
+		campana._mandar()
 
 func elegir_mapa(i: int) -> void:
 	mapa_elegido = i
+	if campana.activa:
+		return
 	if i >= 0 and i != numero_mapa:
 		poner_mapa(i)
 		reiniciar()
@@ -357,10 +393,16 @@ func poner_sombras(si: bool) -> void:
 func repartir() -> void:
 	if red.es_cliente():
 		return
+	if campana.activa:
+		for i in Campana.HEROES:
+			if not peleadores[i].activo:
+				peleadores[i].poner_activo(true)
+		_renombrar()
+		return
 	var quedan := maxi(4, cantidad_bots + 1) if prueba.activa else cantidad_bots
 	for i in peleadores.size():
 		var si := red.es_humano(i)
-		if not si and quedan > 0:
+		if not si and i < LUGARES and quedan > 0:
 			quedan -= 1
 			si = true
 		if peleadores[i].activo != si:
@@ -380,6 +422,10 @@ func es_persona(p: Peleador) -> bool:
 	return not prueba.activa and red.es_humano(peleadores.find(p))
 
 func factor_dano(autor: Peleador, victima: Peleador) -> float:
+	if campana.activa:
+		if autor.equipo == 2:
+			return autor.rol.get("dano", 1.0) * Bot.NIVELES[dificultad].dano
+		return 1.0 if es_persona(autor) else 0.6 # los compañeros ayudan, pero no hacen todo
 	if not es_persona(autor) and es_persona(victima):
 		return Bot.NIVELES[dificultad].dano
 	return 1.0
@@ -486,9 +532,7 @@ func direcciones() -> PackedStringArray:
 			lista.append(ip)
 	return lista
 
-func reiniciar() -> void:
-	tiempo = DURACION
-	terminada = false
+func limpiar_mapa() -> void:
 	for a in autos:
 		a.vaciar()
 		a.reponer()
@@ -497,6 +541,11 @@ func reiniciar() -> void:
 		red.rompibles.rpc(rompibles.empaquetar(), rompibles.empaquetar_zonas())
 	objetos.reiniciar()
 	misiles.reiniciar()
+
+func reiniciar() -> void:
+	tiempo = DURACION
+	terminada = false
+	limpiar_mapa()
 	for i in peleadores.size():
 		peleadores[i].bajas = 0
 		peleadores[i].muertes = 0
@@ -507,6 +556,8 @@ func reiniciar() -> void:
 		peleadores[i].inclinacion = 0.0
 
 func mejor_aparicion(quien: Peleador) -> Vector3:
+	if campana.activa:
+		return campana.aparicion(quien)
 	var mejor := mapa.apariciones[0]
 	var record := -1.0
 	for punto in mapa.apariciones: # lejos de los rivales, pero no en la otra punta del mapa
@@ -529,7 +580,7 @@ func anotar_baja(autor: Peleador, victima: Peleador) -> void:
 	sonidos.baja(autor, victima)
 	if red.modo == Red.Modo.SERVIDOR:
 		red.baja.rpc(peleadores.find(autor), peleadores.find(victima))
-	if autor and (puntos(autor.equipo) >= META_EQUIPO if con_equipos else autor.bajas >= META_BAJAS) and not prueba.activa:
+	if autor and (puntos(autor.equipo) >= META_EQUIPO if con_equipos else autor.bajas >= META_BAJAS) and not prueba.activa and not campana.activa:
 		_terminar()
 
 func puntos(equipo: int) -> int:
@@ -556,7 +607,7 @@ func _terminar() -> void:
 func _process(delta: float) -> void:
 	_ver_insignias()
 	_cuidar_fps(delta)
-	if red.es_cliente():
+	if red.es_cliente() or campana.activa:
 		return
 	if terminada:
 		_reinicio -= delta
@@ -608,7 +659,7 @@ func _input(e: InputEvent) -> void:
 				guardar_opciones()
 				hud.aviso("Calidad: " + nombre_calidad(), 2.0)
 		KEY_F5:
-			if not prueba.activa and not red.en_linea():
+			if not prueba.activa and not red.en_linea() and not campana.activa:
 				_empezar_prueba()
 		KEY_F1:
 			if not prueba.activa:

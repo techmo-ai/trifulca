@@ -31,6 +31,13 @@ func poner(pos: Vector3, radio: float, seg: float) -> void:
 		_lista.append({"pos": pos, "radio": radio, "t": 0.0, "seg": maxf(0.05, seg)})
 	show()
 
+# De qué círculo hay que salir, si está adentro de alguno.
+func adentro(p: Vector3) -> Dictionary:
+	for m in _lista:
+		if absf(p.y - m.pos.y) < 2.0 and Vector2(p.x - m.pos.x, p.z - m.pos.z).length() < m.radio + 0.4:
+			return m
+	return {}
+
 func limpiar() -> void:
 	_lista.clear()
 

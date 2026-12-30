@@ -3,10 +3,10 @@ extends Control
 # Menú principal: a la izquierda las secciones, a la derecha lo que se elige, y JUGAR siempre a la vista.
 const ACENTO := Color(1.0, 0.62, 0.16)
 const VERDE := Color(0.22, 0.66, 0.3)
-const SECCIONES := {"partida": "Partida", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
+const SECCIONES := {"campana": "Campaña", "partida": "Partida", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
 const TECLAS := [["W A S D", "Moverse"], ["Shift", "Correr (disparando se camina lento)"], ["Espacio", "Saltar y trepar bordes"], ["Ctrl", "Agacharse"],
 	["C", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira, o bloquear golpes"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
-	["1  2  3", "Golpes, pistola, arma grande"], ["R", "Recargar"], ["G", "Tirar el arma"], ["E", "Agarrar un arma, subir o bajar de un vehículo"],
+	["1  2  3", "Golpes, pistola, arma grande"], ["R", "Recargar"], ["G / Q", "Tirar el arma / gancho (si ya lo ganaste)"], ["E", "Agarrar un arma, subir o bajar de un vehículo"],
 	["Bici", "Espacio: saltar. Ctrl: willy. Clic: disparar"], ["Helicóptero", "Espacio: subir. Ctrl: bajar. Clic: minigun"], ["F6 / F7", "Calidad / volumen"], ["F11 / Esc", "Pantalla completa / este menú"]]
 var partida: Partida
 var x: Button
@@ -24,6 +24,11 @@ var _modos: Array[Button] = []
 var _calidades: Array[Button] = []
 var _bordes: Array[Button] = []
 var _volumenes: Array[Button] = []
+var _musicas: Array[Button] = []
+var _misiones: Array[Button] = []
+var _seguir: Button
+var _dejar: Button
+var _aviso_campana: Label
 var _pantallas: Array[Button] = []
 var _cuantos: Label
 var _en_uso: Label
@@ -83,6 +88,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	der.add_child(panel)
+	_pagina_campana(panel)
 	_pagina_partida(panel)
 	_pagina_personajes(panel)
 	_pagina_online(panel)
@@ -181,6 +187,48 @@ func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, 
 	return lista
 
 # --- Secciones ---
+
+func _pagina_campana(panel: Control) -> void:
+	var v := _columna(panel, 9)
+	_paginas["campana"] = v
+	var t := _texto(v, "Un equipo de 3 contra Carcajada y su banda. Los lugares sin persona los ocupan bots, que te ayudan y te levantan si caes.", 19, Color(1, 1, 1, 0.8))
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hueco(v, 2)
+	_seguir = _boton(v, "", func(): _misionar(partida.campana.guardada[0], partida.campana.guardada[1]))
+	_hueco(v, 2)
+	_texto(v, "ELEGIR MISIÓN", 18, Color(1, 1, 1, 0.6))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 8)
+	v.add_child(g)
+	for i in Campana.MISIONES.size():
+		var b := _boton(g, "", _misionar.bind(i, 0))
+		b.custom_minimum_size = Vector2(430, 46)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_misiones.append(b)
+	_hueco(v, 2)
+	_dejar = _boton(v, "Salir de la campaña", func(): partida.campana.salir())
+	_aviso_campana = _texto(v, "", 19, ACENTO)
+	_aviso_campana.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _misionar(i: int, etapa: int) -> void:
+	var error := partida.campana.empezar(i, etapa)
+	_aviso_campana.text = error
+	if error == "":
+		partida.jugar()
+
+func _ver_campana(cliente: bool) -> void:
+	var c := partida.campana
+	for i in _misiones.size():
+		var abierta := i <= c.hechas
+		_misiones[i].text = " %d.  %s%s" % [i + 1, Campana.MISIONES[i].nombre if abierta else "???", "   ✔" if i < c.hechas else ""]
+		_misiones[i].disabled = cliente or not abierta
+	_seguir.text = "SEGUIR:  %s%s" % [Campana.MISIONES[c.guardada[0]].nombre, ", punto %d" % (c.guardada[1] + 1) if c.guardada[1] else ""]
+	_seguir.disabled = cliente
+	_dejar.visible = c.activa and not cliente
+	if cliente:
+		_aviso_campana.text = "La misión la elige quien creó la partida."
 
 func _pagina_partida(panel: Control) -> void:
 	var v := _columna(panel, 10)
@@ -311,6 +359,10 @@ func _pagina_opciones(panel: Control) -> void:
 	_hueco(v, 6)
 	_volumenes = _elegir(v, "VOLUMEN", ["100%", "50%", "Sin sonido"], func(i): partida.sonidos.poner_volumen(i))
 	_hueco(v, 6)
+	_musicas = _elegir(v, "MÚSICA DE LA CAMPAÑA", ["Sí", "No"], func(i):
+		partida.sonidos.poner_musica(i == 0)
+		partida.guardar_opciones())
+	_hueco(v, 6)
 	_pantallas = _elegir(v, "PANTALLA", ["Ventana", "Completa"], func(i): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if i else DisplayServer.WINDOW_MODE_WINDOWED))
 	_hueco(v, 2)
 	_boton(v, "Medir el rendimiento (F5, tarda 1 minuto)", func():
@@ -368,8 +420,8 @@ func ver() -> void:
 		return
 	# En una partida ajena, el mapa y los bots los elige quien la creó
 	var cliente := partida.red.es_cliente()
-	_marcar(_mapas, partida.mapa_elegido + 1, cliente)
-	_marcar(_modos, int(partida.con_equipos), cliente)
+	_marcar(_mapas, partida.mapa_elegido + 1, cliente or partida.campana.activa)
+	_marcar(_modos, int(partida.con_equipos), cliente or partida.campana.activa)
 	_marcar(niveles, partida.dificultad, cliente)
 	_marcar(_calidades, partida.calidad + 1)
 	_marcar(_bordes, 0 if Modelo.borde_activo else 1)
@@ -382,6 +434,8 @@ func ver() -> void:
 	_salir.visible = partida.red.en_linea()
 	if partida.red.modo != Red.Modo.SERVIDOR:
 		_codigo.hide()
+	_ver_campana(cliente)
+	_marcar(_musicas, 0 if Sonidos.con_musica else 1)
 	if _paginas["personajes"].visible:
 		_ver_personajes(cliente)
 
@@ -391,11 +445,11 @@ func _ver_personajes(cliente: bool) -> void:
 	for i in filas.size():
 		var p := partida.peleadores[i]
 		var f := filas[i]
-		f.fila.visible = p.activo # solo los que juegan
+		f.fila.visible = p.activo and i < partida.cupos() # solo los que juegan
 		f.boton.text = p.nombre
 		f.boton.set_pressed_no_signal(i == _editando)
 		f.boton.disabled = not _se_puede(i, cliente)
-		f.equipo.visible = partida.con_equipos
+		f.equipo.visible = partida.con_equipos and not partida.campana.activa
 		f.equipo.text = "Azul" if p.equipo == 1 else "Rojo"
 		f.equipo.disabled = cliente and p != partida.local
 		for n in ["font_color", "font_hover_color"]:

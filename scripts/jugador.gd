@@ -63,6 +63,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_G: p.pide_soltar = p.auto == null
 			KEY_SPACE: p.saltar = not p.adentro()
 			KEY_E: p.pide_auto = true
+			KEY_Q: p.pide_gancho = p.auto == null
 
 func _eje(mas: Key, menos: Key) -> float:
 	return float(Input.is_physical_key_pressed(mas)) - float(Input.is_physical_key_pressed(menos))
@@ -70,7 +71,7 @@ func _eje(mas: Key, menos: Key) -> float:
 func _physics_process(_delta: float) -> void:
 	if p.partida.prueba.activa:
 		return
-	var libre := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not p.partida.terminada
+	var libre := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not p.partida.terminada and not p.partida.campana.en_cine
 	var ejes := Vector2(_eje(KEY_D, KEY_A), _eje(KEY_W, KEY_S)) if libre else Vector2.ZERO
 	p.mover = ejes
 	p.freno = libre and Input.is_physical_key_pressed(KEY_SPACE)
@@ -162,6 +163,8 @@ func _process(delta: float) -> void:
 			centro += Vector3.UP * 0.6
 		if p.estado == Peleador.E.MUERTO:
 			meta = 5.5
+		elif p.partida.campana.estado.jefes: # contra un jefe se ve más lejos
+			meta += 1.3
 		elif p.paracaidas:
 			meta = 6.5
 		elif p.estado == Peleador.E.MONTADO:

@@ -5,7 +5,7 @@
 2. Cada tarea va en su propia rama: `nombre/tarea`, por ejemplo `ana/moto`. Nunca se sube directo a `main`.
 3. Cambios chicos: una tarea por pull request.
 4. El pull request dice, en español simple: qué cambió, por qué, cómo probarlo y quién lo pidió.
-5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd`, `godot --headless --fixed-fps 60 --path . -s tests/mapas.gd` y `godot --headless --path . -s tests/red.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
+5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd`, `godot --headless --fixed-fps 60 --path . -s tests/mapas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/campana.gd`, `godot --headless --path . -s tests/red.gd` y `godot --headless --path . -s tests/red_campana.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
 6. Otra persona lo prueba y lo aprueba antes de unirlo.
 7. Al unirlo a `main`, GitHub prueba el juego y publica solo el ejecutable en Releases, "Última versión".
 8. Con una rama abierta más de un día, traer `main` a la rama para no quedar desactualizado.
@@ -52,7 +52,12 @@
 | `red.gd` | Online: servidor, clientes y predicción |
 | `puerta.gd` | Código para entrar desde otra casa: pide al router que abra el puerto (UPnP) |
 | `efectos.gd` | Trazas, impactos, polvo, humo y explosión |
-| `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` |
+| `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` y la música de `tools/musica.py` |
+| `campana.gd` | Campaña: lista de misiones y premios, héroes, enemigos, puntos de control y lo que se manda a los clientes |
+| `mision.gd`, `misiones/` | Guion de cada misión, escrito con `await`. Corre solo en el servidor |
+| `enemigos.gd`, `disfraces.gd` | Datos y aspecto de enemigos y jefes |
+| `jefe.gd`, `marcas.gd` | Cómo pelean los jefes y los círculos que avisan sus ataques |
+| `relato.gd` | Objetivo, diálogos, títulos, franjas de cine y vida de los jefes |
 | `prueba.gd` | Prueba de rendimiento |
 
 Disparar caminando lento es una prueba: `CORRE_Y_DISPARA := true` en `peleador.gd` vuelve a permitir correr y disparar.
@@ -61,11 +66,18 @@ Disparar caminando lento es una prueba: `CORRE_Y_DISPARA := true` en `peleador.g
 
 `taller/` tiene la escena para previsualizar personajes y armas; no va en el juego publicado.
 
+## Campaña
+- Mapa y guion de cada misión: agregarlos a `Campana.MISIONES`. Los mapas se recorren hacia -z y se numeran desde `Campana.DESDE`.
+- `Campana.estado` es lo que sigue siendo cierto (objetivo, jefes, puertas); `Campana.emitir` es lo que pasa una vez (un diálogo, una marca).
+- Los lugares 0 a 2 son los héroes; del 3 al 13, los enemigos. En la partida común se usan solo los primeros 10.
+- Todo ataque fuerte de un jefe avisa antes (`aviso`) y se puede esquivar.
+
 ## Online
 - Los estados que uno empieza (golpe, patada, tackle) se predicen en el cliente. Los que impone otro (caer, ser agarrado, morir) van por `Peleador.imponer`, solo en el servidor.
 - El servidor decide vida, kills, auto y posiciones. El cliente nunca aplica daño.
 - Lo que cambia el movimiento va en `Peleador.paso`, para que servidor y cliente calculen lo mismo.
 - Los tiros se juzgan donde el tirador veía al rival (`Red.posicion_vista`), con hasta 0,4 s de retroceso.
 - El número de cada pieza rompible es su orden en `Mapa.piezas`: tiene que ser igual en todas las PCs, sin azar.
+- La foto del estado tiene que entrar en un paquete de 1392 bytes: va apretada con `Red._apretar`.
 - Si cambia el formato de los mensajes, subir `PROTOCOLO` en `red.gd`.
 - Un vehículo cerrado recibe todo el daño de quien lo maneja (`Peleador.adentro`). Los pasajeros (`Auto.asientos`) se ven, disparan y les pueden dar; entre los que comparten vehículo no se lastiman. En línea lo mueve el servidor; el cliente lo interpola.

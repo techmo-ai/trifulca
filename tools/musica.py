@@ -1,0 +1,150 @@
+"""Música y sonidos originales de la campaña de Trifulca, hechos por síntesis.
+Uso: python3 tools/musica.py  (necesita numpy)  ->  escribe sonidos/*.wav"""
+import os, wave
+import numpy as np
+R = 22050
+AQUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sonidos")
+azar = np.random.default_rng(11)
+
+def hz(nota):  # nota MIDI
+    return 440.0 * 2 ** ((nota - 69) / 12)
+
+def onda(tipo, f, seg, vib=0.0):
+    t = np.arange(int(seg * R)) / R
+    fase = f * t + vib * np.sin(2 * np.pi * 5.5 * t) * f / 200
+    x = fase % 1.0
+    return {"seno": np.sin(2 * np.pi * fase), "cuad": np.tanh(6 * np.sin(2 * np.pi * fase)), "tri": 4 * np.abs(x - 0.5) - 1, "sierra": 2 * x - 1}[tipo]
+
+def env(n, ataque, caida, sost=0.0):
+    t = np.arange(n) / R
+    e = np.minimum(1, t / max(ataque, 1e-4)) * (sost + (1 - sost) * np.exp(-t / caida))
+    fin = min(n, int(0.015 * R))
+    e[-fin:] *= np.linspace(1, 0, fin)
+    return e
+
+def grave(x, corte):  # filtro que saca los agudos
+    F = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / R)
+    return np.fft.irfft(F / (1 + (f / corte) ** 4), len(x))
+
+class Tema:
+    def __init__(self, pulso, pulsos):
+        self.p = pulso
+        self.x = np.zeros(int(pulso * pulsos * R))
+    def pon(self, cuando, s, vol):  # lo que pasa del final vuelve al principio: así el tema se repite sin corte
+        i = (int(cuando * self.p * R) + np.arange(len(s))) % len(self.x)
+        np.add.at(self.x, i, s * vol)
+    def nota(self, cuando, n, dura, tipo, vol, ataque=0.005, caida=0.25, sost=0.3, corte=3000, vib=0.0):
+        s = onda(tipo, hz(n), dura * self.p, vib)
+        self.pon(cuando, grave(s, corte) * env(len(s), ataque, caida, sost), vol)
+    def bombo(self, c, vol=0.9):
+        t = np.arange(int(0.22 * R)) / R
+        self.pon(c, np.sin(2 * np.pi * (45 * t + 9 * (1 - np.exp(-t * 28)))) * np.exp(-t / 0.07), vol)
+    def caja(self, c, vol=0.5):
+        t = np.arange(int(0.18 * R)) / R
+        self.pon(c, (azar.uniform(-1, 1, len(t)) * 0.8 + np.sin(2 * np.pi * 190 * t) * 0.5) * np.exp(-t / 0.05), vol)
+    def plato(self, c, vol=0.14, dura=0.03):
+        r = azar.uniform(-1, 1, int(dura * 5 * R))
+        self.pon(c, np.diff(r, prepend=0) * np.exp(-np.arange(len(r)) / R / dura), vol)
+
+def guardar(nombre, x, pico):
+    x = np.tanh(x * 1.1)
+    x = x / np.abs(x).max() * pico
+    with wave.open(os.path.join(AQUI, nombre + ".wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+
+def feria():  # vals de calesita, un poco torcido
+    t = Tema(60 / 156, 48)
+    acordes = [(45, [57, 60, 64]), (45, [57, 60, 64]), (40, [56, 59, 64]), (40, [56, 59, 62]), (45, [57, 60, 64]), (41, [57, 60, 65]), (40, [56, 59, 64]), (45, [57, 60, 64])] * 2
+    voz = [76, 75, 76, 81, 80, 76, 74, 71, 74, 72, 71, 68, 69, 72, 76, 77, 74, 77, 76, 75, 76, 69, None, None,
+           81, 80, 81, 84, 81, 76, 80, 79, 80, 83, 80, 76, 81, 84, 88, 86, 84, 81, 80, 76, 80, 81, None, None]
+    for c, (b, a) in enumerate(acordes):
+        t.nota(c * 3, b, 0.9, "tri", 0.5, caida=0.3)
+        for k in (1, 2):
+            for n in a:
+                t.nota(c * 3 + k, n, 0.4, "cuad", 0.07, caida=0.1, corte=1800)
+        t.plato(c * 3 + 1, 0.06); t.plato(c * 3 + 2, 0.06)
+        if c % 2 == 0: t.bombo(c * 3, 0.45)
+    for k, n in enumerate(voz):
+        if n:
+            t.nota(k, n, 0.95, "tri", 0.26, caida=0.4, vib=1.6, corte=5000)
+            t.nota(k, n + 12, 0.5, "seno", 0.07, caida=0.15, vib=2.0)
+    return t.x
+
+def calle():  # suspenso, para cuando se avanza
+    t = Tema(60 / 104, 32)
+    for c, b in enumerate([33, 33, 36, 31, 33, 33, 29, 28]):
+        for k, d in enumerate([0, 0, 12, 0, 0, 10, 0, 7]):
+            t.nota(c * 4 + k / 2, b + d, 0.42, "sierra", 0.34, caida=0.16, corte=420)
+        for n in (b + 24, b + 27, b + 31):
+            t.nota(c * 4, n, 4.0, "sierra", 0.045, ataque=0.5, caida=3.0, sost=0.6, corte=900)
+        t.bombo(c * 4, 0.6); t.bombo(c * 4 + 2.5, 0.45); t.caja(c * 4 + 2, 0.2)
+        for k in range(8): t.plato(c * 4 + k / 2, 0.05 if k % 2 else 0.09)
+    for c, n in [(6, 69), (7, 68), (14, 72), (15, 71), (22, 69), (23, 64), (30, 65), (31, 64)]:
+        t.nota(c, n, 0.9, "tri", 0.14, caida=0.5, vib=1.0)
+    return t.x
+
+def pelea():  # rápida, para las oleadas
+    t = Tema(60 / 156, 64)
+    bajos = [40, 40, 43, 45, 40, 40, 47, 46, 40, 40, 43, 45, 36, 38, 40, 40]
+    riff = [(0, 64), (0.75, 67), (1.5, 69), (2, 70), (2.5, 69), (3, 67), (3.5, 64)]
+    for c, b in enumerate(bajos):
+        for k in range(8):
+            t.nota(c * 4 + k / 2, b + (12 if k in (3, 6) else 0), 0.45, "sierra", 0.36, caida=0.14, corte=900)
+        for d in (0, 7):
+            t.nota(c * 4, b + 12 + d, 0.8, "sierra", 0.14, caida=0.3, corte=2200)
+            t.nota(c * 4 + 2.5, b + 12 + d, 0.6, "sierra", 0.12, caida=0.2, corte=2200)
+        for k in (0, 1.5, 2, 3.5): t.bombo(c * 4 + k, 0.75)
+        for k in (1, 3): t.caja(c * 4 + k, 0.5)
+        if c % 4 == 3:
+            for k in range(4): t.caja(c * 4 + 3 + k / 4, 0.25 + 0.08 * k)
+        for k in range(8): t.plato(c * 4 + k / 2, 0.12 if k % 2 == 0 else 0.07)
+        if c % 4 < 2 or c >= 8:
+            for q, n in riff: t.nota(c * 4 + q, n + (b - 40), 0.42, "cuad", 0.13, caida=0.16, corte=3500, vib=0.8)
+    return t.x
+
+def jefe():  # pesada
+    t = Tema(60 / 138, 64)
+    for c, b in enumerate([33, 33, 34, 33, 33, 33, 39, 38, 33, 33, 34, 33, 41, 40, 39, 38]):
+        for k, d in [(0, 0), (0.5, 0), (0.75, 0), (1.5, 1), (2, 0), (2.5, 0), (2.75, 0), (3.5, 3)]:
+            s = np.tanh(3 * onda("sierra", hz(b + d), 0.4 * t.p)) + 0.6 * np.tanh(3 * onda("sierra", hz(b + d + 7), 0.4 * t.p))
+            t.pon(c * 4 + k, grave(s, 1300) * env(len(s), 0.004, 0.12, 0.25), 0.34)
+        for k in (0, 0.75, 2, 2.75): t.bombo(c * 4 + k, 0.95)
+        for k in (1, 3): t.caja(c * 4 + k, 0.6)
+        for k in range(16): t.plato(c * 4 + k / 4, 0.1 if k % 4 == 0 else 0.045)
+        for n in (b + 24, b + 25 if c % 4 == 2 else b + 27, b + 31):
+            t.nota(c * 4, n, 1.6, "sierra", 0.09, ataque=0.03, caida=0.7, corte=1700)
+    linea = [69, 70, 69, 65, 64, 65, 69, 76, 75, 74, 69, 70, 72, 70, 69, 68]
+    for k, n in enumerate(linea):
+        t.nota(32 + k * 2, n, 1.7, "cuad", 0.12, caida=0.6, corte=2600, vib=1.6)
+    return t.x
+
+def ruido(seg, caida, corte, ataque=0.002):
+    return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
+
+def desliza(seg, f0, f1, tipo="seno"):
+    f = np.linspace(f0, f1, int(seg * R))
+    fase = np.cumsum(f) / R
+    return np.sin(2 * np.pi * fase) if tipo == "seno" else 2 * (fase % 1) - 1
+
+def main():
+    guardar("musica_feria", feria(), 0.8)
+    guardar("musica_calle", calle(), 0.75)
+    guardar("musica_pelea", pelea(), 0.85)
+    guardar("musica_jefe", jefe(), 0.88)
+    n = int(1.1 * R); t = np.arange(n) / R
+    guardar("rugido", grave(np.tanh(4 * desliza(1.1, 105, 58, "sierra") * (1 + 0.6 * np.sin(2 * np.pi * 27 * t))), 1100) * env(n, 0.08, 0.6, 0.2) + ruido(1.1, 0.4, 900, 0.05) * 1.4, 0.95)
+    n = int(0.34 * R)
+    guardar("aviso", (onda("cuad", 740, 0.34) * 0.5 + onda("cuad", 988, 0.34) * 0.4) * env(n, 0.004, 0.09), 0.5)
+    guardar("gancho", desliza(0.32, 300, 1500) * env(int(0.32 * R), 0.004, 0.12) * 0.6 + ruido(0.32, 0.03, 6000), 0.6)
+    n = int(0.17 * R); t = np.arange(n) / R
+    guardar("motosierra", grave(np.tanh(3 * (2 * ((95 * t) % 1) - 1)) + 0.6 * (2 * ((191 * t) % 1) - 1) + azar.uniform(-0.5, 0.5, n), 3800) * env(n, 0.012, 0.3, 0.7), 0.55)
+    x = np.zeros(int(2.4 * R))
+    for k, (c, m, d) in enumerate([(0, 67, 0.16), (0.16, 67, 0.16), (0.32, 67, 0.16), (0.48, 72, 0.5), (0.98, 70, 0.3), (1.28, 72, 1.1)]):
+        for a, v in ((0, 0.5), (4, 0.3), (7, 0.3), (-12, 0.4)):
+            s = grave(onda("sierra", hz(m + a), d, 0.4), 2600) * env(int(d * R), 0.01, 0.5, 0.4)
+            i = int(c * R); x[i:i + len(s)] += s[:len(x) - i] * v
+    guardar("triunfo", x, 0.8)
+
+main()

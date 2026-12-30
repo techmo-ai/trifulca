@@ -1,0 +1,183 @@
+extends SceneTree
+# Campaña: reglas (caer, levantar, repetir, ganar, salir) y cada misión jugada entera por bots.
+#   godot --headless --fixed-fps 60 --path . -s tests/campana.gd   (-- --mision=N para una sola, -- --reglas para las reglas)
+var m: Partida
+var c: Campana
+var fallas := 0
+
+func revisar(ok: bool, que: String) -> void:
+	print("%s  %s" % ["OK   " if ok else "FALLA", que])
+	if not ok:
+		fallas += 1
+
+func cuadros(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+func _initialize() -> void:
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await physics_frame
+	c = m.campana
+	var hechas := c.hechas # se deja como estaba
+	var guardada := c.guardada.duplicate()
+	m.hud.cerrar_panel()
+	m.jugador.set_physics_process(false)
+	m.sonidos.veces.clear()
+	seed(3)
+	var cuales := range(Campana.MISIONES.size())
+	var reglas := true
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mision="):
+			cuales = [int(a.trim_prefix("--mision="))]
+			reglas = false
+		if a == "--reglas":
+			cuales = []
+	if reglas:
+		await _reglas()
+	for k: int in cuales:
+		await _jugar(k)
+	for s in (["gancho", "motosierra", "triunfo"] if reglas else ["aviso", "rugido"]):
+		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s" % s)
+	c.hechas = hechas
+	c.guardada = guardada
+	c._guardar()
+	print("FALLAS: %d" % fallas)
+	quit(1 if fallas else 0)
+
+func _reglas() -> void:
+	c.hechas = 0
+	m.poner_equipos(false)
+	m.poner_mapa(0)
+	m.repartir()
+	var antes := m.peleadores.filter(func(p): return p.activo).size()
+	revisar(not c.tiene("gancho") and c.empezar(0) == "" and c.activa, "arranca la primera misión")
+	await cuadros(5)
+	var yo := m.peleadores[0]
+	var a := m.peleadores[1]
+	revisar(c.heroes().size() == 3 and yo.equipo == 1 and yo.aliado(a), "son tres del mismo equipo")
+	revisar(c.en_cine and not m.jugador.camara.current, "empieza con una escena")
+	yo.danar(50, Vector3.ZERO, null, "bala")
+	revisar(yo.vida == 100, "en la escena nadie recibe daño")
+	for i in 400:
+		c.saltar = true
+		await physics_frame
+		if not c.en_cine:
+			break
+	revisar(not c.en_cine and m.jugador.camara.current, "Enter saltea la escena")
+	# Se para el guion para probar lo demás con calma
+	c.mision.queue_free()
+	await cuadros(2)
+	m.pausar_bots(true)
+	for p in c.enemigos() + c.actores:
+		c.retirar(p)
+	c.actores.clear()
+	yo.proteccion = 0.0
+	yo.danar(999, Vector3.ZERO, null, "bala")
+	revisar(not yo.vivo() and yo.slots[2] >= 0, "al caer no pierde el arma")
+	yo.global_position = a.global_position + Vector3(1.2, 0, 0)
+	m.peleadores[2].global_position = a.global_position + Vector3(9, 0, 0)
+	await cuadros(330)
+	revisar(yo.vivo() and yo.vida == 50, "un compañero al lado lo levanta")
+	# Enemigos
+	var f := c.poner("FORZUDO", yo.global_position + Vector3(0, 0, -6))
+	m.pausar_bots(true)
+	await cuadros(20)
+	revisar(f.is_on_floor() and f.pecho().y - f.global_position.y > 1.45 and f.vida_max == 230, "el Forzudo es más grande y aguanta más")
+	f.derribar(Vector3(0, 5, 5))
+	f.imponer(Peleador.E.GOLPEADO, Vector3(5, 0, 0))
+	revisar(f.estado == Peleador.E.NORMAL and not f.derribable(), "a los grandes no se los puede tirar")
+	f.danar(9999, Vector3.ZERO, yo, "bala")
+	f.danar(9999, Vector3.ZERO, yo, "bala")
+	f.danar(9999, Vector3.ZERO, yo, "bala")
+	await cuadros(200)
+	revisar(not f.activo, "los enemigos caídos se van")
+	# Armas que se ganan
+	c.estado.premios = ["gancho"]
+	yo.aparecer(Vector3(12, 0.1, 50))
+	yo.giro = -PI * 0.5
+	yo.inclinacion = 0.2
+	await cuadros(5)
+	yo.punto_mira = yo.pecho() + Vector3(20, 4, 0)
+	var x := yo.global_position.x
+	yo.pide_gancho = true
+	await cuadros(70)
+	revisar(yo.global_position.x > x + 7.0 and yo.estado == Peleador.E.NORMAL, "el gancho lo lleva a la pared (%.1f m)" % (yo.global_position.x - x))
+	c.estado.premios = []
+	x = yo.global_position.x
+	yo.giro = PI * 0.5
+	yo.pide_gancho = true
+	await cuadros(40)
+	revisar(absf(yo.global_position.x - x) < 1.0, "sin ganarlo, el gancho no anda")
+	var g := c.poner("MATARIFE", Vector3(10, 0.1, 50))
+	m.pausar_bots(true)
+	yo.aparecer(Vector3(10, 0.1, 51.8))
+	yo.giro = 0.0
+	yo.recibir_arma(Armas.MOTOSIERRA, 0, 0, true)
+	yo.ir_a_slot(1) if yo.has_method("ir_a_slot") else yo.set("slot", 1)
+	yo.revisar_slot()
+	await cuadros(25)
+	yo.atacar = true
+	await cuadros(90)
+	yo.atacar = false
+	revisar(g.vida < 60, "la motosierra corta mientras se aprieta (vida %d)" % g.vida)
+	yo.recibir_arma(Armas.MOLOTOV, 1, 2, true)
+	yo.slot = 3
+	yo.revisar_slot()
+	yo.giro = PI * 0.5
+	yo.punto_mira = yo.pecho() + Vector3(-9, -0.5, 0)
+	var zonas := m.rompibles.zonas.size()
+	await cuadros(30)
+	yo.atacar = true
+	await cuadros(3)
+	yo.atacar = false
+	await cuadros(80)
+	revisar(m.rompibles.zonas.size() > zonas, "la molotov deja fuego en el piso")
+	# Caen los tres: se repite la etapa
+	var vieja := c.mision
+	for h in c.heroes():
+		h.proteccion = 0.0
+		h.danar(999, Vector3.ZERO, null, "bala")
+	await cuadros(230)
+	revisar(c.mision != vieja and c.heroes().all(func(h): return h.vivo()) and c.enemigos().size() <= 8 and c.caidas == 1, "si caen todos, vuelven al último punto")
+	c.mision.queue_free()
+	c.mision = null
+	c.ganar()
+	revisar(c.hechas == 1 and c.guardada == [1, 0], "al ganar queda guardado")
+	await cuadros(570)
+	revisar(c.numero == 1 and m.numero_mapa == Campana.DESDE + 1 and "gancho" in c.estado.premios, "sigue la misión 2, con el premio")
+	c.salir()
+	await cuadros(5)
+	revisar(not c.activa and m.numero_mapa == 0 and not m.con_equipos and m.peleadores.filter(func(p): return p.activo).size() == antes, "al salir vuelve la partida común")
+	revisar(m.jugador.camara.current and not m.peleadores.any(func(p): return p.rol.has("vida")), "no quedan enemigos de la campaña")
+	m.pausar_bots(true)
+
+# La juegan bots; al de la persona se lo acerca a cada objetivo. Se le perdona caer.
+func _jugar(k: int) -> void:
+	var nombre: String = Campana.MISIONES[k].nombre
+	c.hechas = k
+	c.empezar(k)
+	var t := 0
+	var veces := 0
+	var etapas := {}
+	var perdidos := {}
+	while t < 60 * 420 and c._t_fin <= 0.0:
+		await physics_frame
+		t += 1
+		c.saltar = c.en_cine
+		etapas[c.etapa] = true
+		veces = maxi(veces, c.caidas)
+		m._bots[0].set_physics_process(true)
+		if t % 60 == 0:
+			for p in m.peleadores:
+				var q := p.global_position
+				if p.activo and (q.y < -8.0 or not m.mapa.zona.grow(4.0).has_point(Vector2(q.x, q.z))):
+					perdidos[p.nombre] = q
+			for h in c.heroes(): # esto prueba el guion, no la dificultad
+				if h.vivo():
+					h.vida = mini(100, h.vida + 6)
+		if t % 90 == 0 and c.estado.meta != Vector3.INF and m.peleadores[0].vivo() and not c.en_cine:
+			m.peleadores[0].global_position = c.estado.meta + Vector3(0.8, 0.2, 0.8)
+	revisar(c._t_fin > 0.0, "%s: se termina (%d s, hasta %d repeticiones, etapa %d, quedan %d)" % [nombre, t / 60, veces, c.etapa, c.estado.quedan])
+	revisar(perdidos.is_empty(), "%s: nadie se cae del mapa %s" % [nombre, str(perdidos) if perdidos else ""])
+	c.salir()

@@ -37,11 +37,11 @@ func _ready() -> void:
 func reiniciar() -> void:
 	lista.clear()
 
-func lanzar(autor: Peleador, pos: Vector3, dir: Vector3, granada := false) -> void:
+func lanzar(autor: Peleador, pos: Vector3, dir: Vector3, granada := false, molotov := false) -> void:
 	if lista.size() >= MAX:
 		return
 	_id = (_id + 1) % 10000
-	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0, "sin": [autor.auto.get_rid()] if autor.auto else []})
+	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "molotov": molotov, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0, "sin": [autor.auto.get_rid()] if autor.auto else []})
 
 func _physics_process(delta: float) -> void:
 	if partida.red.es_cliente():
@@ -65,6 +65,10 @@ func _rebotar(m: Dictionary, delta: float) -> void:
 		if r.collider is Auto:
 			m.pos = fin
 			_explotar(m, r.collider as Auto)
+			return
+		if m.molotov:
+			m.pos = fin
+			_explotar(m)
 			return
 		m.vel = m.vel.bounce(r.normal) * 0.45
 		m.mecha = minf(m.mecha, 1.0)
@@ -156,6 +160,10 @@ func _explotar(m: Dictionary, contra: Auto = null) -> void:
 		culpable = o # las eliminaciones de la explosión son de quien dirigía
 		o.danar(999, -m.dir * 5.0 + Vector3.UP * 7.0, m.autor, "misil")
 		partida.acierto(m.autor, false, true, o)
+	if m.molotov: # rompe en el piso y deja un charco de fuego
+		partida.rompibles._poner_zona(m.pos + Vector3.UP * 0.3, 2.8, Rompibles.Z.FUEGO, m.autor, 7.0)
+		partida.explotar(m.pos, 2.6, 26, m.autor, 0.5)
+		return
 	if contra:
 		contra.danar(GRANADA_AUTO if m.granada else DANO_AUTO, culpable)
 	partida.explotar(m.pos, GRANADA_RADIO if m.granada else RADIO, GRANADA_DANO if m.granada else DANO, culpable)

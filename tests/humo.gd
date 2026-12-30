@@ -847,6 +847,9 @@ func _codigos(m) -> void:
 	revisar(Puerta.direccion("192.168.0.5") == "" and Puerta.direccion("localhost") == "", "una dirección común no se toma por código")
 	revisar(not ["10.0.0.1", "192.168.1.1", "100.70.1.1", "172.20.0.1", ""].any(Puerta.es_publica) and Puerta.es_publica("181.45.7.230"), "distingue una conexión compartida")
 	revisar(m.red.unirse("ABCD-EFGX", "x") != "", "avisa si el código está mal")
+	var f := PackedFloat32Array([0.0, -1.0, 3.14159, -142.337, 4095.0, 4096.0, 4097.0, 65535.0, 0.5, -0.0312])
+	var g := Red._estirar(Red._apretar(f))
+	revisar(range(f.size()).all(func(i): return absf(f[i] - g[i]) < 0.001) and int(g[7]) == 65535 and g[1] == -1.0, "los mensajes apretados llegan iguales")
 
 func _initialize() -> void:
 	_correr()
@@ -1421,7 +1424,7 @@ func _correr() -> void:
 	await foto("5_resultado")
 	yo.recargar()
 	await cuadros(3)
-	for s in Sonidos.LISTA:
+	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo"]): # esos son de la campaña
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s (%d)" % [s, m.sonidos.veces.get(s, 0)])
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)

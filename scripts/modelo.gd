@@ -193,6 +193,23 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 		"granada":
 			poner(n, torno([[-0.1, 0.05, 0.05], [0.02, 0.065, 0.065], [0.09, 0.045, 0.045], [0.13, 0.01, 0.01]], 8), Vector3.ZERO, Color(0.36, 0.42, 0.26), Vector3(-90, 0, 0), borde)
 			tubo(n, 0.068, 0.068, -0.04, 0.0, 0.0, Color(0.95, 0.75, 0.2))
+		"motosierra":
+			var rojo := Color(0.88, 0.32, 0.1)
+			caja(n, Vector3(0.05, 0.05, 0.16), Vector3(0, 0.0, 0.04), goma, Vector3.ZERO, borde)
+			caja(n, Vector3(0.14, 0.17, 0.26), Vector3(0, 0.0, -0.15), rojo, Vector3.ZERO, borde)
+			caja(n, Vector3(0.15, 0.05, 0.16), Vector3(0, 0.08, -0.13), rojo.darkened(0.35), Vector3.ZERO, borde)
+			for x in [-0.07, 0.07]: # manija de adelante
+				caja(n, Vector3(0.025, 0.16, 0.025), Vector3(x, 0.13, -0.2), goma)
+			caja(n, Vector3(0.17, 0.025, 0.03), Vector3(0, 0.21, -0.2), goma, Vector3.ZERO, borde)
+			caja(n, Vector3(0.03, 0.12, 0.72), Vector3(0, -0.02, -0.62), claro, Vector3.ZERO, borde)
+			for k in 9:
+				for y in [-0.085, 0.045]:
+					caja(n, Vector3(0.034, 0.03, 0.035), Vector3(0, y, -0.32 - k * 0.075), goma, Vector3(35, 0, 0))
+			tubo(n, 0.02, 0.02, -0.1, 0.0, 0.03, goma).position.x = 0.09
+		"molotov":
+			poner(n, torno([[-0.11, 0.045, 0.045], [0.03, 0.048, 0.048], [0.08, 0.02, 0.02], [0.15, 0.018, 0.018]], 8), Vector3.ZERO, Color(0.25, 0.5, 0.25), Vector3.ZERO, borde)
+			caja(n, Vector3(0.05, 0.09, 0.03), Vector3(0.0, 0.18, 0.01), Color(0.92, 0.88, 0.78), Vector3(0, 0, 14))
+			poner(n, torno([[0.0, 0.03, 0.03], [0.05, 0.035, 0.035], [0.13, 0.004, 0.004]], 6), Vector3(0, 0.21, 0), Color(1.0, 0.6, 0.12))
 		"hacha":
 			tubo(n, 0.024, 0.024, -0.72, 0.16, 0.0, madera.lightened(0.1), 7, borde)
 			for z in [0.1, 0.04, -0.02]:

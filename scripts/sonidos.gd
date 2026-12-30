@@ -31,7 +31,23 @@ const LISTA := {
 	"derrumbe": preload("res://sonidos/derrumbe.wav"),
 	"acierto": preload("res://sonidos/acierto.wav"),
 	"explosion": preload("res://sonidos/explosion.wav"),
+	"rugido": preload("res://sonidos/rugido.wav"),
+	"aviso": preload("res://sonidos/aviso.wav"),
+	"gancho": preload("res://sonidos/gancho.wav"),
+	"motosierra": preload("res://sonidos/motosierra.wav"),
+	"triunfo": preload("res://sonidos/triunfo.wav"),
 }
+# Las hace tools/musica.py. Se repiten sin corte.
+const MUSICAS := {
+	"feria": preload("res://sonidos/musica_feria.wav"),
+	"calle": preload("res://sonidos/musica_calle.wav"),
+	"pelea": preload("res://sonidos/musica_pelea.wav"),
+	"jefe": preload("res://sonidos/musica_jefe.wav"),
+}
+const MUSICA_DB := -13.0
+static var con_musica := true
+var suena := "" # la música que corresponde, aunque esté apagada
+var _musica: AudioStreamPlayer
 var partida: Partida
 var veces := {} # cuántas veces sonó cada uno (lo usan las pruebas)
 var _voces: Array[AudioStreamPlayer3D] = []
@@ -47,13 +63,38 @@ var volumen := 0
 func _ready() -> void:
 	for n in VOCES:
 		_voces.append(_voz(self))
-	for nombre in ["dano", "kill", "recarga", "acierto", "cabeza", "pocas", "vacia"]:
+	for nombre in ["dano", "kill", "recarga", "acierto", "cabeza", "pocas", "vacia", "triunfo"]:
 		var v := AudioStreamPlayer.new()
 		v.stream = LISTA[nombre]
 		add_child(v)
 		_propios[nombre] = v
 	_motor = _bucle(preload("res://sonidos/motor.wav"))
 	_helice = _bucle(preload("res://sonidos/helice.wav"))
+
+func musica(cual: String) -> void:
+	if cual == suena or partida.red.dedicado:
+		return
+	suena = cual
+	_tocar()
+
+func poner_musica(si: bool) -> void:
+	con_musica = si
+	_tocar()
+
+func _tocar() -> void:
+	if _musica:
+		_musica.queue_free()
+		_musica = null
+	if suena == "" or not con_musica or not MUSICAS.has(suena):
+		return
+	_musica = AudioStreamPlayer.new()
+	var son: AudioStreamWAV = MUSICAS[suena].duplicate()
+	son.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	son.loop_end = roundi(son.get_length() * son.mix_rate)
+	_musica.stream = son
+	_musica.volume_db = MUSICA_DB
+	add_child(_musica)
+	_musica.play()
 
 func _bucle(son: AudioStreamWAV) -> AudioStreamPlayer3D:
 	var v := _voz(self)
