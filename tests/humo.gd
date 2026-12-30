@@ -165,6 +165,22 @@ func _vehiculos(m, yo, otro) -> void:
 		if p != yo and p != otro:
 			p.aparecer(Vector3(-28, 0.1, 28))
 	otro.aparecer(Vector3(-28, 0.1, -28))
+	# Cámara al manejar: libre, sin volver sola
+	auto.subir(yo)
+	for i in 60:
+		m.jugador._process(1.0 / 60)
+	revisar(absf(wrapf(yo.giro - auto.rumbo, -PI, PI)) < 0.05, "al subir, la vista queda hacia adelante")
+	yo.giro += PI * 0.9 # como si girara el mouse
+	yo.inclinacion = 0.3
+	for i in 300:
+		m.jugador._process(1.0 / 60)
+	revisar(absf(wrapf(yo.giro - auto.rumbo - PI * 0.9, -PI, PI)) < 0.01 and yo.inclinacion == 0.3, "manejando se mira para atrás y la vista no vuelve sola")
+	auto.rumbo += 0.5
+	m.jugador._process(1.0 / 60)
+	revisar(absf(wrapf(yo.giro - auto.rumbo - PI * 0.9, -PI, PI)) < 0.01, "la vista dobla junto con el auto")
+	auto.bajar(yo)
+	auto.reponer()
+	m.jugador._process(1.0 / 60)
 	# Rueda: hay que darle justo
 	yo.aparecer(auto.global_position + Vector3(6, 0, -1.3))
 	await cuadros(20)
