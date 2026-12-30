@@ -139,7 +139,11 @@ func _cliente() -> void:
 		var dif := yo.global_position.distance_to(Vector3(real[b], real[b + 1], real[b + 2]))
 		revisar(dif < 0.1, "posición igual a la del servidor (diferencia %.3f m)" % dif)
 		revisar(correccion < 0.6, "correcciones chicas al moverse (máxima %.3f m)" % correccion)
-		yo.elegir_slot(3)
+		yo.elegir_slot(2)
+		yo.agachar = true
+		await espera(0.6)
+		revisar(yo.agachado and m.red.ultimo_error < 0.3, "se agacha igual que en el servidor (error %.3f m)" % m.red.ultimo_error)
+		yo.agachar = false
 		yo.apuntar = true
 		limite = 6.0
 		while yo.bajas == 0 and limite > 0.0:
@@ -156,6 +160,7 @@ func _cliente() -> void:
 		var aciertos: int = m.sonidos.veces.get("acierto", 0)
 		revisar(aciertos >= tiros * 0.6, "acierta apuntando a un rival que corre (%d de %d)" % [aciertos, tiros])
 		revisar(yo.bajas == 1 and not otro.vivo(), "ve su kill")
+		revisar(otro.muerte % 10 in [Peleador.M.BALA, Peleador.M.CABEZA], "ve la muerte por bala (%d)" % otro.muerte)
 		revisar(m.sonidos.veces.has("kill"), "escucha su kill")
 		await espera(2.6)
 		revisar(otro.vivo(), "ve reaparecer a Beto")
@@ -179,10 +184,10 @@ func _cliente() -> void:
 		await espera(1.6)
 		revisar(yo.estado == Peleador.E.NORMAL, "se levanta")
 		limite = 5.0
-		while yo.slots[4] != Armas.BAZOOCA and limite > 0.0:
+		while yo.slots[3] != Armas.BAZOOCA and limite > 0.0:
 			await espera(0.02)
 			limite -= 0.02
-		yo.elegir_slot(4)
+		yo.elegir_slot(3)
 		yo.giro = 0.0
 		yo.inclinacion = -0.05
 		yo.apuntar = true
@@ -211,11 +216,19 @@ func _cliente() -> void:
 		yo.pide_auto = true
 		await espera(0.5)
 		revisar(yo.auto == null and yo.visible, "baja del auto")
+		yo.elegir_slot(3)
+		await espera(0.3)
+		var tenia: int = yo.arma
+		yo.pide_soltar = true
+		await espera(0.5)
+		revisar(tenia == Armas.PUNOS or yo.arma != tenia, "G tira el arma en el servidor (%d -> %d)" % [tenia, yo.arma])
 	else:
 		var x := otro.global_position.x
 		var movido := 0.0
+		var agachada := false
 		limite = 9.0
 		while yo.vivo() and limite > 0.0:
+			agachada = agachada or otro.agachado
 			movido = maxf(movido, absf(otro.global_position.x - x))
 			if movido > 2.0: # le tiran mientras corre de lado a lado
 				yo.correr = true
@@ -224,6 +237,7 @@ func _cliente() -> void:
 			limite -= 0.02
 		yo.soltar_ordenes()
 		yo.correr = false
+		revisar(agachada, "ve agacharse a Ana")
 		revisar(movido > 2.0, "ve moverse a Ana (%.1f m)" % movido)
 		revisar(not yo.vivo(), "se entera de que lo eliminaron")
 		revisar(m.sonidos.veces.has("pistola") and m.sonidos.veces.has("dano"), "escucha los disparos de Ana y su propio daño")
@@ -234,9 +248,9 @@ func _cliente() -> void:
 			await espera(0.02)
 			limite -= 0.02
 		revisar(yo.estado == Peleador.E.AGARRADO, "siente el tackle de Ana")
-		revisar(yo.vida < 100 and yo.slots[3] < 0, "el tackle lastima y desarma (vida %d)" % yo.vida)
+		revisar(yo.vida < 100 and yo.slots[2] < 0, "el tackle lastima y desarma (vida %d)" % yo.vida)
 		limite = 3.0
-		while yo.slots[3] < 0 and yo.estado != Peleador.E.NORMAL and limite > 0.0:
+		while yo.slots[2] < 0 and yo.estado != Peleador.E.NORMAL and limite > 0.0:
 			await espera(0.02)
 			limite -= 0.02
 		limite = 10.0

@@ -218,7 +218,7 @@ static func sumar(st: SurfaceTool, pieza: MeshInstance3D, t: Transform3D, hueso 
 
 static func arma_unida(tipo: String, borde := true) -> MeshInstance3D:
 	if not _armas.has(tipo):
-		var n := arma(tipo) if tipo != "botiquin" else _botiquin()
+		var n := _botiquin() if tipo == "botiquin" else (_municion() if tipo == "municion" else arma(tipo))
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for p: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
@@ -272,6 +272,14 @@ static func _botiquin() -> Node3D:
 		caja(n, Vector3(0.2, 0.065, 0.02), Vector3(0, 0, z), Color(0.2, 0.68, 0.4))
 		caja(n, Vector3(0.065, 0.2, 0.02), Vector3(0, 0, z), Color(0.2, 0.68, 0.4))
 	caja(n, Vector3(0.16, 0.05, 0.05), Vector3(0, 0.17, 0), Color(0.3, 0.3, 0.33))
+	return n
+
+static func _municion() -> Node3D:
+	var n := Node3D.new()
+	caja(n, Vector3(0.4, 0.24, 0.24), Vector3.ZERO, Color(0.33, 0.4, 0.24))
+	caja(n, Vector3(0.42, 0.05, 0.26), Vector3(0, 0.12, 0), Color(0.24, 0.3, 0.18))
+	for x in [-0.1, 0.0, 0.1]:
+		caja(n, Vector3(0.05, 0.13, 0.27), Vector3(x, -0.01, 0), Color(0.95, 0.72, 0.2))
 	return n
 
 static func triangulos(n: Node) -> int:

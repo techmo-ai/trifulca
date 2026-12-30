@@ -54,8 +54,7 @@ func _volar(m: Dictionary, delta: float) -> void:
 	for o in partida.peleadores:
 		if o == m.autor or not o.vivo() or o.auto or (o.estado == Peleador.E.RODAR and o.t_estado < 0.3):
 			continue
-		var alto := 0.4 if o.en_piso() else 1.55
-		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * alto)
+		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * o.alto())
 		if c[0].distance_to(c[1]) < 0.55:
 			tocado = o
 			fin = c[0]
@@ -77,7 +76,7 @@ func _enganchar(m: Dictionary, o: Peleador) -> void:
 	m.pos = Vector3(m.pos.x, maxf(m.pos.y, o.global_position.y + 1.0), m.pos.z)
 	o.imponer(Peleador.E.MONTADO, m.dir * LLEVADO)
 	partida.golpe(o.pecho(), true)
-	partida.acierto(m.autor, false, false)
+	partida.acierto(m.autor, false, false, o)
 
 func _llevar(m: Dictionary, delta: float) -> void:
 	var o: Peleador = m.pasajero
@@ -115,7 +114,7 @@ func _explotar(m: Dictionary, contra: Auto = null) -> void:
 	if o and o.vivo() and o.estado == Peleador.E.MONTADO:
 		culpable = o # las eliminaciones de la explosión son de quien dirigía
 		o.danar(999, -m.dir * 5.0 + Vector3.UP * 7.0, m.autor, "misil")
-		partida.acierto(m.autor, false, true)
+		partida.acierto(m.autor, false, true, o)
 	if contra:
 		contra.danar(DANO_AUTO, culpable)
 	partida.explotar(m.pos, RADIO, DANO, culpable)

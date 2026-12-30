@@ -45,6 +45,7 @@ func _physics_process(delta: float) -> void:
 		_decidir(n)
 	p.atacar = false
 	p.apuntar = false
+	p.agachar = false
 	_viendo = _viendo + delta if _ve else 0.0
 	if _objetivo == null or not _objetivo.vivo():
 		atacando = null
@@ -72,6 +73,7 @@ func _physics_process(delta: float) -> void:
 			p.apuntar = not p.atacar and randf() < n.tecnica
 	else:
 		p.mover = Vector2(_lado * 0.8, clampf((plano - (5.0 if p.arma == Armas.ESCOPETA else 9.0)) / 4.0, -1, 1)) if _ve else Vector2(0, 1)
+		p.agachar = listo and n.tecnica > 0.2 and plano > 6.0 and fmod(_ciclo, 6.0) < 1.4
 		p.atacar = listo and _ve and fmod(_ciclo, n.rafaga + n.pausa) < n.rafaga
 	p.correr = plano > 7.0 and not p.atacar
 	_destrabar(delta)
@@ -119,10 +121,10 @@ func _decidir(n: Dictionary) -> void:
 	# Arma: la mejor que tenga balas
 	var con_balas := 1
 	var dist := p.global_position.distance_to(_objetivo.global_position) if _objetivo else INF
-	for s in [4, 3]:
+	for s in [3, 2]:
 		var w := p.slots[s]
 		# La bazooca de cerca lo vuela a él; la escopeta de lejos no sirve.
-		if (w == Armas.BAZOOCA and dist < 7.0) or (w == Armas.ESCOPETA and dist > 18.0 and p.slots[3] >= 0):
+		if (w == Armas.BAZOOCA and dist < 7.0) or (w == Armas.ESCOPETA and dist > 18.0 and p.slots[2] >= 0):
 			continue
 		if w >= 0 and p.balas[w] + p.reservas[w] > 0:
 			con_balas = s
@@ -131,7 +133,7 @@ func _decidir(n: Dictionary) -> void:
 	_meta = {}
 	var cerca := 16.0
 	for o in p.partida.objetos.lista:
-		var sirve: bool = p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (p.slots[Armas.LISTA[o.tipo].slot] < 0)
+		var sirve: bool = p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.libre(Armas.LISTA[o.tipo].slot))
 		var lejos: float = p.global_position.distance_to(o.pos)
 		if sirve and lejos < cerca and absf(o.pos.y - p.global_position.y) < 1.5:
 			cerca = lejos
@@ -139,7 +141,7 @@ func _decidir(n: Dictionary) -> void:
 	if _objetivo == null:
 		return
 	if dist < 2.8 or con_balas == 1:
-		p.elegir_slot(2 if p.slots[2] >= 0 else 1)
+		p.elegir_slot(1)
 	else:
 		p.elegir_slot(con_balas)
 	var q := PhysicsRayQueryParameters3D.create(p.pecho(), _objetivo.pecho(), 1)

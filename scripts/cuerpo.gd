@@ -278,6 +278,7 @@ func llevar(tipo: String) -> void:
 	if tipo in ["bate", "espada"]:
 		j.mano_d.add_child(arma)
 		arma.position.y = -0.06
+		arma.scale = Vector3.ONE * 1.3 # más grande, para que se note desde atrás
 	else:
 		j.torso.add_child(arma)
 

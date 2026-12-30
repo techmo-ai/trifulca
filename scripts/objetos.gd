@@ -2,10 +2,11 @@ class_name Objetos
 extends Node3D
 # Armas y botiquines en el piso. El servidor manda la lista cuando cambia.
 const BOTIQUIN := 100
+const MUNICION := 101
 const VUELVE := 12.0
 const VUELVE_BAZOOCA := 30.0
 const DURA_SUELTO := 20.0
-const MAX := 24
+const MAX := 36
 var partida: Partida
 var lista: Array[Dictionary] = [] # id, tipo, pos, desde, balas, reserva, lugar, t
 var _vistas := {} # id -> nodo
@@ -13,7 +14,7 @@ var _espera := {} # lugar del mapa -> segundos para volver
 var _id := 0
 
 static func nombre(tipo: int) -> String:
-	return "Botiquín" if tipo == BOTIQUIN else str(Armas.LISTA[tipo].nombre)
+	return "Botiquín" if tipo == BOTIQUIN else ("Munición" if tipo == MUNICION else str(Armas.LISTA[tipo].nombre))
 
 func reiniciar() -> void:
 	lista.clear()
@@ -24,19 +25,19 @@ func reiniciar() -> void:
 
 func _poner_del_mapa(i: int) -> void:
 	var tipo: int = Mapa.OBJETOS[i][0]
-	var a: Dictionary = {} if tipo == BOTIQUIN else Armas.LISTA[tipo]
+	var a: Dictionary = {} if tipo >= BOTIQUIN else Armas.LISTA[tipo]
 	_agregar(tipo, Mapa.OBJETOS[i][1], Mapa.OBJETOS[i][1], a.get("cargador", 0), a.get("reserva", 0), i)
 
-func _agregar(tipo: int, pos: Vector3, desde: Vector3, cargadas: int, reserva: int, lugar: int) -> void:
+func _agregar(tipo: int, pos: Vector3, desde: Vector3, cargadas: int, reserva: int, lugar: int, de: Peleador = null) -> void:
 	_id += 1
-	lista.append({"id": _id, "tipo": tipo, "pos": pos, "desde": desde, "balas": cargadas, "reserva": reserva, "lugar": lugar, "t": 0.0})
+	lista.append({"id": _id, "tipo": tipo, "pos": pos, "desde": desde, "balas": cargadas, "reserva": reserva, "lugar": lugar, "t": 0.0, "de": de})
 	if lista.size() > MAX: # se va el suelto más viejo
 		for o in lista:
 			if o.lugar < 0:
 				lista.erase(o)
 				break
 
-func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3) -> void:
+func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3, de: Peleador = null) -> void:
 	hacia.y = 0
 	var espacio := get_world_3d().direct_space_state
 	var desde := pos + Vector3.UP * 1.1
@@ -47,7 +48,7 @@ func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3
 	r = espacio.intersect_ray(PhysicsRayQueryParameters3D.create(fin, fin + Vector3.DOWN * 20.0, 1))
 	if r.is_empty():
 		return
-	_agregar(tipo, r.position, desde, cargadas, reserva, -1)
+	_agregar(tipo, r.position, desde, cargadas, reserva, -1, de)
 	cambio()
 
 func _quitar(o: Dictionary) -> void:
@@ -62,7 +63,7 @@ func para_agarrar(p: Peleador) -> Dictionary:
 	var mejor := {}
 	for o in lista:
 		var d: float = p.global_position.distance_to(o.pos)
-		if d < radio and o.tipo != BOTIQUIN and p.slots[Armas.LISTA[o.tipo].slot] != o.tipo:
+		if d < radio and o.tipo < BOTIQUIN and p.slots[Armas.LISTA[o.tipo].slot] != o.tipo:
 			radio = d
 			mejor = o
 	return mejor
@@ -71,8 +72,8 @@ func para_agarrar(p: Peleador) -> Dictionary:
 func agarrar(p: Peleador, o: Dictionary, a_la_mano := false) -> void:
 	var s: int = Armas.LISTA[o.tipo].slot
 	var tenia := p.slots[s]
-	if tenia >= 0:
-		soltar(tenia, p.balas[tenia], p.reservas[tenia], p.global_position, Basis(Vector3.UP, p.giro) * Vector3.BACK)
+	if tenia > Armas.PUNOS:
+		soltar(tenia, p.balas[tenia], p.reservas[tenia], p.global_position, Basis(Vector3.UP, p.giro) * Vector3.BACK, p)
 	p.recibir_arma(o.tipo, o.balas, o.reserva, a_la_mano)
 	partida.sonar("recarga", p.global_position)
 	_quitar(o)
@@ -94,7 +95,7 @@ func _physics_process(delta: float) -> void:
 		if o.t < 0.6:
 			continue
 		for p in partida.peleadores:
-			if p.vivo() and p.auto == null and p.estado == Peleador.E.NORMAL and p.global_position.distance_to(o.pos) < 1.2 and _pasar(p, o):
+			if p.vivo() and p.auto == null and p.estado == Peleador.E.NORMAL and p.global_position.distance_to(o.pos) < 1.2 and (o.de != p or o.t > 3.0) and _pasar(p, o):
 				break
 
 # Al pasar por encima: cura, completa balas o llena un slot vacío.
@@ -106,8 +107,19 @@ func _pasar(p: Peleador, o: Dictionary) -> bool:
 		partida.sonar("recarga", p.global_position)
 		_quitar(o)
 		return true
+	if o.tipo == MUNICION: # llena la reserva de todo menos la bazooca
+		var sirvio := false
+		for s in [2, 3]:
+			var w := p.slots[s]
+			if w >= 0 and w != Armas.BAZOOCA and p.reservas[w] < Armas.LISTA[w].reserva:
+				p.reservas[w] = Armas.LISTA[w].reserva
+				sirvio = true
+		if sirvio:
+			partida.sonar("recarga", p.global_position)
+			_quitar(o)
+		return sirvio
 	var a := Armas.LISTA[o.tipo]
-	if p.slots[a.slot] < 0:
+	if p.libre(a.slot):
 		agarrar(p, o)
 		return true
 	if p.slots[a.slot] == o.tipo and not a.melee and p.reservas[o.tipo] < a.reserva and o.balas + o.reserva > 0:
@@ -134,8 +146,8 @@ func desempaquetar(f: PackedFloat32Array) -> void:
 	lista.clear()
 	for i in range(0, f.size() - 7, 8):
 		var tipo := int(f[i + 1])
-		if tipo == BOTIQUIN or (tipo > 0 and tipo < Armas.LISTA.size()):
-			lista.append({"id": int(f[i]), "tipo": tipo, "pos": Vector3(f[i + 2], f[i + 3], f[i + 4]), "desde": Vector3(f[i + 5], f[i + 6], f[i + 7]), "t": 0.0, "lugar": 0, "balas": 0, "reserva": 0})
+		if tipo in [BOTIQUIN, MUNICION] or (tipo > 0 and tipo < Armas.LISTA.size()):
+			lista.append({"id": int(f[i]), "tipo": tipo, "pos": Vector3(f[i + 2], f[i + 3], f[i + 4]), "desde": Vector3(f[i + 5], f[i + 6], f[i + 7]), "t": 0.0, "lugar": 0, "balas": 0, "reserva": 0, "de": null})
 	_dibujar()
 
 func _dibujar() -> void:
@@ -143,7 +155,7 @@ func _dibujar() -> void:
 	for o in lista:
 		quedan[o.id] = true
 		if not _vistas.has(o.id):
-			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else Armas.LISTA[o.tipo].modelo, false)
+			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else "municion" if o.tipo == MUNICION else Armas.LISTA[o.tipo].modelo, false)
 			n.scale = Vector3.ONE * 1.25
 			n.position = o.pos + Vector3.UP * 0.6
 			n.set_meta("desde", o.desde)

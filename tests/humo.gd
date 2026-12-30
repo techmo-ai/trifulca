@@ -123,7 +123,7 @@ func _correr() -> void:
 		await cuadros(1)
 		yo.atacar = false
 		var d: int = Armas.LISTA[caso[0]].dano
-		revisar(otro.vida == 100 - (roundi(d * 1.6) if caso[2] == 0.0 else d), "el tiro va justo al centro de la mira, a %d m (vida %d)" % [caso[1], otro.vida])
+		revisar(otro.vida == 100 - (roundi(d * Armas.CABEZA) if caso[2] == 0.0 else d), "el tiro va justo al centro de la mira, a %d m (vida %d)" % [caso[1], otro.vida])
 		revisar(m.hud._t_marca > 0.0, "avisa que la bala pegó")
 		yo.apuntar = false
 		await cuadros(15)
@@ -150,9 +150,9 @@ func _correr() -> void:
 	# Espada
 	await poner(yo, otro, 1.8)
 	yo.recibir_arma(Armas.ESPADA, 0, 0)
-	yo.elegir_slot(2)
+	yo.elegir_slot(1)
 	yo.atacar = true
-	await cuadros(14)
+	await cuadros(16)
 	yo.atacar = false
 	await foto("espada")
 	revisar(otro.vida == 68, "la espada hace más daño que el bate (vida %d)" % otro.vida)
@@ -233,7 +233,7 @@ func _correr() -> void:
 	# Bate
 	await poner(yo, otro, 1.6)
 	yo.recibir_arma(Armas.BATE, 0, 0)
-	yo.elegir_slot(2)
+	yo.elegir_slot(1)
 	yo.atacar = true
 	await cuadros(20)
 	yo.atacar = false
@@ -249,7 +249,7 @@ func _correr() -> void:
 	await cuadros(8)
 	yo.atacar = false
 	revisar(otro.vida == 84 and otro.estado == Peleador.E.CAIDO, "la patada voladora lo tira (vida %d)" % otro.vida)
-	revisar(otro.slots[3] < 0 and otro.arma == Armas.PUNOS, "la patada voladora lo desarma")
+	revisar(otro.slots[2] < 0 and otro.arma == Armas.PUNOS, "la patada voladora lo desarma")
 	# Tackle que pega
 	await poner(yo, otro, 6.0)
 	yo.elegir_slot(1)
@@ -282,6 +282,120 @@ func _correr() -> void:
 	revisar(rodo and yo.estado == Peleador.E.NORMAL and yo.velocity.length() > 7.0, "el tackle errado termina en tumbacabeza y sigue corriendo")
 	yo.mover = Vector2.ZERO
 	yo.correr = false
+	# Agacharse: baja la altura, pasa las balas por arriba y no se para si hay techo
+	await poner(yo, otro, 6.0)
+	otro.agachar = true
+	await cuadros(15)
+	revisar(otro.agachado and otro._forma.shape.height < 1.3, "Ctrl agacha y achica el cuerpo")
+	var tiro := func(y: float) -> void:
+		yo.balas[yo.arma] = 12
+		yo.espera_ataque = 0.0
+		yo.apuntar = true
+		var h: Vector3 = Vector3(otro.global_position.x, y, otro.global_position.z) - yo.ojo()
+		yo.giro = atan2(-h.x, -h.z)
+		yo.inclinacion = atan2(h.y, Vector2(h.x, h.z).length())
+		yo.punto_mira = yo.ojo() + h
+	yo.elegir_slot(2)
+	tiro.call(1.6)
+	yo.atacar = true
+	await cuadros(3)
+	yo.atacar = false
+	revisar(otro.vida == 100, "la bala a la altura de la cabeza pasa por arriba del agachado")
+	var techo := StaticBody3D.new()
+	var forma := CollisionShape3D.new()
+	forma.shape = BoxShape3D.new()
+	forma.shape.size = Vector3(3, 0.2, 3)
+	techo.add_child(forma)
+	m.add_child(techo)
+	techo.global_position = otro.global_position + Vector3.UP * 1.5
+	await cuadros(3)
+	otro.agachar = false
+	await cuadros(15)
+	revisar(otro.agachado, "con un techo bajo sigue agachado")
+	techo.free()
+	await cuadros(15)
+	revisar(not otro.agachado and otro._forma.shape.height > 1.7, "sin techo se para")
+	# Rival marcado: solo después de acertarle, y a través de la pared
+	revisar(otro.marcado <= 0.0, "errarle no marca al rival")
+	await cuadros(20)
+	tiro.call(1.0)
+	yo.atacar = true
+	await cuadros(3)
+	yo.atacar = false
+	revisar(otro.vida < 100 and otro.marcado > 4.5, "acertarle lo marca 5 segundos")
+	yo.apuntar = false
+	# Caídas
+	for alto in [2.5, 6.0]:
+		await poner(yo, otro, 9.0)
+		yo.global_position.y = alto
+		yo._pico = alto
+		await cuadros(90)
+		revisar(yo.vida == 100 if alto < 3.0 else yo.vida < 80, "caer de %.1f m deja vida %d" % [alto, yo.vida])
+	await poner(yo, otro, 9.0)
+	yo.global_position.y = 9.0
+	yo._pico = 9.0
+	yo.velocity = Vector3(0, 0, -9)
+	yo.mover = Vector2(0, 1)
+	yo.correr = true
+	yo.rodar = true
+	await cuadros(3)
+	revisar(yo.estado == Peleador.E.TACKLE, "se puede tirar en tackle desde el aire")
+	await cuadros(110)
+	yo.soltar_ordenes()
+	revisar(yo.vida == 100 and yo.is_on_floor(), "caer 9 m con tackle no lastima")
+	await poner(yo, otro, 9.0)
+	otro.danar(5, Vector3.ZERO, yo, "patada")
+	otro.global_position.y = 25.0
+	otro._pico = 25.0
+	var antes_caida: int = yo.bajas
+	await cuadros(100)
+	revisar(yo.bajas == antes_caida + 1, "si lo tiran y muere de la caída, la kill es de quien lo tiró")
+	# Cada muerte, su animación
+	for c in [["bala", -1, 0], ["bala", Peleador.M.CABEZA, 1], ["melee", -1, 2], ["melee", Peleador.M.CORTE, 3], ["explosion", -1, 4], ["bala", Peleador.M.ESCOPETA, 7]]:
+		await poner(yo, otro, 3.0)
+		otro.rumbo = PI
+		otro.danar(500, Vector3.FORWARD * 4.0, yo, c[0], c[1])
+		revisar(otro.estado == Peleador.E.MUERTO and otro.muerte == c[2], "muerte por %s: animación %d" % [c[0], otro.muerte])
+	await poner(yo, otro, 3.0)
+	otro.rumbo = 0.0
+	otro.danar(500, Vector3.FORWARD * 4.0, yo)
+	revisar(otro.muerte == 10, "por la espalda cae de cara")
+	revisar(m.efectos.sangre.manchadas > 10, "deja manchas de sangre (%d)" % m.efectos.sangre.manchadas)
+	# Munición
+	await poner(yo, otro, 9.0)
+	m.objetos.lista = m.objetos.lista.filter(func(o): return o.lugar >= 0)
+	yo.balas[Armas.PISTOLA] = 1
+	yo.atacar = true
+	await cuadros(3)
+	yo.atacar = false
+	revisar(yo.balas[Armas.PISTOLA] == 0 and yo.recargando > 0.0, "al vaciar el cargador recarga sola")
+	yo.recargando = 0.0
+	yo.reservas[Armas.PISTOLA] = 0
+	yo.espera_ataque = 0.1
+	yo.atacar = true
+	for i in 45:
+		await cuadros(1)
+		m.jugador._cuidar_balas()
+		yo.atacar = i < 5
+	revisar(yo.arma == Armas.PUNOS, "sin balas pasa sola a lo que quede")
+	m.objetos._agregar(Objetos.MUNICION, yo.global_position, yo.global_position, 0, 0, -1)
+	await cuadros(40)
+	revisar(yo.reservas[Armas.PISTOLA] == 48, "la caja de munición llena la reserva")
+	yo.elegir_slot(2)
+	yo.balas[Armas.PISTOLA] = 4
+	yo.espera_ataque = 0.0
+	yo.atacar = true
+	for i in 20:
+		m.jugador._cuidar_balas()
+		await cuadros(1)
+	yo.atacar = false
+	# Un solo slot de melee, y G para tirar
+	yo.recibir_arma(Armas.BATE, 0, 0)
+	yo.elegir_slot(1)
+	revisar(yo.arma == Armas.BATE, "con el bate, el slot 1 es el bate y no las piñas")
+	tecla(KEY_G)
+	await cuadros(3)
+	revisar(yo.arma == Armas.PUNOS and yo.slot == 1, "G tira el bate y quedan las piñas")
 	# Slots y objetos
 	yo.recibir_arma(Armas.SUBFUSIL, 30, 60)
 	yo.aparecer(Vector3(5, 0.1, 20))
@@ -289,7 +403,7 @@ func _correr() -> void:
 	m.objetos._agregar(Armas.RIFLE, yo.global_position, yo.global_position, 20, 20, -1)
 	yo.pide_auto = true
 	await cuadros(2)
-	revisar(yo.slots[4] == Armas.RIFLE and yo.arma == Armas.RIFLE, "E cambia el subfusil por el rifle (mismo slot)")
+	revisar(yo.slots[3] == Armas.RIFLE and yo.arma == Armas.RIFLE, "E cambia el subfusil por el rifle (mismo slot)")
 	revisar(m.objetos.lista.any(func(o): return o.lugar < 0 and o.tipo == Armas.SUBFUSIL), "el subfusil queda en el piso")
 	yo.punto_mira = Vector3(5, 3, -20)
 	yo.atacar = true

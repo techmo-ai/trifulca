@@ -9,6 +9,10 @@ var _sacudon := 0.0
 var _mira := 0.0 # 0 = tercera persona, 1 = primera persona con la mira
 var _vista: MeshInstance3D # el arma y las manos, pegadas a la cámara
 var _paso := 0.0
+var _balas := -1
+var _arma := -1
+var _apretaba := false
+var _alto := 1.65
 var _marca: MeshInstance3D # flecha sobre el rival al que llega el golpe
 
 func _ready() -> void:
@@ -53,9 +57,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			p.slot_vecino(1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4: p.elegir_slot(e.physical_keycode - KEY_1 + 1)
+			KEY_1, KEY_2, KEY_3: p.elegir_slot(e.physical_keycode - KEY_1 + 1)
 			KEY_R: p.pide_recargar = true
-			KEY_C, KEY_CTRL: p.rodar = p.auto == null
+			KEY_C: p.rodar = p.auto == null
+			KEY_G: p.pide_soltar = p.auto == null
 			KEY_SPACE: p.saltar = p.auto == null
 			KEY_E: p.pide_auto = true
 
@@ -72,9 +77,11 @@ func _physics_process(_delta: float) -> void:
 	if p.auto:
 		p.atacar = false
 		return
+	p.agachar = libre and Input.is_physical_key_pressed(KEY_CTRL)
 	p.correr = Input.is_physical_key_pressed(KEY_SHIFT)
 	p.atacar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	p.apuntar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	_cuidar_balas()
 	var desde := camara.global_position
 	var frente := Basis.from_euler(Vector3(p.inclinacion, p.giro, 0)) * Vector3.FORWARD
 	# Empieza a la altura del personaje para no apuntar a algo que está detrás de él.
@@ -82,6 +89,21 @@ func _physics_process(_delta: float) -> void:
 	var q := PhysicsRayQueryParameters3D.create(inicio, desde + frente * 120.0, 1 | 2 | 4, [p.get_rid()])
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	p.punto_mira = r.position if r else q.to
+
+# Avisa cuando quedan pocas balas y cambia de arma cuando no queda ninguna.
+func _cuidar_balas() -> void:
+	var a := Armas.LISTA[p.arma]
+	if p.arma == _arma and not a.melee and p.balas[p.arma] < _balas and a.cargador > 1 and p.balas[p.arma] <= ceili(a.cargador * 0.25):
+		p.partida.sonidos.propio("pocas")
+	if p.sin_balas():
+		if p.atacar and not _apretaba:
+			p.partida.sonidos.propio("vacia")
+		if p.espera_ataque < -0.5 and p.estado == Peleador.E.NORMAL:
+			p.elegir_slot(p.slot_con_balas())
+			p.partida.hud.aviso("Sin balas: pasaste a " + Armas.LISTA[p.arma].nombre, 1.5)
+	_apretaba = p.atacar
+	_arma = p.arma
+	_balas = p.balas[p.arma]
 
 func _process(delta: float) -> void:
 	_marca.hide()
@@ -107,7 +129,8 @@ func _process(delta: float) -> void:
 		meta = 7.0
 		hombro = 0.0
 	else:
-		centro = p.global_position + Vector3.UP * 1.65
+		_alto = lerpf(_alto, 1.05 if p.agachado else 1.65, minf(1.0, 12.0 * delta))
+		centro = p.global_position + Vector3.UP * _alto
 		if melee: # más lejos y más alta: así se mide mejor la distancia
 			meta = 4.7
 			hombro = 0.95
@@ -133,6 +156,9 @@ func _process(delta: float) -> void:
 	var tiempo := Time.get_ticks_msec() * 0.001
 	destino += mirada * Vector3(sin(tiempo * 71.0), cos(tiempo * 93.0), 0) * _sacudon * _sacudon * 0.22
 	camara.global_transform = Transform3D(mirada, destino)
+	# Con una pared atrás, la cámara puede quedar adentro del personaje: ahí no se lo dibuja.
+	var plano := Vector2(destino.x - p.global_position.x, destino.z - p.global_position.z)
+	p.encima = plano.length() < 0.75 and destino.y < p.global_position.y + 2.2
 	_apuntar(delta)
 
 # Pasa la cámara al ojo del personaje y le pone el arma adelante, con la mira en el centro.
