@@ -399,8 +399,17 @@ func orden(seq: int, n: PackedFloat32Array, botones: int, contadores: PackedByte
 	var ultima: int = cola.back().seq if cola else _datos[id].seq
 	if seq <= ultima:
 		return
-	cola.append({"seq": seq, "n": n, "botones": botones, "contadores": contadores, "vista": vista})
-	if cola.size() > 12:
+	var o := {"seq": seq, "n": n, "botones": botones, "contadores": contadores, "vista": vista}
+	# Si se perdió algún paquete, repite la orden anterior en su lugar. Sin eso el servidor se saltea
+	# esos pasos, queda atrás y al jugador se lo corrige de un tirón.
+	if _datos[id].has("previa"):
+		for s in range(maxi(ultima + 1, seq - 8), seq):
+			var falta: Dictionary = _datos[id].previa.duplicate()
+			falta.seq = s
+			cola.append(falta)
+	_datos[id].previa = o
+	cola.append(o)
+	while cola.size() > 12:
 		cola.pop_front()
 
 func _aplicar(p: Peleador, d: Dictionary, o: Dictionary) -> void:
