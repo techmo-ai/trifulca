@@ -1456,5 +1456,44 @@ func _correr() -> void:
 	await cuadros(3)
 	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo", "laser", "ballesta", "alarma", "chillido", "quejido", "propulsor", "gravedad", "confeti"]): # esos son de la campaña
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s (%d)" % [s, m.sonidos.veces.get(s, 0)])
+	# Música: el menú, cada mapa y la campaña tienen la suya
+	revisar(Sonidos.DE_MAPA.size() == Mapa.LISTA.size() and Sonidos.DE_MAPA.all(func(x): return Sonidos.MUSICAS.has(x)), "cada mapa tiene su música")
+	m.hud.cerrar_panel()
+	await cuadros(30)
+	var del_mapa: String = m.sonidos.suena
+	revisar(del_mapa == Sonidos.DE_MAPA[m.numero_mapa] and m.sonidos._musica.playing, "suena la del mapa (%s)" % del_mapa)
+	m.hud.menu.abrir("partida")
+	await cuadros(3)
+	revisar(m.sonidos.suena == "menu" and m.sonidos._musica.volume_db > Sonidos.MUSICA_MAPA_DB, "al abrir el menú suena la del menú")
+	m.hud.cerrar_panel()
+	await cuadros(3)
+	revisar(m.sonidos.suena == del_mapa and m.sonidos._por_donde.has(del_mapa), "al cerrarlo sigue la del mapa")
+	var otro_mapa: int = (m.numero_mapa + 1) % Mapa.LISTA.size()
+	m.poner_mapa(otro_mapa)
+	await cuadros(3)
+	revisar(m.sonidos.suena == Sonidos.DE_MAPA[otro_mapa], "al cambiar de mapa cambia la música")
+	var con: bool = Sonidos.con_musica
+	m.sonidos.poner_musica(false)
+	await cuadros(3)
+	revisar(m.sonidos._musica == null, "se puede apagar")
+	m.sonidos.poner_musica(true)
+	await cuadros(3)
+	revisar(m.sonidos._musica != null, "y volver a prender")
+	var hechas: int = m.campana.hechas
+	var guardada: Array = m.campana.guardada.duplicate()
+	m.campana.empezar(0)
+	await cuadros(10)
+	var de_campana: String = m.sonidos.suena
+	m.hud.menu.abrir("campana")
+	await cuadros(3)
+	revisar(de_campana == m.campana.estado.musica and not de_campana in Sonidos.DE_MAPA and m.sonidos.suena == de_campana, "en la campaña manda la historia (%s)" % de_campana)
+	m.hud.cerrar_panel()
+	m.campana.salir()
+	await cuadros(3)
+	revisar(m.sonidos.suena in Sonidos.DE_MAPA, "al salir de la campaña vuelve la del mapa (%s)" % m.sonidos.suena)
+	m.campana.hechas = hechas
+	m.campana.guardada = guardada
+	m.campana._guardar()
+	Sonidos.con_musica = con
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)

@@ -361,7 +361,7 @@ func _pagina_opciones(panel: Control) -> void:
 	_hueco(v, 6)
 	_volumenes = _elegir(v, "VOLUMEN", ["100%", "50%", "Sin sonido"], func(i): partida.sonidos.poner_volumen(i))
 	_hueco(v, 6)
-	_musicas = _elegir(v, "MÚSICA DE LA CAMPAÑA", ["Sí", "No"], func(i):
+	_musicas = _elegir(v, "MÚSICA", ["Sí", "No"], func(i):
 		partida.sonidos.poner_musica(i == 0)
 		partida.guardar_opciones())
 	_hueco(v, 6)

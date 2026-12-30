@@ -1,6 +1,7 @@
 """Música y sonidos originales de la campaña de Trifulca, hechos por síntesis.
-Uso: python3 tools/musica.py  (necesita numpy)  ->  escribe sonidos/*.wav"""
-import os, wave
+Uso: python3 tools/musica.py  (necesita numpy)  ->  escribe sonidos/*.wav
+     python3 tools/musica.py musica_menu musica_patio  ->  solo esos"""
+import os, sys, wave
 import numpy as np
 R = 22050
 AQUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sonidos")
@@ -48,6 +49,8 @@ class Tema:
         self.pon(c, np.diff(r, prepend=0) * np.exp(-np.arange(len(r)) / R / dura), vol)
 
 def guardar(nombre, x, pico):
+    if sys.argv[1:] and nombre not in sys.argv[1:]:
+        return
     x = np.tanh(x * 1.1)
     x = x / np.abs(x).max() * pico
     with wave.open(os.path.join(AQUI, nombre + ".wav"), "wb") as w:
@@ -249,6 +252,133 @@ def final():  # el organito de la feria, pero furioso
         if k % 2 == 0: t.nota(k + 0.5, n - 5, 0.4, "tri", 0.12, caida=0.12)
     return t.x
 
+# --- Menú y mapas de la partida común: más livianas, para que se oigan los pasos y los tiros ---
+
+def menu():  # presentación canchera
+    t = Tema(60 / 108, 64)
+    for c, b in enumerate([38, 38, 41, 36, 38, 38, 43, 45] * 2):
+        for q, d in [(0, 0), (0.75, 0), (1.5, 12), (2.25, 10), (3, 7), (3.5, 5)]:
+            t.nota(c * 4 + q, b + d, 0.45, "sierra", 0.32, caida=0.15, corte=700)
+        for k in (0, 1.75, 2.5): t.bombo(c * 4 + k, 0.7)
+        for k in (1, 3): t.caja(c * 4 + k, 0.32)
+        for k in range(8): t.plato(c * 4 + k / 2, 0.09 if k % 2 else 0.05)
+        for q in (0.5, 1.5, 3.25):
+            for a in (24, 27, 31): t.nota(c * 4 + q, b + a, 0.25, "cuad", 0.045, caida=0.08, corte=2200)
+    for v in (0, 32):
+        for q, n in [(0, 74), (0.75, 77), (1.5, 74), (2.5, 72), (3, 69), (8, 72), (8.75, 74), (9.5, 77), (10.5, 79), (11, 77), (12, 76), (14, 72), (16, 74), (16.75, 77), (17.5, 81), (18.5, 79), (19, 77), (24, 79), (25, 77), (26, 74), (27, 72), (28, 73), (30, 69)]:
+            t.nota(v + q, n + (12 if v and q >= 16 else 0), 0.9, "tri" if v else "cuad", 0.24 if v else 0.1, caida=0.35, corte=3000, vib=1.0)
+    return t.x
+
+def patio():  # cumbia de barrio
+    t = Tema(60 / 96, 64)
+    for c, b in enumerate([45, 45, 38, 40, 45, 41, 43, 40] * 2):
+        for q, d in [(0, 0), (1.5, 7), (2, 12), (3, 7), (3.5, 4 if b in (40, 41, 43) else 3)]:
+            t.nota(c * 4 + q, b + d - 12, 0.6, "tri", 0.3, caida=0.25)
+        for k in (0, 2): t.bombo(c * 4 + k, 0.5)
+        for k in range(4):
+            t.plato(c * 4 + k, 0.1, 0.05); t.plato(c * 4 + k + 0.5, 0.05); t.plato(c * 4 + k + 0.75, 0.06)
+            for a in (12, 16 if b in (40, 41, 43) else 15, 19): t.nota(c * 4 + k + 0.5, b + a, 0.3, "cuad", 0.045, caida=0.09, corte=2000)
+    for v, o in ((0, 0), (32, 12)):
+        for q, n in [(0, 69), (0.5, 72), (1, 76), (2, 74), (2.5, 72), (3, 74), (8, 74), (8.5, 77), (9, 74), (10, 72), (12, 71), (13, 68), (14, 71), (16, 72), (17, 76), (18, 81), (20, 77), (21, 76), (22, 72), (24, 74), (25, 71), (26, 67), (28, 68), (29, 71), (30, 76)]:
+            t.nota(v + q, n + (o if q < 16 else 0), 0.8, "tri", 0.2, ataque=0.02, caida=0.35, vib=1.2)
+    return t.x
+
+def azoteas():  # sintetizadores de noche
+    t = Tema(60 / 114, 64)
+    for c, b in enumerate([33, 33, 29, 29, 36, 36, 31, 31] * 2):
+        menor = b == 33
+        for k in range(8): t.nota(c * 4 + k / 2, b + (12 if k % 2 else 0), 0.4, "sierra", 0.24, caida=0.13, corte=520)
+        for k in range(16): t.nota(c * 4 + k / 4, b + 36 + [0, 7, 12, 15 if menor else 16][(k * 3 + c) % 4], 0.3, "cuad", 0.05, caida=0.12, corte=2200)
+        for a in (24, 27 if menor else 28, 31): t.nota(c * 4, b + a, 4, "sierra", 0.05, ataque=0.4, caida=3, sost=0.7, corte=1100, vib=0.5)
+        for k in (0, 2): t.bombo(c * 4 + k, 0.6)
+        for k in (1, 3): t.caja(c * 4 + k, 0.24)
+    for q, n, d in [(32, 76, 3), (35, 72, 1), (36, 74, 4), (40, 72, 3), (43, 69, 1), (44, 72, 4), (48, 79, 3), (51, 76, 1), (52, 72, 4), (56, 74, 2), (58, 71, 2), (60, 67, 4)]:
+        t.nota(q, n, d, "tri", 0.2, ataque=0.05, caida=1.5, sost=0.5, vib=1.2)
+    return t.x
+
+def planta():  # burbujas y bajo ácido
+    t = Tema(60 / 122, 64)
+    bajo = [0, 0, 12, 0, 3, 0, 10, 0, 0, 7, 0, 12, 0, 6, 5, 3]
+    for c in range(16):
+        b = 34 + (3 if c % 8 in (4, 5) else 0)
+        for k, d in enumerate(bajo): t.nota(c * 4 + k / 4, b + d, 0.22, "sierra", 0.28, caida=0.09, corte=350 + 170 * abs((c * 2 + k // 8) % 16 - 8))
+        for k in range(4): t.bombo(c * 4 + k, 0.55)
+        for k in range(4): t.plato(c * 4 + k + 0.5, 0.09)
+        if c % 2:
+            for q, n in [(0.5, 82), (1.25, 89), (2.75, 85), (3.5, 94)]: t.nota(c * 4 + q, n + (c % 3), 0.2, "seno", 0.1, caida=0.06)
+        if c >= 8: t.nota(c * 4, b + 24, 4, "tri", 0.12, ataque=0.8, caida=3, sost=0.7, corte=1200, vib=2.0)
+        if c % 4 == 3: t.nota(c * 4 + 2, b + 30, 2, "cuad", 0.05, ataque=0.2, caida=1, corte=1000)
+    return t.x
+
+def puerto():  # reggae pesado, entre contenedores
+    t = Tema(60 / 78, 48)
+    for c, b in enumerate([36, 36, 32, 34, 36, 36, 41, 31, 36, 36, 32, 34]):
+        for q, d in [(0, 0), (0.75, 0), (1.5, 7), (2.5, 12), (3, 7), (3.5, 3 if b in (36, 41) else 4)]:
+            t.nota(c * 4 + q, b + d, 0.6, "tri", 0.27, caida=0.35, corte=700)
+        for k in range(4):
+            for a in (24, 27 if b in (36, 41) else 28, 31):
+                t.nota(c * 4 + k + 0.5, b + a, 0.22, "sierra", 0.06, caida=0.07, corte=2000)
+                t.nota(c * 4 + k + 1.25, b + a, 0.2, "sierra", 0.02, caida=0.06, corte=1300) # eco
+            t.plato(c * 4 + k, 0.06); t.plato(c * 4 + k + 0.66, 0.04)
+        t.bombo(c * 4 + 2, 0.45); t.caja(c * 4 + 2, 0.3)
+    for q, n, d in [(8, 72, 1), (9, 75, 1), (10, 72, 1.5), (14, 70, 1), (15, 67, 2), (24, 77, 1), (25, 75, 1), (26, 72, 2), (28, 71, 1), (29, 74, 2), (40, 79, 1), (41, 75, 1), (42, 72, 1.5), (45, 70, 1), (46, 67, 2)]:
+        for e, v in ((0, 0.17), (0.75, 0.06), (1.5, 0.03)): t.nota(q + e, n, d, "cuad", v * 0.8, ataque=0.03, caida=0.5, corte=1700, vib=1.5)
+    return t.x
+
+def deposito():  # golpe seco y pocas notas
+    t = Tema(60 / 88, 48)
+    for c, b in enumerate([38, 38, 34, 36] * 3):
+        for q, d in [(0, 0), (0.5, 0), (1.75, 3), (2.5, 0), (3.25, -2)]: t.nota(c * 4 + q, b + d - 12 + 12, 0.7, "tri", 0.28, caida=0.35)
+        for k in (0, 0.5, 2.5): t.bombo(c * 4 + k, 0.42)
+        for k in (1, 3): t.caja(c * 4 + k, 0.45)
+        for k in range(8): t.plato(c * 4 + k / 2 + (0.08 if k % 2 else 0), 0.08)
+        for q, n in [(0, 62), (1.5, 65), (2, 69), (3.5, 67)] if c % 2 == 0 else [(0.5, 65), (1.5, 62), (2.5, 60)]:
+            t.nota(c * 4 + q, n, 0.9, "tri", 0.17, caida=0.4); t.nota(c * 4 + q, n + 12, 0.5, "seno", 0.06, caida=0.2)
+        if c >= 4 and c % 4 == 3: t.nota(c * 4, 81, 3, "seno", 0.09, ataque=0.3, caida=2, sost=0.5, vib=3)
+    return t.x
+
+def cuartel_abierto():  # tambores de desfile
+    t = Tema(60 / 112, 64)
+    for c, b in enumerate([40, 40, 36, 38, 40, 40, 43, 35] * 2):
+        for k in (0, 0.5, 0.75, 1, 2, 2.25, 2.5, 2.75, 3, 3.5): t.caja(c * 4 + k, 0.3 if k in (1, 3) else 0.13)
+        for k in (0, 2): t.bombo(c * 4 + k, 0.75)
+        for k in (0, 1.5, 2, 3): t.nota(c * 4 + k, b, 0.6, "sierra", 0.28, caida=0.22, corte=600)
+        for a in (12, 19): t.nota(c * 4, b + a, 3.5, "sierra", 0.07, ataque=0.1, caida=1.5, sost=0.5, corte=900)
+    for v in (16, 48):
+        for q, n, d in [(0, 64, 1.5), (1.5, 64, 0.5), (2, 71, 2), (4, 69, 1), (5, 67, 1), (6, 66, 2), (8, 67, 1.5), (9.5, 69, 0.5), (10, 71, 2), (12, 66, 1), (13, 63, 1), (14, 64, 2)]:
+            t.nota(v + q, n, d, "sierra", 0.16, ataque=0.04, caida=0.8, sost=0.5, corte=1700)
+    return t.x
+
+def salar():  # guitarra de desierto, para andar en auto
+    t = Tema(60 / 138, 96)
+    for c, b in enumerate([40, 40, 41, 40, 45, 45, 43, 41] * 3):
+        for q, d in [(0, 0), (1, 7), (2, 0), (2.5, 7), (3, 12)]: t.nota(c * 4 + q, b + d - 0, 0.5, "tri", 0.4, caida=0.2, corte=900)
+        for k in (0, 2, 2.5): t.bombo(c * 4 + k, 0.5)
+        for k in (1, 3): t.caja(c * 4 + k, 0.22)
+        for k in range(8): t.plato(c * 4 + k / 2, 0.07 if k % 2 == 0 else 0.04)
+    fr = [(0, 64), (0.5, 65), (1, 68), (2, 69), (3, 68), (4, 65), (5, 64), (8, 65), (8.5, 68), (9, 69), (10, 72), (11, 71), (12, 68), (14, 64), (16, 69), (16.5, 71), (17, 72), (18, 76), (20, 74), (21, 72), (22, 69), (24, 71), (25, 67), (26, 71), (28, 69), (29, 65), (30, 68)]
+    for v in (0, 64):
+        for q, n in fr:
+            for k in range(3): t.nota(v + q + k * 0.16, n - (12 if v == 0 else 0), 0.45, "sierra", 0.15 - 0.04 * k, caida=0.16, corte=2300, vib=0.8) # trémolo
+    return t.x
+
+def islas():  # tambores de metal
+    t = Tema(60 / 104, 64)
+    for c, b in enumerate([36, 41, 43, 36, 45, 41, 43, 43] * 2):
+        menor = b == 45
+        for q, d in [(0, 0), (1.5, 7), (2.5, 12), (3, 7)]: t.nota(c * 4 + q, b + d, 0.6, "tri", 0.42, caida=0.3)
+        for k in (0, 1.5, 3): t.bombo(c * 4 + k, 0.35)
+        for k in range(8): t.plato(c * 4 + k / 2, 0.08 if k in (1, 4, 7) else 0.04, 0.04)
+        for q in (0.5, 1.5, 2.5, 3.5):
+            for a in (24, 27 if menor else 28, 31): t.nota(c * 4 + q, b + a, 0.3, "tri", 0.07, caida=0.1)
+    def metal(q, n, v):
+        t.nota(q, n, 1.0, "seno", v, caida=0.25); t.nota(q, n + 12, 0.7, "seno", v * 0.5, caida=0.12); t.nota(q, n + 19, 0.4, "seno", v * 0.2, caida=0.06)
+    for v in (0, 32):
+        for q, n in [(0, 79), (0.5, 76), (1.5, 79), (2.5, 84), (4, 81), (5.5, 77), (6.5, 81), (8, 79), (8.5, 83), (9.5, 86), (11, 83), (12, 84), (14, 79), (16, 81), (16.5, 84), (17.5, 88), (18.5, 84), (20, 81), (21, 77), (22.5, 81), (24, 79), (25, 83), (26.5, 81), (28, 79), (29, 77), (30, 74)]:
+            metal(v + q, n - (12 if v else 0), 0.2)
+            if v: metal(v + q, n - 8, 0.08)
+    return t.x
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -271,6 +401,15 @@ def main():
     guardar("musica_espacio", espacio(), 0.8)
     guardar("musica_palacio", palacio(), 0.82)
     guardar("musica_final", final(), 0.85)
+    guardar("musica_menu", menu(), 0.8)
+    guardar("musica_patio", patio(), 0.8)
+    guardar("musica_azoteas", azoteas(), 0.8)
+    guardar("musica_planta", planta(), 0.75)
+    guardar("musica_puerto", puerto(), 0.8)
+    guardar("musica_deposito", deposito(), 0.8)
+    guardar("musica_base", cuartel_abierto(), 0.8)
+    guardar("musica_salar", salar(), 0.8)
+    guardar("musica_islas", islas(), 0.8)
     n = int(0.6 * R); t = np.arange(n) / R
     guardar("gravedad", (np.sin(2 * np.pi * (60 * t + 260 * t * np.exp(-5 * t))) + desliza(0.6, 900, 70) * 0.5 * env(n, 0.002, 0.12)) * env(n, 0.004, 0.22), 0.8)
     n = int(0.55 * R)
