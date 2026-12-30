@@ -228,6 +228,59 @@ func _marca(y: float) -> Node3D:
 	j.cabeza.add_child(n)
 	return n
 
+# --- Una sola malla con esqueleto: el personaje entero en una orden de dibujo ---
+var esqueleto: Skeleton3D
+var malla: MeshInstance3D
+var _huesos: Array[Node3D] = []
+
+func hornear() -> void:
+	esqueleto = Skeleton3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var piel_malla := Skin.new()
+	for nombre in j:
+		var nudo: Node3D = j[nombre]
+		var piezas := nudo.get_children().filter(func(h): return h is MeshInstance3D)
+		if piezas.is_empty():
+			continue
+		var hueso := _huesos.size()
+		esqueleto.add_bone(nombre)
+		piel_malla.add_bind(hueso, Transform3D.IDENTITY)
+		_huesos.append(nudo)
+		for p in piezas:
+			Modelo.sumar(st, p, p.transform, hueso)
+			p.free()
+	malla = MeshInstance3D.new()
+	malla.mesh = st.commit()
+	malla.skin = piel_malla
+	malla.material_override = Modelo.material_unido()
+	malla.custom_aabb = AABB(Vector3(-1.6, -0.6, -1.6), Vector3(3.2, 3.4, 3.2))
+	add_child(esqueleto)
+	esqueleto.add_child(malla)
+	malla.skeleton = NodePath("..")
+
+# Copia las articulaciones al esqueleto. Llamar después de posar.
+func copiar_huesos() -> void:
+	var inv := global_transform.affine_inverse()
+	for i in _huesos.size():
+		var t := inv * _huesos[i].global_transform
+		esqueleto.set_bone_pose_position(i, t.origin)
+		esqueleto.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
+
+# Cambia lo que lleva en la mano, usando modelos ya unidos.
+func llevar(tipo: String) -> void:
+	if arma:
+		arma.free()
+		arma = null
+	if tipo == "":
+		return
+	arma = Modelo.arma_unida(tipo)
+	if tipo in ["bate", "espada"]:
+		j.mano_d.add_child(arma)
+		arma.position.y = -0.06
+	else:
+		j.torso.add_child(arma)
+
 # --- Pose ---
 
 func posar(p: Dictionary) -> void:
@@ -246,7 +299,7 @@ func posar(p: Dictionary) -> void:
 func apoyar(pegar: bool) -> void:
 	var bajo := INF
 	for q in puntos:
-		bajo = minf(bajo, q[0].global_position.y - q[1])
+		bajo = minf(bajo, q[0].global_position.y - global_position.y - q[1])
 	if pegar or bajo < 0.0:
 		j.cadera.position.y -= bajo
 
@@ -278,9 +331,9 @@ func empunar(tipo: String) -> void:
 		j.torso.add_child(arma)
 
 # Arma larga o pistola sostenida con las dos manos, apuntando al frente.
-func apuntar(pos: Vector3, apoyo: Vector3) -> void:
+func apuntar(pos: Vector3, apoyo: Vector3, rot := Vector3.ZERO) -> void:
 	arma.position = pos
-	arma.rotation = Vector3.ZERO
+	arma.rotation = rot
 	var g := global_basis
 	alcanzar("d", arma.global_transform * Vector3(0, -0.02, 0.07), g * Vector3(0.7, -1, 0.2))
 	alcanzar("i", arma.global_transform * apoyo, g * Vector3(-0.5, -1, 0.1))

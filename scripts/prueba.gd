@@ -16,8 +16,6 @@ func iniciar() -> void:
 	seed(12345)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	partida.reiniciar()
-	partida.auto.global_position = Vector3(12, 0.3, 14)
-	partida.auto.rumbo = 0.0
 	partida.bot_local.set_physics_process(true)
 	_antes = Time.get_ticks_usec()
 
@@ -45,6 +43,7 @@ func cancelar() -> void:
 	activa = false
 	partida.auto.acelerar = 0.0
 	partida.auto.doblar = 0.0
+	partida.repartir()
 	partida.pausar_bots(true)
 	partida.reiniciar()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)

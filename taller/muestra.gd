@@ -2,7 +2,7 @@ extends Node3D
 # Muestra de diseño: no forma parte de la partida.
 #   godot --path . res://taller/muestra.tscn -- --lamina=personajes|armas --salida=archivo.png
 #   godot --path . --write-movie video.avi --fixed-fps 30 res://taller/muestra.tscn
-const A := preload("res://taller/animaciones.gd")
+const A := preload("res://scripts/animaciones.gd")
 const NOMBRES := {"A": "A · Tuerca (cabezón)", "B": "B · Chispa (historieta)", "C": "C · Mora (estilizada)"}
 var cam: Camera3D
 var titulo: Label

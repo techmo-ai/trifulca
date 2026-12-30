@@ -5,6 +5,8 @@ var p: Peleador
 var camara: Camera3D
 var _sens := 0.0025
 var _dist := 3.6
+var _sacudon := 0.0
+var _marca: MeshInstance3D # flecha sobre el rival al que llega el golpe
 
 func _ready() -> void:
 	camara = Camera3D.new()
@@ -12,6 +14,14 @@ func _ready() -> void:
 	camara.far = 120.0
 	add_child(camara)
 	camara.current = true
+	_marca = MeshInstance3D.new()
+	_marca.mesh = Modelo.torno([[0.0, 0.01, 0.01], [0.26, 0.17, 0.17]], 4)
+	_marca.material_override = Util.material(Color(1, 0.85, 0.2), true)
+	_marca.hide()
+	add_child(_marca)
+
+func sacudir(pos: Vector3, fuerza: float, alcance: float) -> void:
+	_sacudon = maxf(_sacudon, fuerza * clampf(1.3 - pos.distance_to(p.global_position) / alcance, 0.0, 1.0))
 
 func _unhandled_input(e: InputEvent) -> void:
 	if p.partida.prueba.activa or p.partida.hud.panel_abierto():
@@ -24,12 +34,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			p.elegir_arma(posmod(p.arma - 1, Armas.LISTA.size()))
+			p.slot_vecino(-1)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			p.elegir_arma(posmod(p.arma + 1, Armas.LISTA.size()))
+			p.slot_vecino(1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: p.elegir_arma(e.physical_keycode - KEY_1)
+			KEY_1, KEY_2, KEY_3, KEY_4: p.elegir_slot(e.physical_keycode - KEY_1 + 1)
 			KEY_R: p.pide_recargar = true
 			KEY_C, KEY_CTRL: p.rodar = p.auto == null
 			KEY_SPACE: p.saltar = p.auto == null
@@ -60,8 +70,16 @@ func _physics_process(_delta: float) -> void:
 	p.punto_mira = r.position if r else q.to
 
 func _process(delta: float) -> void:
-	if p.partida.prueba.activa or not p.vivo():
+	_marca.hide()
+	if p.partida.prueba.activa:
 		return
+	var melee: bool = Armas.LISTA[p.arma].melee
+	if melee and p.vivo() and p.auto == null:
+		var o := p.rival_cercano(3.4, 0.25)
+		if o:
+			_marca.show()
+			_marca.global_position = o.global_position + Vector3.UP * 2.2
+			_marca.rotation.y += delta * 4.0
 	var centro: Vector3
 	var mirada: Basis
 	var meta := 3.6
@@ -74,14 +92,23 @@ func _process(delta: float) -> void:
 		hombro = 0.0
 	else:
 		centro = p.global_position + Vector3.UP * 1.65
-		if p.apuntar:
+		if melee: # más lejos y más alta: así se mide mejor la distancia
+			meta = 4.7
+			hombro = 0.95
+			centro += Vector3.UP * 0.6
+		elif p.apuntar:
 			meta = 1.9
+		if p.estado == Peleador.E.MUERTO:
+			meta = 5.5
 	mirada = Basis.from_euler(Vector3(p.inclinacion, p.giro, 0))
-	camara.fov = lerpf(camara.fov, 52.0 if p.apuntar and not p.auto else 72.0, minf(1.0, 14.0 * delta))
+	camara.fov = lerpf(camara.fov, 52.0 if p.apuntar and not p.auto and not melee else (78.0 if Vector2(p.velocity.x, p.velocity.z).length() > 7.0 else 72.0), minf(1.0, 14.0 * delta))
 	_dist = lerpf(_dist, meta, minf(1.0, 12.0 * delta))
 	var destino := centro + mirada * Vector3(hombro, 0.1, _dist)
 	var q := PhysicsRayQueryParameters3D.create(centro, destino, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if r:
 		destino = r.position + r.normal * 0.2
+	_sacudon = move_toward(_sacudon, 0.0, delta * 3.0)
+	var tiempo := Time.get_ticks_msec() * 0.001
+	destino += mirada * Vector3(sin(tiempo * 71.0), cos(tiempo * 93.0), 0) * _sacudon * _sacudon * 0.22
 	camara.global_transform = Transform3D(mirada, destino)

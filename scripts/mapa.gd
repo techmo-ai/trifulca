@@ -5,6 +5,12 @@ const APARICIONES: Array[Vector3] = [
 	Vector3(-24, 0.2, -24), Vector3(24, 0.2, -24), Vector3(-24, 0.2, 24), Vector3(24, 0.2, 24),
 	Vector3(0, 4.3, -14), Vector3(0, 0.2, 26), Vector3(-26, 0.2, 0), Vector3(26, 0.2, 0),
 ]
+const OBJETOS := [
+	[Armas.RIFLE, Vector3(0, 4.0, -14)], [Armas.SUBFUSIL, Vector3(-10, 0, 12)], [Armas.SUBFUSIL, Vector3(13, 0, 4)],
+	[Armas.BATE, Vector3(0, 0, 9)], [Armas.BATE, Vector3(-18, 0, -5)], [Armas.BATE, Vector3(18, 0, -18)],
+	[Armas.PISTOLA, Vector3(-27, 0, 14)], [Armas.PISTOLA, Vector3(27, 0, 14)],
+	[Objetos.BOTIQUIN, Vector3(0, 0, -14)], [Objetos.BOTIQUIN, Vector3(24, 0, 20)], [Objetos.BOTIQUIN, Vector3(-26, 0, 24)],
+]
 const CEMENTO := Color(0.42, 0.43, 0.45)
 const LADRILLO := Color(0.55, 0.33, 0.26)
 const TEAL := Color(0.16, 0.48, 0.5)

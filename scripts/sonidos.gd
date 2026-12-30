@@ -14,6 +14,7 @@ const LISTA := {
 	"kill": preload("res://sonidos/kill.wav"),
 	"muerte": preload("res://sonidos/muerte.wav"),
 	"recarga": preload("res://sonidos/recarga.wav"),
+	"explosion": preload("res://sonidos/explosion.wav"),
 }
 var partida: Partida
 var veces := {} # cuántas veces sonó cada uno (lo usan las pruebas)
@@ -43,7 +44,7 @@ func _ready() -> void:
 
 func _voz(padre: Node) -> AudioStreamPlayer3D:
 	var v := AudioStreamPlayer3D.new()
-	v.unit_size = 9.0
+	v.unit_size = 14.0
 	v.max_distance = 70.0
 	v.attenuation_filter_cutoff_hz = 20500 # sin filtro por distancia: ahorra CPU
 	padre.add_child(v)

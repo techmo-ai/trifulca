@@ -161,6 +161,76 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 				tubo(n, 0.055, 0.055, z - 0.012, z + 0.012, 0.0, claro)
 	return n
 
+# --- Piezas unidas: una sola malla, con el color en cada vértice ---
+static var borde_activo := true
+static var _unido: StandardMaterial3D
+static var _borde: StandardMaterial3D
+static var _armas := {}
+
+static func material_unido() -> StandardMaterial3D:
+	if _unido == null:
+		_unido = StandardMaterial3D.new()
+		_unido.vertex_color_use_as_albedo = true
+		_unido.vertex_color_is_srgb = true
+		_unido.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		_borde = StandardMaterial3D.new()
+		_borde.albedo_color = Color(0.07, 0.06, 0.1)
+		_borde.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_borde.cull_mode = BaseMaterial3D.CULL_FRONT
+		_borde.grow = true
+		_borde.grow_amount = 0.012
+		poner_borde(borde_activo)
+	return _unido
+
+# El borde negro dibuja cada modelo dos veces: se puede apagar en PCs lentas.
+static func poner_borde(si: bool) -> void:
+	borde_activo = si
+	material_unido().next_pass = _borde if si else null
+
+# Agrega una pieza a st, en el espacio "t". hueso < 0: sin esqueleto.
+static func sumar(st: SurfaceTool, pieza: MeshInstance3D, t: Transform3D, hueso := -1) -> void:
+	var d := pieza.mesh.surface_get_arrays(0)
+	var puntos: PackedVector3Array = d[Mesh.ARRAY_VERTEX]
+	var normales: PackedVector3Array = d[Mesh.ARRAY_NORMAL]
+	var indices = d[Mesh.ARRAY_INDEX] if d[Mesh.ARRAY_INDEX] != null else range(puntos.size())
+	var color: Color = pieza.material_override.albedo_color
+	for i in indices:
+		st.set_color(color)
+		st.set_normal((t.basis * normales[i]).normalized())
+		if hueso >= 0:
+			st.set_bones(PackedInt32Array([hueso, 0, 0, 0]))
+			st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
+		st.add_vertex(t * puntos[i])
+
+static func arma_unida(tipo: String) -> MeshInstance3D:
+	if not _armas.has(tipo):
+		var n := arma(tipo) if tipo != "botiquin" else _botiquin()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			var t := p.transform
+			var padre := p.get_parent() as Node3D
+			while padre != n:
+				t = padre.transform * t
+				padre = padre.get_parent() as Node3D
+			sumar(st, p, t)
+		st.index()
+		_armas[tipo] = st.commit()
+		n.free()
+	var m := MeshInstance3D.new()
+	m.mesh = _armas[tipo]
+	m.material_override = material_unido()
+	return m
+
+static func _botiquin() -> Node3D:
+	var n := Node3D.new()
+	caja(n, Vector3(0.42, 0.3, 0.2), Vector3.ZERO, Color(0.95, 0.93, 0.88))
+	for z in [-0.105, 0.105]:
+		caja(n, Vector3(0.2, 0.065, 0.02), Vector3(0, 0, z), Color(0.2, 0.68, 0.4))
+		caja(n, Vector3(0.065, 0.2, 0.02), Vector3(0, 0, z), Color(0.2, 0.68, 0.4))
+	caja(n, Vector3(0.16, 0.05, 0.05), Vector3(0, 0.17, 0), Color(0.3, 0.3, 0.33))
+	return n
+
 static func triangulos(n: Node) -> int:
 	var t := 0
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):

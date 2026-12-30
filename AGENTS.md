@@ -12,7 +12,7 @@
 
 ## Reglas del juego
 - Prioridad: fluidez y combate dinámico. Piso de 30 FPS en la notebook Celeron, ideal 60.
-- Presupuesto: hasta 60 órdenes de dibujo 3D en la vista general (`tests/dibujos.gd`). Hoy son 35.
+- Presupuesto: hasta 60 órdenes de dibujo 3D en la vista general (`tests/dibujos.gd`). Hoy son 47 con el borde negro.
 - Medir antes y después de optimizar, y escribir ambos números en el pull request.
 - Geometría quieta: unirla por zonas con `Util.unir`, para dibujar poco y descartar lo que no se ve.
 - Trabajo pesado (IA, búsquedas): repartirlo en el tiempo, no hacerlo en cada cuadro.
@@ -27,22 +27,29 @@
 | Archivo en `scripts/` | Qué contiene |
 |---|---|
 | `arranque.gd` | Actualización automática al abrir |
-| `armas.gd` | Daño, cadencia y alcance |
-| `peleador.gd` | Movimiento, vida y ataques |
+| `armas.gd` | Daño, cadencia, alcance y slot de cada arma |
+| `objetos.gd` | Armas y botiquines en el piso |
+| `modelo.gd` | Formas de personajes y armas, piezas unidas y borde negro |
+| `cuerpo.gd` | Esqueleto y aspecto de los 4 personajes |
+| `animaciones.gd` | Poses y ciclos de caminar y correr |
+| `peleador.gd` | Movimiento, vida, slots y estados de pelea |
 | `jugador.gd` | Teclado, mouse y cámara |
-| `bot.gd` | Bots |
+| `bot.gd` | Bots y niveles de dificultad |
 | `auto.gd` | Auto |
 | `mapa.gd` | Mapa y puntos de aparición |
 | `partida.gd` | Reglas, kills y rondas |
 | `hud.gd` | Textos en pantalla |
 | `red.gd` | Online: servidor, clientes y predicción |
-| `efectos.gd` | Trazas e impactos |
+| `efectos.gd` | Trazas, impactos, polvo, humo y explosión |
 | `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` |
 | `prueba.gd` | Prueba de rendimiento |
 
 `peleador.gd` no lee el teclado: recibe órdenes. Mantenerlo así, porque el online usa lo mismo.
 
+`taller/` tiene la escena para previsualizar personajes y armas; no va en el juego publicado.
+
 ## Online
+- Los estados que uno empieza (golpe, patada, tackle) se predicen en el cliente. Los que impone otro (caer, ser agarrado, morir) van por `Peleador.imponer`, solo en el servidor.
 - El servidor decide vida, kills, auto y posiciones. El cliente nunca aplica daño.
 - Lo que cambia el movimiento va en `Peleador.paso`, para que servidor y cliente calculen lo mismo.
 - Si cambia el formato de los mensajes, subir `PROTOCOLO` en `red.gd`.

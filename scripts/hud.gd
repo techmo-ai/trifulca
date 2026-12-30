@@ -13,6 +13,13 @@ var _nombre: LineEdit
 var _direccion: LineEdit
 var _mensaje: Label
 var _salir: Button
+var _bots: Button
+var _nivel: Button
+var _borde: Button
+var _rojo: ColorRect
+var _flecha: Polygon2D
+var _t_dolor := 0.0
+var _origen := Vector3.ZERO
 var _t := 0.0
 var _peor := 0.0
 var _seg := 0.0
@@ -21,6 +28,16 @@ var _t_aviso := 0.0
 var _t_baja := 0.0
 
 func _ready() -> void:
+	_rojo = ColorRect.new()
+	_rojo.color = Color(0.8, 0.05, 0.05, 0.0)
+	_rojo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_rojo)
+	_rojo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flecha = Polygon2D.new()
+	_flecha.polygon = PackedVector2Array([Vector2(-26, -120), Vector2(0, -158), Vector2(26, -120), Vector2(0, -130)])
+	_flecha.color = Color(1, 0.2, 0.15)
+	_flecha.hide()
+	add_child(_flecha)
 	_fps = _texto(Control.PRESET_TOP_LEFT, 18)
 	_tabla = _texto(Control.PRESET_TOP_RIGHT, 20)
 	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -54,7 +71,7 @@ func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	return l
 
 func ayuda() -> void:
-	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar    C: rodar\nClic izquierdo: atacar    Clic derecho: apuntar    R: recargar\n1 a 5 o rueda: cambiar arma    E: subir o bajar del auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
+	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar\nC: rodar    Corriendo + C: tackle    Salto + clic con piñas o bate: patada\nClic izquierdo: atacar    Clic derecho: apuntar, o bloquear con piñas o bate\n1 piñas  2 melee  3 pistola  4 arma grande    R: recargar    E: cambiar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
 
 # X arriba a la derecha y dos botones debajo del texto.
 func _botones_panel() -> void:
@@ -70,6 +87,41 @@ func _botones_panel() -> void:
 	fila.offset_bottom = 54
 	_boton(fila, "  Jugar  ", func(): partida.jugar())
 	_boton(fila, "  Salir del juego  ", func(): get_tree().quit())
+	var opciones := HBoxContainer.new()
+	opciones.alignment = BoxContainer.ALIGNMENT_CENTER
+	opciones.add_theme_constant_override("separation", 16)
+	_panel.add_child(opciones)
+	opciones.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	opciones.offset_top = 62
+	opciones.offset_bottom = 106
+	_bots = _boton(opciones, "", func():
+		partida.cantidad_bots = (partida.cantidad_bots + 1) % 4
+		partida.repartir()
+		partida.pausar_bots(not partida.red.en_linea())
+		_cambio_opcion())
+	_nivel = _boton(opciones, "", func():
+		partida.dificultad = (partida.dificultad + 1) % 3
+		_cambio_opcion())
+	_borde = _boton(opciones, "", func():
+		Modelo.poner_borde(not Modelo.borde_activo)
+		_cambio_opcion())
+
+func _cambio_opcion() -> void:
+	partida.guardar_opciones()
+	_ver_opciones()
+
+func _ver_opciones() -> void:
+	_bots.text = "  Bots: %d  " % partida.cantidad_bots
+	_nivel.text = "  Dificultad: %s  " % Bot.NIVELES[partida.dificultad].nombre
+	_borde.text = "  Borde negro: %s  " % ("sí" if Modelo.borde_activo else "no")
+	# En una partida online, los bots los elige quien hace de servidor.
+	_bots.disabled = partida.red.es_cliente()
+	_nivel.disabled = partida.red.es_cliente()
+
+# Pantalla roja y flecha que señala de dónde vino el golpe.
+func dolor(desde: Vector3) -> void:
+	_t_dolor = 0.8
+	_origen = desde
 
 func _armar_menu(fondo: StyleBoxFlat) -> void:
 	_menu = PanelContainer.new()
@@ -144,6 +196,7 @@ func abrir_menu(mensaje := "JUGAR ONLINE (hasta 4)\nUno crea la partida y los de
 
 func resultado(t: String) -> void:
 	_menu.hide()
+	_ver_opciones()
 	_panel.text = t
 	_panel.show()
 
@@ -161,12 +214,25 @@ func aviso(t: String, seg := 0.3) -> void:
 	_t_aviso = seg
 
 func baja(autor: String, victima: String) -> void:
-	_bajas.text = "%s eliminó a %s" % [autor, victima] if autor else "%s se cayó" % victima
+	if autor == "Vos":
+		_bajas.text = "Eliminaste a " + victima
+	elif victima == "Vos":
+		_bajas.text = "Te eliminó " + autor if autor else "Quedaste afuera"
+	else:
+		_bajas.text = "%s eliminó a %s" % [autor, victima] if autor else "%s quedó afuera" % victima
 	_t_baja = 3.0
 
 func _process(delta: float) -> void:
 	_t_aviso -= delta
 	_t_baja -= delta
+	_t_dolor = maxf(0.0, _t_dolor - delta)
+	_rojo.color.a = _t_dolor * 0.28
+	var hacia := _origen - partida.local.global_position
+	_flecha.visible = _t_dolor > 0.0 and hacia.length() > 0.5
+	if _flecha.visible:
+		_flecha.position = _rojo.size * 0.5
+		_flecha.rotation = partida.local.giro - atan2(-hacia.x, -hacia.z)
+		_flecha.modulate.a = _t_dolor / 0.8
 	_aviso.visible = _t_aviso > 0.0
 	_bajas.visible = _t_baja > 0.0
 	_peor = maxf(_peor, delta)
@@ -184,17 +250,25 @@ func _process(delta: float) -> void:
 	if partida.red.es_cliente():
 		_fps.text += "   red %d ms" % partida.red.latencia
 	var p := partida.local
-	_mira.visible = p.vivo() and p.auto == null and not partida.prueba.activa and not panel_abierto()
 	var a := Armas.LISTA[p.arma]
+	_mira.visible = not a.melee and p.vivo() and p.auto == null and not partida.prueba.activa and not panel_abierto()
 	if not p.vivo():
 		_estado.text = "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.auto:
-		_estado.text = "Vida %d   |   %d km/h" % [p.vida, absf(p.auto.rapidez) * 3.6]
+		_estado.text = "Vida %d   |   Auto %d   |   %d km/h" % [p.vida, ceili(p.auto.vida * 100.0 / Auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
 	else:
-		_estado.text = "Vida %d   |   %s %s" % [p.vida, a.nombre, "" if a.melee else ("recargando" if p.recargando > 0 else "%d / %d" % [p.balas[p.arma], a.cargador])]
-		if partida.auto.conductor == null and partida.auto.global_position.distance_to(p.global_position) < 4.0:
+		_estado.text = "Vida %d   |   %s %s" % [p.vida, a.nombre, "" if a.melee else ("recargando" if p.recargando > 0 else "%d / %d" % [p.balas[p.arma], p.reservas[p.arma]])]
+		var fila := ""
+		for s in range(1, 5):
+			var n: String = Armas.LISTA[p.slots[s]].nombre if p.slots[s] >= 0 else "-"
+			fila += ("[%d %s]   " if s == p.slot else "%d %s   ") % [s, n]
+		_estado.text = fila + "\n" + _estado.text
+		var o := partida.objetos.para_agarrar(p)
+		if o:
+			aviso("E: agarrar " + Objetos.nombre(o.tipo))
+		elif partida.auto.sano() and partida.auto.conductor == null and partida.auto.global_position.distance_to(p.global_position) < 4.0:
 			aviso("E: subir al auto")
-	var orden := partida.peleadores.duplicate()
+	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)
 	var seg := int(maxf(0, partida.tiempo))
 	var filas := "%d:%02d   a %d kills\n" % [seg / 60, seg % 60, Partida.META_BAJAS]

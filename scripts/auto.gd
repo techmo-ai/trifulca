@@ -3,12 +3,19 @@ extends CharacterBody3D
 # Auto arcade: un solo cuerpo, sin simular ruedas ni suspensión.
 const VEL_MAX := 24.0
 const ACELERACION := 17.0
+const VIDA_MAX := 300
+const VUELVE := 10.0
+const LUGAR := Vector3(12, 0.3, 14)
 var partida: Partida
 var conductor: Peleador = null
 var acelerar := 0.0
 var doblar := 0.0
 var freno := false
 var rapidez := 0.0
+var vida := VIDA_MAX
+var _vuelve := 0.0
+var _humo := 0.0
+var _forma: CollisionShape3D
 var rumbo := 0.0
 var _ruedas: Array[Node3D] = []
 var _espera_golpe := {}
@@ -24,6 +31,7 @@ func _ready() -> void:
 	forma.shape = caja
 	forma.position.y = 0.85
 	add_child(forma)
+	_forma = forma
 	var pintura := Color(0.75, 0.2, 0.16)
 	Util.caja(self, Vector3(1.9, 0.55, 4.0), Vector3(0, 0.72, 0), pintura)
 	Util.caja(self, Vector3(1.6, 0.55, 1.9), Vector3(0, 1.25, 0.25), Color(0.14, 0.18, 0.24))
@@ -36,6 +44,34 @@ func _ready() -> void:
 		for z in [-1.25, 1.25]:
 			_ruedas.append(Util.caja(self, Vector3(0.28, 0.62, 0.62), Vector3(x, 0.34, z), Color(0.08, 0.08, 0.09)))
 	Util.sombra(self, Vector2(3.2, 5.4)).position.y = 0.04
+
+func sano() -> bool:
+	return vida > 0
+
+func reponer() -> void:
+	vida = VIDA_MAX
+	global_position = LUGAR
+	velocity = Vector3.ZERO
+	rapidez = 0.0
+	rumbo = 0.0
+	mostrar()
+
+func mostrar() -> void:
+	visible = sano()
+	_forma.disabled = not sano()
+
+func danar(cantidad: int, autor: Peleador) -> void:
+	if partida.red.es_cliente() or not sano():
+		return
+	vida = maxi(0, vida - cantidad)
+	if vida > 0:
+		return
+	var adentro := conductor
+	if adentro:
+		bajar()
+	_vuelve = VUELVE
+	mostrar()
+	partida.explotar(global_position + Vector3.UP, 6.0, 85, autor)
 
 func subir(p: Peleador) -> void:
 	conductor = p
@@ -67,6 +103,11 @@ func bajar() -> void:
 	p.activar(true)
 
 func _physics_process(delta: float) -> void:
+	if not sano():
+		_vuelve -= delta
+		if _vuelve <= 0.0:
+			reponer()
+		return
 	if acelerar != 0.0:
 		rapidez = move_toward(rapidez, acelerar * (VEL_MAX if acelerar > 0.0 else 9.0), ACELERACION * (2.0 if acelerar * rapidez < 0.0 else 1.0) * delta)
 	else:
@@ -106,8 +147,16 @@ func _atropellar(delta: float) -> void:
 		var l := to_local(p.global_position)
 		if absf(l.x) < 1.4 and absf(l.z) < 2.6 and l.y > -0.8 and l.y < 1.3:
 			_espera_golpe[p] = 0.6
-			p.danar(int(absf(rapidez) * 5.0), velocity * 0.6 + Vector3.UP * 6.0, conductor)
+			var lanza := velocity * 0.6 + Vector3.UP * 6.0
+			if p.danar(int(absf(rapidez) * 7.0), lanza, conductor, "auto"):
+				partida.golpe(p.pecho(), true)
+				if p.vivo():
+					p.derribar(lanza)
 
 func _process(delta: float) -> void:
+	_humo -= delta
+	if sano() and vida < VIDA_MAX * 0.45 and _humo <= 0.0:
+		_humo = 0.1 if vida < VIDA_MAX * 0.2 else 0.25
+		partida.efectos.humo(global_transform * Vector3(0, 1.1, -1.6))
 	for r in _ruedas:
 		r.rotation.x -= rapidez * delta / 0.31
