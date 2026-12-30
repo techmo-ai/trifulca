@@ -1,0 +1,32 @@
+# Reglas para personas e IAs
+
+## Forma de trabajo
+1. Antes de empezar, actualizar `main` y mirar los pull requests abiertos para no pisar el trabajo de otro.
+2. Cada tarea va en su propia rama: `nombre/tarea`, por ejemplo `ana/moto`. Nunca se sube directo a `main`.
+3. Cambios chicos: una tarea por pull request.
+4. El pull request dice, en español simple: qué cambió, por qué, cómo probarlo y quién lo pidió.
+5. Correr `godot --path . -s tests/humo.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
+6. Otra persona lo prueba y lo aprueba antes de unirlo.
+
+## Reglas del juego
+- Prioridad: fluidez y combate dinámico. Piso de 30 FPS en la notebook Celeron, ideal 60.
+- Sin sombras dinámicas ni luces extra. Reutilizar materiales con `Util.material`.
+- No crear nodos durante el combate: usar reservas, como en `efectos.gd`.
+- Nombre, mapas, personajes, sonidos y arte son originales o con licencia libre. No copiar los de otros juegos.
+- No subir contraseñas ni claves.
+
+## Dónde está cada cosa
+| Archivo en `scripts/` | Qué contiene |
+|---|---|
+| `armas.gd` | Daño, cadencia y alcance |
+| `peleador.gd` | Movimiento, vida y ataques |
+| `jugador.gd` | Teclado, mouse y cámara |
+| `bot.gd` | Bots |
+| `auto.gd` | Auto |
+| `mapa.gd` | Mapa y puntos de aparición |
+| `partida.gd` | Reglas, kills y rondas |
+| `hud.gd` | Textos en pantalla |
+| `efectos.gd` | Trazas e impactos |
+| `prueba.gd` | Prueba de rendimiento |
+
+`peleador.gd` no lee el teclado: recibe órdenes. Mantenerlo así, porque el online va a usar lo mismo.
