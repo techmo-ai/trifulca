@@ -5,7 +5,7 @@ extends CharacterBody3D
 enum Clase { AUTO, BICI, HELICOPTERO, MILITAR }
 const VEL_MAX := 24.0
 const ACELERACION := 17.0
-const VUELVE := 10.0
+const VUELVE := 30.0 # cuánto queda el vehículo roto; después espera a que no haya nadie cerca
 const VIDA_RUEDA := 16 # dos tiros de pistola en la rueda, o uno de rifle
 const OLVIDADO := 30.0 # segundos sin nadie, lejos de su lugar, hasta que vuelve
 var VIDA_MAX := 300
@@ -34,11 +34,21 @@ var _giro_ruedas := 0.0
 var _forma: CollisionShape3D
 var _sombra: MeshInstance3D
 var _espera_golpe := {}
+var masa := 1.0
+var empuje := Vector3.ZERO # lo que le dieron choques y explosiones: se gasta contra el piso
+var _trompo := 0.0
+var _alza := 0.0
+var _t_tope := 0.0
+var _cabina: CollisionShape3D
+var _chasis: MeshInstance3D
+var _roto := false # si ya se lo dibuja quemado
+var _t_roto := 0.0
+static var _hollin: StandardMaterial3D
 
 func _ready() -> void:
 	process_priority = -4 # después de la red y antes de los personajes y la cámara
 	collision_layer = 4
-	collision_mask = 1
+	collision_mask = 1 | 4
 	floor_snap_length = 0.4
 	floor_max_angle = deg_to_rad(50)
 	_forma = CollisionShape3D.new()
@@ -48,17 +58,36 @@ func _ready() -> void:
 	reponer()
 
 func _armar() -> void:
-	var alto := 1.8 if clase == Clase.MILITAR else 1.4
-	_forma.shape.size = Vector3(1.9, alto, 4.0)
+	# Capó y techo por separado: así uno se para donde se ve la chapa
+	var alto := 1.12 if clase == Clase.MILITAR else 0.94
+	_forma.shape.size = Vector3(1.8, alto, 4.1)
 	_forma.position.y = alto * 0.5 + 0.01
+	if clase == Clase.MILITAR:
+		_techo(Vector3(1.66, 0.74, 2.45), Vector3(0, 1.49, 0.75))
+	else:
+		_techo(Vector3(1.4, 0.54, 1.5), Vector3(0, 1.2, 0.42))
 	if clase == Clase.MILITAR:
 		nombre = "vehículo militar"
 		VIDA_MAX = 450
+		masa = 1.7
 		ruedas = [Vector3(-0.9, 0.42, -1.35), Vector3(0.9, 0.42, -1.35), Vector3(-0.9, 0.42, 1.3), Vector3(0.9, 0.42, 1.3)]
 		tam_rueda = Vector3(0.32, 0.42, 0.42)
-	add_child(Chapa.malla("militar" if clase == Clase.MILITAR else "auto"))
+	_poner_chasis("militar" if clase == Clase.MILITAR else "auto")
 	_sombra = Util.sombra(self, Vector2(3.2, 5.4))
 	_sombra.position.y = 0.04
+
+func _techo(tam: Vector3, pos: Vector3) -> void:
+	_cabina = CollisionShape3D.new()
+	_cabina.shape = BoxShape3D.new()
+	_cabina.shape.size = tam
+	_cabina.position = pos
+	add_child(_cabina)
+
+func _poner_chasis(tipo: String) -> void:
+	_chasis = Chapa.malla(tipo)
+	_chasis.name = "Chasis"
+	_chasis.visibility_range_end = 170.0
+	add_child(_chasis)
 
 func sano() -> bool:
 	return vida > 0
@@ -71,14 +100,29 @@ func reponer() -> void:
 		vida_rueda[i] = VIDA_RUEDA
 	global_position = lugar
 	velocity = Vector3.ZERO
+	empuje = Vector3.ZERO
+	_trompo = 0.0
+	_alza = 0.0
 	rapidez = 0.0
 	rumbo = giro_inicial
 	basis = Basis(Vector3.UP, rumbo)
 	mostrar()
 
+# Entero o quemado. El roto no desaparece: queda como un cuerpo más, sirve de cubierta y se lo puede empujar.
 func mostrar() -> void:
-	visible = sano()
-	_forma.disabled = not sano()
+	if _roto == not sano():
+		return
+	_roto = not sano()
+	_t_roto = 0.0
+	_chasis.transform = Transform3D.IDENTITY
+	if _hollin == null:
+		_hollin = Util.material_unido().duplicate()
+		_hollin.albedo_color = Color(0.13, 0.115, 0.11)
+	for h: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if h != _sombra:
+			h.material_override = _hollin if _roto else Util.material_unido()
+	for i in ruedas.size():
+		partida.ruedas.set_instance_color(primera_rueda + i, Color(0.16, 0.14, 0.14) if _roto else Color.WHITE)
 
 func danar(cantidad: int, autor: Peleador) -> void:
 	if partida.red.es_cliente() or not sano():
@@ -93,7 +137,45 @@ func _reventar(autor: Peleador) -> void:
 		bajar()
 	_vuelve = VUELVE
 	mostrar()
-	partida.explotar(global_position + Vector3.UP, 6.0, 85, autor)
+	_estallar(autor)
+	rapidez *= 0.4
+	empuje = Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
+	_trompo = randf_range(-3.0, 3.0)
+	_alza = 7.0
+
+func _estallar(autor: Peleador) -> void:
+	partida.explotar(global_position + Vector3.UP, 6.0, 85, autor, 1.3)
+	partida.rompibles._poner_zona(global_position + Vector3.UP, 2.3, Rompibles.Z.FUEGO, autor, 7.0)
+
+# Golpe que viene de afuera. donde: el punto en que lo recibe, para que además gire.
+func impulso(v: Vector3, donde: Vector3) -> void:
+	empuje += Vector3(v.x, 0, v.z)
+	if v.y > 1.0:
+		_alza = maxf(_alza, v.y)
+	_trompo = clampf(_trompo + (donde - global_position).cross(v).y * 0.22, -5.0, 5.0)
+
+# Choque contra otro vehículo: el más pesado empuja más, y los dos se abollan.
+func _topar(o: Auto, n: Vector3, donde: Vector3, v: Vector3) -> void:
+	n = Vector3(n.x, 0, n.z).normalized()
+	var fuerza := -(v - o.velocity).dot(n)
+	if fuerza < 0.4:
+		return
+	var parte := masa / (masa + o.masa)
+	o.impulso(-n * fuerza * parte * 1.3 + Vector3.UP * (fuerza * 0.16 if fuerza > 13.0 else 0.0), donde)
+	if o.velocity.dot(n) > 0.0: # venía de frente
+		o.rapidez *= 0.45
+	rapidez *= lerpf(0.35, 0.8, parte)
+	empuje += n * fuerza * (1.0 - parte) * 0.5
+	if fuerza < 8.0 or _t_tope > 0.0:
+		return
+	_t_tope = 0.4
+	o._t_tope = 0.4
+	partida.golpe(donde, true)
+	partida.sonar("derrumbe" if fuerza > 17.0 else "metal", donde)
+	var suyo := conductor
+	if not (suyo and suyo.aliado(o.conductor)):
+		o.danar(roundi((fuerza - 6.0) * 6.0 * parte * 2.0), suyo)
+		danar(roundi((fuerza - 6.0) * 6.0 * (1.0 - parte) * 2.0), o.conductor)
 
 # --- Ruedas ---
 
@@ -105,7 +187,7 @@ func pinchadas() -> int:
 
 # Rueda que toca un tiro que va de a hasta b, o -1. Hay que darle a la rueda: la chapa no cuenta.
 func rueda_en(a: Vector3, b: Vector3) -> int:
-	if not cerrado or not sano():
+	if not cerrado or _roto:
 		return -1
 	for i in ruedas.size():
 		var c := global_transform * ruedas[i]
@@ -131,7 +213,6 @@ func subir(p: Peleador) -> void:
 	p.recargando = 0.0
 	if cerrado:
 		p.activar(false)
-	add_collision_exception_with(p)
 
 func bajar() -> void:
 	var p := conductor
@@ -152,7 +233,8 @@ func _salida() -> Vector3:
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = forma
 		q.transform.origin = pos + Vector3.UP * 0.9
-		q.collision_mask = 1
+		q.collision_mask = 1 | 4
+		q.exclude = [get_rid()]
 		if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 			return pos
 	return global_position + Vector3.UP * 1.8
@@ -168,15 +250,18 @@ func asiento() -> Vector3:
 
 # Posición con que se dibuja (la bici la inclina).
 func dibujo() -> Transform3D:
-	return global_transform
+	return global_transform * _chasis.transform
 
 func _physics_process(delta: float) -> void:
 	if not sano():
 		_vuelve -= delta
-		if _vuelve <= 0.0:
+		rapidez = move_toward(rapidez, 0.0, 12.0 * delta)
+		_quedar(delta)
+		if global_position.y < -10.0 or partida.mapa.peligro_en(global_position + Vector3.UP * 0.2) == "agua" or (_vuelve <= 0.0 and (_vuelve < -40.0 or not partida.peleadores.any(func(p): return p.vivo() and p.global_position.distance_to(global_position) < 14.0))):
 			reponer()
 		return
 	_tiempo += delta
+	_t_tope -= delta
 	_andar(delta)
 	if global_position.y < -10.0 or partida.mapa.peligro_en(global_position + Vector3.UP * 0.2) == "agua":
 		_hundirse()
@@ -189,6 +274,11 @@ func _physics_process(delta: float) -> void:
 		_solo += delta
 		if _solo > OLVIDADO:
 			reponer()
+
+# Roto: solo lo mueven los empujones y su peso.
+func _quedar(delta: float) -> void:
+	_t_tope -= delta
+	_avanzar(delta, 6.0)
 
 func _hundirse() -> void:
 	if conductor:
@@ -224,16 +314,32 @@ func _avanzar(delta: float, se_endereza: float) -> Vector3:
 	frente = (frente - normal * frente.dot(normal)).normalized()
 	basis = basis.orthonormalized().slerp(Basis.looking_at(frente, normal), minf(1.0, se_endereza * delta))
 	var caida := velocity.y - 24.0 * delta
-	velocity = frente * rapidez
-	if not is_on_floor():
+	_trompo = move_toward(_trompo, 0.0, (5.0 if is_on_floor() else 0.5) * delta)
+	rumbo += _trompo * delta
+	empuje = empuje.move_toward(Vector3.ZERO, (11.0 if is_on_floor() else 1.0) * delta)
+	velocity = frente * rapidez + empuje
+	if _alza > 0.0:
+		velocity.y = _alza
+		_alza = 0.0
+		floor_snap_length = 0.0
+	elif not is_on_floor():
 		velocity.y = caida
 	else:
 		velocity.y -= 2.0
 	var antes := rapidez
+	var iba := velocity
 	move_and_slide()
+	if velocity.y < 0.5:
+		floor_snap_length = 0.4
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
 		var n := c.get_normal()
+		var o := c.get_collider() as Auto
+		if o and absf(n.y) < 0.7:
+			_topar(o, n, c.get_position(), iba)
+			if not cerrado and frente.dot(n) * signf(antes) < -0.5:
+				_chocar(absf(antes), n)
+			break
 		var z := c.get_collider() as Pieza
 		if z and absf(antes) > 5.0 and not z.roto and absf(n.y) < 0.5 and cerrado and (z.tipo != Pieza.T.LADRILLO or absf(antes) > 16.0):
 			partida.rompibles.golpear(z, absf(antes) * 9.0, "auto", c.get_position(), n, frente * signf(antes), conductor)
@@ -257,7 +363,7 @@ func _chocar(fuerza: float, _n: Vector3) -> void:
 func _atropellar(delta: float, minimo: float, dano: float) -> void:
 	for p in partida.peleadores:
 		_espera_golpe[p] = _espera_golpe.get(p, 0.0) - delta
-		if p == conductor or not p.vivo() or p.auto or absf(rapidez) < minimo or _espera_golpe[p] > 0.0 or (conductor and conductor.aliado(p)):
+		if p == conductor or not p.vivo() or p.adentro() or p.sobre == self or absf(rapidez) < minimo or _espera_golpe[p] > 0.0 or (conductor and conductor.aliado(p)):
 			continue
 		var l := to_local(p.global_position)
 		var medio: Vector3 = _forma.shape.size * 0.5
@@ -288,7 +394,11 @@ func poner_marcas(m: int) -> void:
 func _process(delta: float) -> void:
 	if conductor and partida.red.es_cliente():
 		conductor.global_position = asiento()
-	if cerrado and sano() and vida < VIDA_MAX * 0.5:
+	if _roto != not sano():
+		mostrar()
+	if _roto:
+		_ver_roto(delta)
+	elif cerrado and vida < VIDA_MAX * 0.5 and vida > 0:
 		_humo -= delta
 		if _humo <= 0.0:
 			var grave := vida < VIDA_MAX * 0.25
@@ -301,13 +411,28 @@ func _process(delta: float) -> void:
 	_sombra.visible = not partida.con_sombras
 	_poner_ruedas()
 
+# Al explotar da una vuelta en el aire y queda ladeado, humeando.
+func _ver_roto(delta: float) -> void:
+	_t_roto += delta
+	var k := minf(1.0, _t_roto / 0.6)
+	var b := Basis(Vector3.RIGHT, TAU * smoothstep(0.0, 1.0, k)) * Basis(Vector3.BACK, 0.07 * k)
+	var medio := Vector3(0, 0.8, 0)
+	_chasis.transform = Transform3D(b, medio - b * medio + Vector3.DOWN * 0.1 * k)
+	_humo -= delta
+	if _humo <= 0.0 and _t_roto < 26.0:
+		_humo = 0.12 if _t_roto < 8.0 else 0.35
+		var pos := global_transform * (_donde_humea() + Vector3(randf_range(-0.5, 0.5), -0.2, randf_range(0.0, 2.2)))
+		partida.efectos.humo(pos)
+		if _t_roto < 8.0:
+			partida.efectos.llama(pos, 1.0)
+
 func _donde_humea() -> Vector3:
 	return Vector3(0, 1.1, -1.6)
 
 func _poner_ruedas() -> void:
 	var t := dibujo()
 	for i in ruedas.size():
-		var floja := vida_rueda[i] <= 0
+		var floja := vida_rueda[i] <= 0 or _roto
 		var b := Basis(Vector3.UP, -doblar * 0.45 if ruedas[i].z < 0.0 else 0.0) * Basis(Vector3.RIGHT, _giro_ruedas)
 		var pos := ruedas[i]
 		if floja: # aplastada contra el piso

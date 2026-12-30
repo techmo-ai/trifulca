@@ -8,8 +8,8 @@ var _vida := PackedFloat32Array()
 var _i := 0
 var sangre: Sangre
 # Nubes: polvo, humo, sangre de historieta (chispas rojas) y fuego.
-const NUBES := 64
-var _nubes: Array[MeshInstance3D] = []
+const NUBES := 170
+var _nubes: MultiMesh # todas en una sola orden de dibujo
 var _datos: Array[Dictionary] = []
 var _n := 0
 
@@ -25,22 +25,24 @@ func _ready() -> void:
 		_trazas[n].hide()
 		_impactos[n].hide()
 	var bola := Modelo.torno([[-0.5, 0.2, 0.2], [-0.22, 0.46, 0.46], [0.22, 0.46, 0.46], [0.5, 0.2, 0.2]], 6)
+	_nubes = MultiMesh.new()
+	_nubes.transform_format = MultiMesh.TRANSFORM_3D
+	_nubes.use_colors = true
+	_nubes.mesh = bola
+	_nubes.instance_count = NUBES
+	var nodo := MultiMeshInstance3D.new()
+	nodo.multimesh = _nubes
+	nodo.material_override = Rompibles._material_charco()
+	nodo.custom_aabb = AABB(Vector3(-300, -50, -300), Vector3(600, 300, 600))
+	nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nodo)
 	for n in NUBES:
-		var m := MeshInstance3D.new()
-		m.mesh = bola
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.hide()
-		add_child(m)
-		_nubes.append(m)
-		_datos.append({"t": 1.0, "dura": 1.0, "vel": Vector3.ZERO, "tam": 0.1})
+		_nubes.set_instance_transform(n, Rompibles.NADA)
+		_datos.append({"t": 1.0, "dura": 1.0, "vel": Vector3.ZERO, "tam": 0.1, "pos": Vector3.ZERO})
 
 func _nube(pos: Vector3, vel: Vector3, tam: float, dura: float, color: Color) -> void:
-	_nubes[_n].material_override = Util.material(color, true)
-	_nubes[_n].global_position = pos
-	_nubes[_n].rotation = Vector3(_n, _n * 2.0, 0)
-	_nubes[_n].scale = Vector3.ONE * 0.01
-	_nubes[_n].show()
-	_datos[_n] = {"t": 0.0, "dura": dura, "vel": vel, "tam": tam}
+	_nubes.set_instance_color(_n, color)
+	_datos[_n] = {"t": 0.0, "dura": dura, "vel": vel, "tam": tam, "pos": pos}
 	_n = (_n + 1) % NUBES
 
 func polvo(pos: Vector3) -> void:
@@ -63,11 +65,18 @@ func golpazo(pos: Vector3, fuerte: bool) -> void:
 		var g := TAU * k / (8.0 if fuerte else 5.0)
 		_nube(pos, Vector3(cos(g) * 5.0, sin(g) * 5.0, sin(g * 2.0) * 3.0), 0.26 if fuerte else 0.17, 0.2, Color(1, 0.93, 0.5))
 
-func explosion(pos: Vector3) -> void:
+# Chorro del lanzallamas: bolas que salen rápido y se agrandan.
+func fuego(desde: Vector3, hasta: Vector3) -> void:
+	var d := hasta - desde
+	for k in 2:
+		var azar := Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * (0.4 + d.length() * 0.05)
+		_nube(desde + d * 0.08 * k, (d + azar) / 0.42, 0.5 + 0.09 * d.length(), 0.42, [Color(1, 0.88, 0.4), Color(1, 0.55, 0.12), Color(0.95, 0.3, 0.1)][_n % 3])
+
+func explosion(pos: Vector3, escala := 1.0) -> void:
 	var colores := [Color(1, 0.95, 0.6), Color(1, 0.62, 0.15), Color(0.9, 0.3, 0.12), Color(0.3, 0.27, 0.3)]
-	for k in 22:
+	for k in mini(60, int(22 * escala)):
 		var dir := Vector3(randf_range(-1, 1), randf_range(-0.1, 1), randf_range(-1, 1)).normalized()
-		_nube(pos + dir * 0.5, dir * randf_range(3, 7), randf_range(1.2, 2.4), 0.8 if k % 4 == 3 else 0.45, colores[k % 4])
+		_nube(pos + dir * 0.5 * escala, dir * randf_range(3, 7) * escala, randf_range(1.2, 2.4) * escala, (0.8 if k % 4 == 3 else 0.45) * sqrt(escala), colores[k % 4])
 
 func disparo(desde: Vector3, hasta: Vector3) -> void:
 	var largo := desde.distance_to(hasta)
@@ -90,10 +99,9 @@ func _process(delta: float) -> void:
 		var d := _datos[n]
 		if d.t < 1.0:
 			d.t += delta / d.dura
-			_nubes[n].position += d.vel * delta
-			_nubes[n].scale = Vector3.ONE * maxf(0.01, d.tam * sin(minf(1.0, d.t * 0.8 + 0.2) * PI))
-			if d.t >= 1.0:
-				_nubes[n].hide()
+			d.pos += d.vel * delta
+			var tam: float = d.tam * sin(minf(1.0, d.t * 0.8 + 0.2) * PI)
+			_nubes.set_instance_transform(n, Transform3D(Basis.from_euler(Vector3(n, n * 2.0, 0)).scaled(Vector3.ONE * maxf(0.01, tam)), d.pos) if d.t < 1.0 else Rompibles.NADA)
 	for n in CANTIDAD:
 		if _vida[n] > 0.0:
 			_vida[n] -= delta

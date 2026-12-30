@@ -219,7 +219,7 @@ func _vehiculos(m, yo, otro) -> void:
 	for i in 40:
 		await cuadros(1)
 		alto = maxf(alto, yo.global_position.y)
-	revisar(alto > 0.35 and alto < 1.2, "salta un poco (%.2f m, a pie son 1,5)" % alto)
+	revisar(alto > 1.6 and alto < 2.3, "la bici salta alto (%.2f m, a pie son 1,5)" % alto)
 	yo.agachar = true
 	await cuadros(25)
 	revisar((bici as Bici).willy > 0.5, "hace willy")
@@ -238,14 +238,15 @@ func _vehiculos(m, yo, otro) -> void:
 	var h: Vector3 = otro.pecho() - yo.ojo()
 	yo.giro = atan2(-h.x, -h.z)
 	yo.inclinacion = atan2(h.y, Vector2(h.x, h.z).length())
-	yo.atacar = true
-	await cuadros(20)
-	revisar(otro.vida == 100, "en la bici, sin apuntar no dispara")
-	yo.apuntar = true
-	await cuadros(3)
-	yo.atacar = false
-	yo.apuntar = false
-	revisar(otro.vida < 100, "apuntando, tira para el costado (vida %d)" % otro.vida)
+	for w in [Armas.PISTOLA, Armas.SUBFUSIL, Armas.ESCOPETA, Armas.MINIGUN]:
+		yo.recibir_arma(w, 9, 0, true)
+		yo.espera_ataque = 0.0
+		otro.vida = 100
+		yo.atacar = true
+		await cuadros(40 if w == Armas.MINIGUN else 20)
+		yo.atacar = false
+		revisar(otro.vida < 100 and yo.auto == bici, "en la bici dispara para el costado sin apuntar: %s (vida %d)" % [Armas.LISTA[w].nombre, otro.vida])
+	otro.vida = 100
 	otro.danar(10, Vector3.ZERO, null)
 	yo.danar(10, Vector3.ZERO, otro)
 	revisar(yo.vida < 100 and yo.auto == bici, "en la bici, los tiros le pegan a la persona (vida %d)" % yo.vida)
@@ -277,9 +278,19 @@ func _vehiculos(m, yo, otro) -> void:
 	revisar(otro.vida < 100 and otro.vida > 80, "la bici atropella con poco daño (vida %d)" % otro.vida)
 	yo.vida = 100
 	yo.proteccion = 0.0
+	for caso in [[-PI / 2, 9.0, "de frente pero despacio"], [-PI / 2 + 0.9, 13.8, "a fondo pero de costado"]]:
+		bici.global_position = Vector3(26, 0.1, 27)
+		bici.rumbo = caso[0]
+		bici.basis = Basis(Vector3.UP, bici.rumbo)
+		yo.mover = Vector2.ZERO
+		bici.rapidez = caso[1]
+		await cuadros(30)
+		revisar(yo.auto == bici and yo.vida == 100, "chocar %s no lo tira" % caso[2])
+	yo.mover = Vector2(0, 1)
 	bici.global_position = Vector3(26, 0.1, 27)
 	bici.rumbo = -PI / 2
-	bici.rapidez = 13.0
+	bici.basis = Basis(Vector3.UP, bici.rumbo)
+	bici.rapidez = 13.8
 	await cuadros(30)
 	revisar(yo.auto == null and yo.vida < 100 and yo.vida > 70, "chocar fuerte lo tira y le duele un poco (vida %d)" % yo.vida)
 	yo.mover = Vector2.ZERO
@@ -295,6 +306,7 @@ func _vehiculos(m, yo, otro) -> void:
 	yo.proteccion = 9.0
 	yo.recibir_arma(Armas.BAZOOCA, 1, 2, true)
 	yo.elegir_slot(Armas.LISTA[Armas.BAZOOCA].slot)
+	yo.apuntar = true # a 30 m, sin mira el misil se desvía y a veces pasa de largo
 	await cuadros(30)
 	var hv: Vector3 = blanco.global_position + Vector3.UP - yo.ojo()
 	yo.giro = atan2(-hv.x, -hv.z)
@@ -303,6 +315,7 @@ func _vehiculos(m, yo, otro) -> void:
 	yo.atacar = true
 	await cuadros(2)
 	yo.atacar = false
+	yo.apuntar = false
 	await cuadros(70)
 	revisar(blanco.vida < 420 and otro.vida == 100, "la bazooca le pega al helicóptero en el aire (%d)" % blanco.vida)
 	# Helicóptero
@@ -366,7 +379,135 @@ func _vehiculos(m, yo, otro) -> void:
 	revisar(yo.global_position.x > x + 3.0 and yo.balas[Armas.PISTOLA] < tenia and yo.velocity.y > -5.0, "el paracaídas se dirige y deja disparar (%.1f m)" % (yo.global_position.x - x))
 	await cuadros(300)
 	revisar(yo.is_on_floor() and not yo.paracaidas and yo.vida == 100, "aterriza sin lastimarse (vida %d)" % yo.vida)
-	revisar(not heli.sano() and not heli.visible, "el helicóptero se estrella y explota")
+	revisar(not heli.sano() and heli._roto and heli.is_on_floor(), "el helicóptero se estrella y queda roto en el piso (y %.1f)" % heli.global_position.y)
+	m.poner_mapa(0)
+	m.reiniciar()
+	m.pausar_bots(true)
+
+# Vehículos como cuerpos, fuego, chaleco, personajes repetidos y disparar caminando.
+func _novedades(m, yo, otro) -> void:
+	m.pausar_bots(true)
+	m.reiniciar()
+	for p in m.peleadores:
+		if p != yo:
+			p.aparecer(Vector3(-28, 0.1, 28))
+	m.mapa.vehiculos = [[Auto.Clase.MILITAR, Vector3(26, 0.1, 10), 0.0]]
+	m._armar_vehiculos()
+	var a: Auto = m.auto
+	var b: Auto = m.autos[1]
+	# Choque entre dos
+	a.global_position = Vector3(26, 0.1, 25)
+	a.rumbo = 0.0
+	b.global_position = Vector3(26, 0.1, 10)
+	yo.aparecer(Vector3(24, 0.1, 27))
+	await cuadros(5)
+	a.subir(yo)
+	yo.mover = Vector2(0, 1)
+	a.rapidez = 18.0
+	await cuadros(45)
+	yo.mover = Vector2.ZERO
+	await cuadros(20)
+	revisar(b.global_position.z < 8.5 and a.vida < 300 and b.vida < 450 and a.global_position.z > b.global_position.z + 3.0, "un auto choca y empuja a otro (z %.1f, vidas %d y %d)" % [b.global_position.z, a.vida, b.vida])
+	a.bajar()
+	# Pararse encima y viajar
+	a.reponer()
+	a.global_position = Vector3(26, 0.1, 25)
+	a.rumbo = 0.0
+	a.basis = Basis.IDENTITY
+	yo.aparecer(Vector3(26, 2.2, 25.4))
+	await cuadros(30)
+	revisar(yo.is_on_floor() and yo.sobre == a and yo.global_position.y > 1.3, "se para en el techo del auto (y %.2f)" % yo.global_position.y)
+	otro.aparecer(Vector3(24, 0.1, 25))
+	await cuadros(5)
+	a.subir(otro)
+	otro.mover = Vector2(0, 0.5)
+	await cuadros(60)
+	otro.mover = Vector2.ZERO
+	revisar(a.global_position.z < 21.0 and yo.sobre == a and absf(yo.global_position.z - a.global_position.z - 0.4) < 0.3, "viaja parado en el techo (auto %.1f, persona %.1f)" % [a.global_position.z, yo.global_position.z])
+	a.rapidez = 0.0
+	a.bajar()
+	# Explota: queda roto y negro, y se puede usar de cubierta
+	yo.aparecer(Vector3(0, 0.1, 27))
+	otro.aparecer(Vector3(-28, 0.1, 28))
+	await cuadros(3)
+	a.danar(999, yo)
+	await cuadros(90)
+	revisar(a._roto and a.visible and not a._forma.disabled and a._chasis.material_override == Auto._hollin and a.is_on_floor(), "el auto roto queda negro en el lugar")
+	revisar(not a.cerca(yo) and m.rompibles.zonas.size() > 0, "al roto no se puede subir, y deja fuego en el piso")
+	await foto("roto")
+	var donde := a.global_position
+	m.explotar(a.global_position + Vector3(2.5, 0.5, 0), 5.0, 90, yo)
+	await cuadros(40)
+	revisar(a.global_position.distance_to(donde) > 0.7, "una explosión corre al auto roto (%.1f m)" % a.global_position.distance_to(donde))
+	m.rompibles.reiniciar()
+	# Lanzallamas
+	await poner(yo, otro, 5.0)
+	yo.recibir_arma(Armas.LANZALLAMAS, 90, 90, true)
+	yo.punto_mira = otro.pecho()
+	yo.atacar = true
+	await cuadros(25)
+	yo.atacar = false
+	await foto("lanzallamas")
+	revisar(otro.quema > 0.0 and otro.vida < 100, "el lanzallamas lo prende fuego (vida %d)" % otro.vida)
+	m.rompibles.reiniciar()
+	otro.vida = 100
+	otro.quema = 0.02
+	await cuadros(115)
+	var chico: int = 100 - otro.vida
+	await cuadros(120)
+	var grande: int = 100 - otro.vida - chico
+	revisar(chico > 0 and grande > chico * 2, "si no rueda, se quema cada vez más (%d y después %d)" % [chico, grande])
+	await foto("quemado")
+	otro.rodar = true
+	await cuadros(15)
+	revisar(otro.quema <= 0.0 and otro.vivo(), "rodar lo apaga")
+	await cuadros(30)
+	otro.vida = 100
+	m.rompibles._poner_zona(otro.global_position, 1.5, Rompibles.Z.FUEGO, yo, 3.0)
+	await cuadros(60)
+	revisar(otro.quema > 0.0 and m.rompibles.zonas.size() == 1, "pisar el fuego del piso lo prende")
+	await cuadros(140)
+	revisar(m.rompibles.zonas.is_empty(), "el fuego del piso se apaga a los segundos")
+	otro.apagar()
+	# Chaleco
+	await poner(yo, otro, 5.0)
+	m.objetos._agregar(Objetos.CHALECO, otro.global_position, otro.global_position, 0, 0, -1)
+	await cuadros(45)
+	revisar(otro.chaleco == Peleador.CHALECO_MAX, "se pone el chaleco al pasar")
+	await foto("chaleco")
+	otro.danar(40, Vector3.ZERO, yo, "bala")
+	revisar(otro.vida == 100 and otro.chaleco == 35, "el chaleco frena las balas (chaleco %d)" % otro.chaleco)
+	otro.danar(50, Vector3.ZERO, yo, "bala")
+	revisar(otro.vida == 85 and otro.chaleco == 0, "cuando se gasta, pasa el resto (vida %d)" % otro.vida)
+	otro.chaleco = 50
+	otro.danar(10, Vector3.ZERO, yo, "bala", Peleador.M.CABEZA)
+	revisar(otro.vida == 75 and otro.chaleco == 50, "no cubre la cabeza")
+	# Disparar es caminando
+	await poner(yo, otro, -20.0)
+	yo.recibir_arma(Armas.RIFLE, 20, 60, true)
+	yo.punto_mira = Vector3(1.5, 6, -20)
+	yo.mover = Vector2(0, 1)
+	yo.correr = true
+	await cuadros(25)
+	var corria: float = yo.velocity.length()
+	yo.atacar = true
+	await cuadros(15)
+	var tirando: float = yo.velocity.length()
+	yo.saltar = true
+	var tenia: int = yo.balas[Armas.RIFLE]
+	await cuadros(12)
+	revisar(corria > 8.0 and tirando < 3.6 and tirando > 2.5, "si dispara no corre: camina lento (%.1f y %.1f m/s)" % [corria, tirando])
+	revisar(not yo.is_on_floor() and yo.balas[Armas.RIFLE] < tenia, "saltando puede disparar")
+	yo.soltar_ordenes()
+	yo.correr = false
+	# Personajes repetidos
+	var eran := [m.plantel[0].estilo, m.plantel[1].estilo]
+	m.cambiar_lugar(0, "P1", 1)
+	m.cambiar_lugar(1, "P1", 2)
+	m.cambiar_lugar(2, "P1", 2)
+	revisar(yo.estilo == "P1" and otro.estilo == "P1" and otro.nombre == "Tano" and m.peleadores[2].nombre == "Tano 2", "los personajes se pueden repetir (%s y %s)" % [otro.nombre, m.peleadores[2].nombre])
+	m.cambiar_lugar(0, eran[0], 1)
+	m.cambiar_lugar(1, eran[1], 2)
 	m.poner_mapa(0)
 	m.reiniciar()
 	m.pausar_bots(true)
@@ -380,10 +521,14 @@ func _correr() -> void:
 	await physics_frame
 	m.elegir_mapa(0) # las medidas de esta prueba son del Patio
 	await cuadros(30)
-	if "--solo=vehiculos" in OS.get_cmdline_user_args():
+	var solo := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--solo="):
+			solo = a.trim_prefix("--solo=")
+	if solo:
 		m.hud.cerrar_panel()
 		m.jugador.set_physics_process(false)
-		await _vehiculos(m, m.peleadores[0], m.peleadores[1])
+		await call("_" + solo, m, m.peleadores[0], m.peleadores[1])
 		print("FALLAS: %d" % fallas)
 		quit(1 if fallas else 0)
 		return
@@ -391,7 +536,7 @@ func _correr() -> void:
 	var yo = m.peleadores[0]
 	var otro = m.peleadores[1]
 	revisar(yo.is_on_floor(), "el jugador se apoya en el piso")
-	var x: Button = m.hud._panel.get_child(0)
+	var x: Button = m.hud.menu.x
 	for apretado in [true, false]:
 		var clic := InputEventMouseButton.new()
 		clic.button_index = MOUSE_BUTTON_LEFT
@@ -407,15 +552,17 @@ func _correr() -> void:
 	revisar(not m.prueba.activa and m.hud.panel_abierto(), "Esc cancela la prueba de rendimiento")
 	# Opciones (se dejan como estaban)
 	var bots_antes: int = m.cantidad_bots
-	m.hud._bots.pressed.emit()
+	m.hud.abrir_menu()
 	while m.cantidad_bots != 0:
-		m.hud._bots.pressed.emit()
+		m.hud.menu.bots_menos.pressed.emit()
 	revisar(m.peleadores.filter(func(p): return p.activo).size() == 1, "con 0 bots queda solo el jugador")
+	m.hud.menu.abrir("personajes")
+	revisar(m.hud.menu.filas.filter(func(f): return f.fila.visible).size() == 1, "sin bots, en Personajes aparece solo el jugador")
 	while m.cantidad_bots != 3:
-		m.hud._bots.pressed.emit()
+		m.hud.menu.bots_mas.pressed.emit()
 	revisar(m.peleadores.filter(func(p): return p.activo).size() == 4, "con 3 bots son 4 en total")
 	var nivel_antes: int = m.dificultad
-	m.hud._nivel.pressed.emit()
+	m.hud.menu.niveles[(nivel_antes + 1) % 3].pressed.emit()
 	revisar(m.dificultad == (nivel_antes + 1) % 3, "cambia la dificultad")
 	m.dificultad = nivel_antes
 	m.cantidad_bots = bots_antes
@@ -772,6 +919,7 @@ func _correr() -> void:
 	R.volver(vidrio)
 	otro.aparecer(Vector3(20, 0.1, 20))
 	yo.aparecer(Vector3(1.5, 0.1, 13))
+	await cuadros(16) # recién disparó: todavía no puede correr
 	yo.mover = Vector2(0, 1)
 	yo.correr = true
 	await cuadros(14)
@@ -910,12 +1058,13 @@ func _correr() -> void:
 	m.auto.danar(300, yo)
 	await cuadros(2)
 	await foto("12_explosion")
-	revisar(not m.auto.visible and otro.vida < 100, "el auto explota y lastima al que está cerca (vida %d)" % otro.vida)
-	m.auto._vuelve = 0.0
+	revisar(not m.auto.sano() and m.auto.visible and m.auto._roto and otro.vida < 100, "el auto explota, queda roto y lastima al que está cerca (vida %d)" % otro.vida)
+	m.auto._vuelve = -41.0 # con alguien al lado espera más
 	await cuadros(2)
-	revisar(m.auto.visible and m.auto.vida == 300, "el auto vuelve")
+	revisar(not m.auto._roto and m.auto.vida == 300, "el auto vuelve entero")
 	await _pelea(m, yo, otro)
 	await _vehiculos(m, yo, otro)
+	await _novedades(m, yo, otro)
 	# Combate automático entre los 4
 	m.prueba.duracion = 25.0
 	m._empezar_prueba()

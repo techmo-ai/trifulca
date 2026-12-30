@@ -290,7 +290,7 @@ func _cliente() -> void:
 			await espera(0.02)
 			limite -= 0.02
 		yo.agachar = false
-		revisar(m.numero_mapa == 5 and m.autos.size() == 7, "pasa a la base militar con sus %d vehículos" % m.autos.size())
+		revisar(m.numero_mapa == 5 and m.autos.size() == 13, "pasa a la base militar con sus %d vehículos" % m.autos.size())
 		await espera(1.0)
 		yo.pide_auto = true
 		await espera(0.4)

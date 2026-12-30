@@ -3,7 +3,7 @@ class_name Armas
 # slot: 1 melee (piñas o un arma), 2 pistolas, 3 armas grandes. Se lleva una sola por slot.
 # mira: altura de la mira sobre la empuñadura, distancia al ojo y zoom (fov) al apuntar en primera persona.
 # cadencia = segundos entre disparos; dispersion en radianes.
-enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA }
+enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA, LANZALLAMAS }
 # La del helicóptero: balas infinitas.
 const TORRETA := {"nombre": "Minigun", "sonido": "minigun", "dano": 9, "cadencia": 0.075, "alcance": 140.0, "empuje": 0.6, "dispersion": 0.013}
 const CABEZA := 2.0 # cuánto se multiplica el daño de una bala en la cabeza
@@ -20,4 +20,5 @@ const LISTA: Array[Dictionary] = [
 	{"nombre": "Minigun", "slot": 3, "modelo": "minigun", "sonido": "minigun", "melee": false, "dano": 8, "mira": 0.24, "ojo": 0.45, "fov": 60.0, "cadencia": 0.06, "arranque": 0.35, "pesada": true, "alcance": 70.0, "empuje": 0.5, "cargador": 200, "reserva": 200, "recarga": 3.0, "dispersion": 0.032, "dispersion_mira": 0.02, "pos": Vector3(0.2, 0.12, -0.3), "apoyo": Vector3(0, 0.2, -0.2)},
 	{"nombre": "Lanzagranadas", "slot": 3, "modelo": "lanzagranadas", "sonido": "lanzagranadas", "melee": false, "dano": 0, "misil": true, "granada": true, "mira": 0.19, "ojo": 0.4, "fov": 58.0, "cadencia": 0.55, "alcance": 60.0, "empuje": 0.0, "cargador": 10, "reserva": 20, "recarga": 2.2, "dispersion": 0.02, "dispersion_mira": 0.008, "pos": Vector3(0.12, 0.28, -0.3), "apoyo": Vector3(0, -0.02, -0.34)},
 	{"nombre": "Hacha", "slot": 1, "modelo": "hacha", "sonido": "aire", "melee": true, "dano": 38, "alcance": 2.7},
+	{"nombre": "Lanzallamas", "slot": 3, "modelo": "lanzallamas", "sonido": "lanzallamas", "melee": false, "dano": 2, "fuego": true, "mira": 0.2, "ojo": 0.45, "fov": 62.0, "cadencia": 0.07, "alcance": 9.5, "empuje": 0.0, "cargador": 90, "reserva": 90, "recarga": 2.0, "dispersion": 0.0, "pos": Vector3(0.14, 0.24, -0.3), "apoyo": Vector3(0, 0.0, -0.32)},
 ]

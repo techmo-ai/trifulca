@@ -44,6 +44,7 @@ static func sombra(padre: Node3D, tam: Vector2) -> MeshInstance3D:
 	var nodo := MeshInstance3D.new()
 	nodo.mesh = malla
 	nodo.material_override = m
+	nodo.visibility_range_end = 60.0 # más lejos no se nota, y cada una es una orden de dibujo
 	padre.add_child(nodo)
 	return nodo
 

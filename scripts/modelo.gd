@@ -1,6 +1,7 @@
 class_name Modelo
 # Formas low poly con caras planas, hechas por anillos: sirven para ropa, cabezas y armas.
 static var _mats := {}
+const CHALECO := Color(0.24, 0.3, 0.36)
 
 # anillos: [altura, radio_x, radio_z, corrimiento_z]. Cierra las dos puntas.
 static func torno(anillos: Array, lados := 8) -> ArrayMesh:
@@ -179,6 +180,16 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 			for x in [-0.018, 0.018]:
 				caja(n, Vector3(0.011, 0.04, 0.03), Vector3(x, 0.175, -0.05), goma)
 			caja(n, Vector3(0.01, 0.036, 0.012), Vector3(0, 0.172, -0.55), Color(1, 0.55, 0.1))
+		"lanzallamas":
+			caja(n, Vector3(0.05, 0.14, 0.07), Vector3(0, -0.03, 0.02), goma, Vector3(-16, 0, 0), borde)
+			caja(n, Vector3(0.08, 0.1, 0.3), Vector3(0, 0.07, -0.05), metal, Vector3.ZERO, borde)
+			tubo(n, 0.075, 0.075, -0.12, 0.24, -0.06, Color(0.78, 0.2, 0.14), 8, borde).position.x = 0.09 # garrafa
+			tubo(n, 0.079, 0.079, 0.02, 0.07, -0.06, Color(0.95, 0.8, 0.25), 8).position.x = 0.09
+			tubo(n, 0.034, 0.034, -0.66, -0.18, 0.09, metal, 7, borde)
+			tubo(n, 0.062, 0.05, -0.76, -0.62, 0.09, goma, 8, borde)
+			tubo(n, 0.014, 0.014, -0.74, -0.3, 0.025, Color(0.85, 0.65, 0.25), 5)
+			caja(n, Vector3(0.05, 0.1, 0.06), Vector3(0, 0.0, -0.32), goma, Vector3.ZERO, borde)
+			caja(n, Vector3(0.01, 0.05, 0.012), Vector3(0, 0.175, -0.6), Color(1, 0.55, 0.1))
 		"granada":
 			poner(n, torno([[-0.1, 0.05, 0.05], [0.02, 0.065, 0.065], [0.09, 0.045, 0.045], [0.13, 0.01, 0.01]], 8), Vector3.ZERO, Color(0.36, 0.42, 0.26), Vector3(-90, 0, 0), borde)
 			tubo(n, 0.068, 0.068, -0.04, 0.0, 0.0, Color(0.95, 0.75, 0.2))
@@ -258,7 +269,7 @@ static func sumar(st: SurfaceTool, pieza: MeshInstance3D, t: Transform3D, hueso 
 
 static func arma_unida(tipo: String, borde := true) -> MeshInstance3D:
 	if not _armas.has(tipo):
-		var n := _botiquin() if tipo == "botiquin" else (_municion() if tipo == "municion" else arma(tipo))
+		var n := _botiquin() if tipo == "botiquin" else (_municion() if tipo == "municion" else (_chaleco() if tipo == "chaleco" else arma(tipo)))
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for p: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
@@ -312,6 +323,14 @@ static func _botiquin() -> Node3D:
 		caja(n, Vector3(0.2, 0.065, 0.02), Vector3(0, 0, z), Color(0.2, 0.68, 0.4))
 		caja(n, Vector3(0.065, 0.2, 0.02), Vector3(0, 0, z), Color(0.2, 0.68, 0.4))
 	caja(n, Vector3(0.16, 0.05, 0.05), Vector3(0, 0.17, 0), Color(0.3, 0.3, 0.33))
+	return n
+
+static func _chaleco() -> Node3D:
+	var n := Node3D.new()
+	poner(n, torno([[-0.2, 0.19, 0.12], [0.0, 0.23, 0.14], [0.16, 0.22, 0.13], [0.24, 0.12, 0.09]], 8), Vector3.ZERO, CHALECO)
+	for s in [-1.0, 1.0]:
+		caja(n, Vector3(0.12, 0.1, 0.05), Vector3(0.08 * s, -0.08, -0.14), CHALECO.darkened(0.3))
+	caja(n, Vector3(0.2, 0.05, 0.02), Vector3(0, 0.08, -0.145), Color(0.95, 0.85, 0.3))
 	return n
 
 static func _municion() -> Node3D:

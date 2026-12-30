@@ -5,7 +5,7 @@ extends Node3D
 const T := Pieza.T
 const GRIETAS := 60
 const PEDAZOS := 90
-const ZONAS := 14
+const ZONAS := 36
 const ALEJARSE := 4.0 # no reaparece nada con alguien a esta distancia
 enum Z { FUEGO, ACIDO }
 var partida: Partida
@@ -416,13 +416,21 @@ func pisar(quien: Peleador, caida: float) -> bool:
 			return true
 	return false
 
-func _poner_zona(pos: Vector3, radio: float, tipo: int, autor: Peleador) -> void:
-	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos, pos + Vector3.DOWN * 15.0, 1))
+# El fuego que cae sobre fuego lo aviva en lugar de sumar otro.
+func _poner_zona(pos: Vector3, radio: float, tipo: int, autor: Peleador, dura := 0.0, hondo := 15.0) -> void:
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos, pos + Vector3.DOWN * hondo, 1))
 	if r.is_empty():
 		return
+	if dura <= 0.0:
+		dura = 8.0 if tipo == Z.FUEGO else 11.0
+	for z in zonas:
+		if z.tipo == tipo and z.radio >= radio and z.pos.distance_to(r.position) < z.radio * 0.6:
+			z.t = maxf(z.t, dura)
+			z.autor = autor
+			return
 	if zonas.size() >= ZONAS:
 		zonas.pop_front()
-	zonas.append({"pos": r.position, "radio": radio, "tipo": tipo, "t": 8.0 if tipo == Z.FUEGO else 11.0, "autor": autor})
+	zonas.append({"pos": r.position, "radio": radio, "tipo": tipo, "t": dura, "autor": autor})
 	_cambio_zonas()
 
 func _cambio_zonas() -> void:
@@ -581,7 +589,11 @@ func _quemar() -> void:
 		for o in partida.peleadores:
 			var d := o.global_position - z.pos as Vector3
 			if o.vivo() and not o.adentro() and absf(d.y) < 1.2 and Vector2(d.x, d.z).length() < z.radio:
-				o.danar(7 if z.tipo == Z.FUEGO else 9, Vector3.ZERO, z.autor, "fuego" if z.tipo == Z.FUEGO else "acido")
+				if z.tipo == Z.FUEGO:
+					o.prender(z.autor)
+					o.danar(3, Vector3.ZERO, z.autor, "fuego")
+				else:
+					o.danar(9, Vector3.ZERO, z.autor, "acido")
 		if z.tipo == Z.FUEGO: # el fuego hace explotar los barriles
 			for p in piezas:
 				if not p.roto and p.tipo in [T.BARRIL, T.CAJA, T.FUEGO] and p.distancia(z.pos) < z.radio:
@@ -592,7 +604,8 @@ func _quemar() -> void:
 		if p.tipo == T.FUEGO and not p.roto:
 			for o in partida.peleadores:
 				if o.vivo() and not o.adentro() and p.distancia(o.pecho()) < 0.55:
-					o.danar(5, Vector3.ZERO, null, "fuego")
+					o.prender(null)
+					o.danar(3, Vector3.ZERO, null, "fuego")
 	for o in partida.peleadores:
 		if o.vivo() and not o.adentro() and o.estado != Peleador.E.MONTADO:
 			var m := partida.mapa.peligro_en(o.global_position + Vector3.UP * 0.3)
@@ -748,7 +761,7 @@ func _ver_zonas() -> void:
 			continue
 		var z := zonas[i]
 		_charcos.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(z.radio, 1, z.radio)), z.pos + Vector3.UP * (0.01 + 0.002 * i)))
-		_charcos.set_instance_color(i, Color(0.16, 0.09, 0.06) if z.tipo == Z.FUEGO else Color(0.45, 0.95, 0.15))
+		_charcos.set_instance_color(i, Color(0.8, 0.3, 0.07) if z.tipo == Z.FUEGO else Color(0.45, 0.95, 0.15))
 
 func _process(delta: float) -> void:
 	for i in PEDAZOS:
@@ -787,7 +800,8 @@ func _process(delta: float) -> void:
 			var r: float = sqrt(randf()) * z.radio * 0.9
 			var pos: Vector3 = z.pos + Vector3(cos(g) * r, 0.15, sin(g) * r)
 			if z.tipo == Z.FUEGO:
-				partida.efectos.llama(pos, 0.7)
+				if zonas.size() < 12 or randf() < 12.0 / zonas.size():
+					partida.efectos.llama(pos + Vector3.UP * 0.15, randf_range(0.7, 1.1))
 			elif randf() < 0.4:
 				partida.efectos.burbuja(pos)
 	for p in piezas:

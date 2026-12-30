@@ -305,7 +305,7 @@ func poner_cupula(c: Vector3, radio: float) -> void:
 		for z in [-1, 1]:
 			caras.append([Vector3.UP, Vector3(x, 0, 0), Vector3(0, 0, z)])
 			caras.append([Vector3.DOWN, Vector3(x, 0, 0), Vector3(0, 0, z)])
-	for n in 4:
+	for n in 3:
 		var mas: Array = []
 		for t in caras:
 			var a: Vector3 = (t[0] + t[1]).normalized()
@@ -320,11 +320,7 @@ func poner_cupula(c: Vector3, radio: float) -> void:
 		var t: Array = caras[i]
 		if maxf(t[0].y, maxf(t[1].y, t[2].y)) * radio + c.y < 0.0:
 			continue
-		if i * 7 % 9 == 0: # algunos paños apenas teñidos
-			st.set_color(Color(0.75, 0.95, 1.0, 0.13))
-			for p: Vector3 in t:
-				st.add_vertex(c + p * radio)
-		st.set_color(Color(0.86, 0.98, 1.0, 0.8))
+		st.set_color(cielo.lerp(Color(0.9, 0.99, 1.0), 0.75)) # sólida: lo transparente a pantalla completa es caro
 		for k in 3:
 			var a: Vector3 = t[k]
 			var b: Vector3 = t[(k + 1) % 3]
@@ -332,7 +328,7 @@ func poner_cupula(c: Vector3, radio: float) -> void:
 			if hechas.has(clave):
 				continue
 			hechas[clave] = true
-			var l := a.cross(b).normalized() * 0.16
+			var l := a.cross(b).normalized() * 0.22
 			for p in [a * radio - l, a * radio + l, b * radio + l, a * radio - l, b * radio + l, b * radio - l]:
 				st.add_vertex(c + p)
 	var m := MeshInstance3D.new()
@@ -340,7 +336,6 @@ func poner_cupula(c: Vector3, radio: float) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

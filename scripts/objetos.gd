@@ -3,6 +3,7 @@ extends Node3D
 # Armas y botiquines en el piso. El servidor manda la lista cuando cambia.
 const BOTIQUIN := 100
 const MUNICION := 101
+const CHALECO := 102
 const VUELVE := 12.0
 const VUELVE_BAZOOCA := 30.0
 const DURA_SUELTO := 20.0
@@ -14,7 +15,7 @@ var _espera := {} # lugar del mapa -> segundos para volver
 var _id := 0
 
 static func nombre(tipo: int) -> String:
-	return "Botiquín" if tipo == BOTIQUIN else ("Munición" if tipo == MUNICION else str(Armas.LISTA[tipo].nombre))
+	return {BOTIQUIN: "Botiquín", MUNICION: "Munición", CHALECO: "Chaleco"}.get(tipo, "") if tipo >= BOTIQUIN else str(Armas.LISTA[tipo].nombre)
 
 func reiniciar() -> void:
 	lista.clear()
@@ -53,7 +54,7 @@ func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3
 
 func _quitar(o: Dictionary) -> void:
 	if o.lugar >= 0:
-		_espera[o.lugar] = VUELVE_BAZOOCA if o.tipo in [Armas.BAZOOCA, Armas.MINIGUN, Armas.LANZAGRANADAS] else VUELVE
+		_espera[o.lugar] = VUELVE_BAZOOCA if o.tipo in [Armas.BAZOOCA, Armas.MINIGUN, Armas.LANZAGRANADAS, Armas.LANZALLAMAS, CHALECO] else VUELVE
 	lista.erase(o)
 	cambio()
 
@@ -107,6 +108,13 @@ func _pasar(p: Peleador, o: Dictionary) -> bool:
 		partida.sonar("recarga", p.global_position)
 		_quitar(o)
 		return true
+	if o.tipo == CHALECO:
+		if p.chaleco >= Peleador.CHALECO_MAX:
+			return false
+		p.chaleco = Peleador.CHALECO_MAX
+		partida.sonar("recarga", p.global_position)
+		_quitar(o)
+		return true
 	if o.tipo == MUNICION: # llena la reserva de todo menos la bazooca
 		var sirvio := false
 		for s in [2, 3]:
@@ -146,7 +154,7 @@ func desempaquetar(f: PackedFloat32Array) -> void:
 	lista.clear()
 	for i in range(0, f.size() - 7, 8):
 		var tipo := int(f[i + 1])
-		if tipo in [BOTIQUIN, MUNICION] or (tipo > 0 and tipo < Armas.LISTA.size()):
+		if tipo in [BOTIQUIN, MUNICION, CHALECO] or (tipo > 0 and tipo < Armas.LISTA.size()):
 			lista.append({"id": int(f[i]), "tipo": tipo, "pos": Vector3(f[i + 2], f[i + 3], f[i + 4]), "desde": Vector3(f[i + 5], f[i + 6], f[i + 7]), "t": 0.0, "lugar": 0, "balas": 0, "reserva": 0, "de": null})
 	_dibujar()
 
@@ -155,7 +163,7 @@ func _dibujar() -> void:
 	for o in lista:
 		quedan[o.id] = true
 		if not _vistas.has(o.id):
-			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else "municion" if o.tipo == MUNICION else Armas.LISTA[o.tipo].modelo, false)
+			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else "municion" if o.tipo == MUNICION else "chaleco" if o.tipo == CHALECO else Armas.LISTA[o.tipo].modelo, false)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.visibility_range_end = 32.0
 			n.scale = Vector3.ONE * 1.25

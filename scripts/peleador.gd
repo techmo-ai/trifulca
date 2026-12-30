@@ -18,6 +18,11 @@ const COMBO := {
 }
 const PRIMER_GOLPE := {Armas.PUNOS: E.GOLPE1, Armas.BATE: E.BATAZO, Armas.ESPADA: E.TAJO, Armas.HACHA: E.HACHA1}
 const VIDA_MAX := 100
+const CHALECO_MAX := 75 # balas y la mitad de las explosiones le pegan primero al chaleco
+const CORRE_Y_DISPARA := false # true: vuelve a como era antes, correr y disparar a la vez
+const LENTO := 3.2 # velocidad mientras dispara
+const QUEMA_FUERTE := 2.0 # segundos prendido hasta que el fuego se agranda
+const QUEMA_TOTAL := 6.5
 const CAMINAR := 5.0
 const CORRER := 9.0
 const SALTO := 8.5
@@ -65,6 +70,14 @@ var recargando := 0.0
 var espera_ataque := 0.0
 var espera_rodar := 0.0
 var reaparece := 0.0
+var chaleco := 0
+var quema := 0.0 # segundos que lleva prendido fuego; 0 es que no
+var _quemo: Peleador = null
+var _t_quema := 0.0
+var _ignifugo := 0.0 # recién apagado: no se vuelve a prender enseguida
+var _t_llama := 0.0
+var sobre: Auto = null # vehículo sobre el que está parado
+var sobre_pos := Vector3.ZERO # su lugar, visto desde el vehículo
 var proteccion := 0.0
 var auto: Auto = null
 var paracaidas := false
@@ -109,6 +122,8 @@ static var _silueta: StandardMaterial3D
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1 | 4
+	platform_floor_layers = 1 # a los vehículos los sigue _seguir_vehiculo
+	platform_wall_layers = 0
 	_forma = CollisionShape3D.new()
 	var capsula := CapsuleShape3D.new()
 	capsula.radius = 0.38
@@ -263,6 +278,9 @@ func aparecer(pos: Vector3) -> void:
 	espera_rodar = 0.0
 	_pico = pos.y
 	paracaidas = false
+	chaleco = 0
+	quema = 0.0
+	sobre = null
 	_ultimo = null
 	slots.assign([-1, Armas.PUNOS, Armas.PISTOLA, -1])
 	slot = 2
@@ -335,6 +353,12 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 		_ultimo = autor
 		_t_ultimo = 4.0
 		cantidad = maxi(1, roundi(cantidad * partida.factor_dano(autor, self)))
+	if chaleco > 0 and causa != M.CABEZA and tipo in ["bala", "explosion"]:
+		var tapa := mini(chaleco, cantidad if tipo == "bala" else cantidad / 2)
+		chaleco -= tapa
+		cantidad -= tapa
+		empuje *= 0.5
+		partida.sonar("metal" if chaleco > 0 else "derrumbe", pecho())
 	if adentro(): # todo el daño es para el vehículo, que puede explotar y bajarlo
 		auto.danar(cantidad, autor)
 		return true
@@ -346,8 +370,46 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 		_empuje += empuje
 	return true
 
+# --- Fuego: empieza chico; si no rueda (C), a los 2 segundos se agranda y lastima mucho más ---
+
+func prender(autor: Peleador) -> void:
+	if partida.red.es_cliente() or not vivo() or adentro() or proteccion > 0.0 or _ignifugo > 0.0 or estado in [E.RODAR, E.MONTADO] or aliado(autor):
+		return
+	if autor:
+		_quemo = autor
+	if quema <= 0.0:
+		quema = 0.01
+		_t_quema = 0.5
+	else: # le siguen echando fuego: no se le pasa
+		quema = minf(quema, QUEMA_FUERTE + 1.0)
+
+func apagar() -> void:
+	quema = 0.0
+	_ignifugo = 0.8
+	partida.sonar("apagar", pecho())
+
+func _arder(delta: float) -> void:
+	_ignifugo -= delta
+	if quema <= 0.0:
+		_quemo = null
+		return
+	if adentro():
+		quema = 0.0
+	elif estado == E.RODAR and t_estado > 0.12:
+		apagar()
+	else:
+		quema += delta
+		_t_quema -= delta
+		if quema > QUEMA_TOTAL:
+			quema = 0.0
+		elif _t_quema <= 0.0:
+			_t_quema = 0.5
+			danar(3 if quema < QUEMA_FUERTE else 9, Vector3.ZERO, _quemo, "fuego")
+
 func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 	muertes += 1
+	quema = 0.0
+	sobre = null
 	reaparece = ESPERA_REAPARECER
 	if auto:
 		auto.bajar()
@@ -419,6 +481,9 @@ func _simular(delta: float) -> void:
 	_t_ultimo -= delta
 	_t_sigue -= delta
 	_cambiar_postura(delta)
+	if not cliente and estado != E.MUERTO:
+		_arder(delta)
+	_seguir_vehiculo()
 	if estado == E.MUERTO:
 		if cliente:
 			return
@@ -482,10 +547,22 @@ func _manejando(delta: float) -> void:
 			_ametrallar(auto as Helicoptero)
 	elif auto.clase == Auto.Clase.BICI:
 		var a := Armas.LISTA[arma]
-		_arranque = move_toward(_arranque, 1.0 if atacar and apuntar else 0.0, delta)
-		# Primero apunta con clic derecho y después dispara, para cualquier lado
-		if apuntar and atacar and not a.melee and espera_ataque <= 0.0 and recargando <= 0.0 and _arranque >= a.get("arranque", 0.0):
+		_arranque = move_toward(_arranque, 1.0 if atacar else 0.0, delta)
+		# Tira para cualquier lado, en todo momento: con mira o sin mira
+		if atacar and espera_ataque <= 0.0 and a.melee:
+			_pegar_en_bici(a)
+		elif atacar and not a.melee and espera_ataque <= 0.0 and recargando <= 0.0 and _arranque >= a.get("arranque", 0.0):
 			_disparar(a)
+
+func _pegar_en_bici(a: Dictionary) -> void:
+	espera_ataque = 0.45
+	_t_tiro = 0.0
+	partida.sonidos.en("aire", pecho())
+	var o := rival_cercano(a.alcance + 0.5, 0.1)
+	if o and not partida.red.es_cliente() and _llega(o) and o.danar(a.dano, _dir * 2.0, self, "melee"):
+		partida.golpe(o.pecho(), false)
+		if o.vivo() and o.derribable():
+			o.imponer(E.GOLPEADO, (o.global_position - global_position).normalized() * 3.0)
 
 # Minigun del helicóptero: no se gasta. Tira adonde apunta la mira, siempre que quede adelante.
 func _ametrallar(h: Helicoptero) -> void:
@@ -496,6 +573,31 @@ func _ametrallar(h: Helicoptero) -> void:
 	espera_ataque = Armas.TORRETA.cadencia
 	_t_tiro = 0.0
 	_tirar(Armas.TORRETA, desde, hacia, desde, Armas.TORRETA.dispersion, 0.25)
+
+# Parado sobre un vehículo, se mueve con él.
+func _seguir_vehiculo() -> void:
+	if sobre == null:
+		return
+	if not is_instance_valid(sobre) or auto or estado == E.MONTADO:
+		sobre = null
+		return
+	var d := sobre.global_transform * sobre_pos - global_position
+	if d.length() > 3.0: # el vehículo reapareció en otro lado
+		sobre = null
+	elif d.length() > 0.0005:
+		add_collision_exception_with(sobre)
+		move_and_collide(d)
+		remove_collision_exception_with(sobre)
+
+func _ver_sobre() -> void:
+	sobre = null
+	if not is_on_floor():
+		return
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_normal().y > 0.6 and c.get_collider() is Auto:
+			sobre = c.get_collider()
+			sobre_pos = sobre.global_transform.affine_inverse() * global_position
 
 func _terminar_estado() -> void:
 	if t_estado >= DURA.get(estado, INF):
@@ -510,6 +612,7 @@ func _deslizar(meta: Vector3, acel: float, delta: float) -> void:
 		_empuje = Vector3.ZERO
 	velocity = Vector3(plano.x, velocity.y - GRAVEDAD * delta, plano.z)
 	move_and_slide()
+	_ver_sobre()
 	_pico = maxf(_pico, global_position.y)
 	if is_on_floor():
 		var caida := _pico - global_position.y
@@ -553,7 +656,8 @@ func _normal(delta: float) -> void:
 	var a := Armas.LISTA[arma]
 	var dir := _hacia_ordenes()
 	var piso := is_on_floor()
-	var corre := correr and not apuntar and not agachado and dir.length() > 0.1
+	var tirando: bool = not CORRE_Y_DISPARA and not a.melee and ((atacar and recargando <= 0.0 and not sin_balas()) or _t_tiro < 0.25)
+	var corre := correr and not apuntar and not agachado and not tirando and dir.length() > 0.1
 	var veloz := Vector2(velocity.x, velocity.z).length()
 	# En el aire también se puede lanzar el tackle, si recién empieza a caer.
 	if rodar and espera_rodar <= 0.0 and (piso or (corre and veloz > 6.5 and velocity.y > -7.0)):
@@ -582,8 +686,12 @@ func _normal(delta: float) -> void:
 	var rapidez := CORRER if corre else (CAMINAR * (0.55 if bloqueando() or agachado else 1.0))
 	if a.has("pesada"):
 		rapidez *= 0.72
+	if tirando: # en el aire conserva el envión: se puede saltar y tirar
+		rapidez = minf(rapidez, LENTO) if piso else clampf(veloz, LENTO, CORRER)
 	if saltar and piso:
 		velocity.y = SALTO + GRAVEDAD * delta
+		if sobre:
+			velocity -= sobre.global_basis.z * sobre.rapidez * Vector3(1, 0, 1)
 	var e := partida.mapa.escalera_en(global_position)
 	if e: # sube si va hacia la pared; si no, baja frenando
 		_pico = global_position.y
@@ -623,14 +731,14 @@ func _en_paracaidas(dir: Vector3, delta: float) -> void:
 func _buscar_borde(dir: Vector3) -> bool:
 	var espacio := get_world_3d().direct_space_state
 	var arriba := global_position + Vector3.UP * 2.15
-	if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.9, arriba, 1)):
+	if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.9, arriba, 1 | 4)):
 		return false
 	for lejos in [0.6, 0.85]:
 		var punta: Vector3 = arriba + dir * lejos
-		if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(arriba, punta, 1)):
+		if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(arriba, punta, 1 | 4)):
 			return false
-		var r := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(punta, punta + Vector3.DOWN * 1.5, 1))
-		if r.is_empty() or r.normal.y < 0.7:
+		var r := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(punta, punta + Vector3.DOWN * 1.5, 1 | 4))
+		if r.is_empty() or r.normal.y < 0.7 or (r.collider is Auto and r.collider.velocity.length() > 2.0):
 			continue
 		var meta: Vector3 = r.position + dir * 0.12 + Vector3.UP * 0.02
 		if partida.mapa.cupula.is_empty() and not partida.mapa.zona.grow(-0.6).has_point(Vector2(meta.x, meta.z)):
@@ -641,7 +749,7 @@ func _buscar_borde(dir: Vector3) -> bool:
 		c.height = 1.7
 		q.shape = c
 		q.transform.origin = meta + Vector3.UP * 0.92
-		q.collision_mask = 1
+		q.collision_mask = 1 | 4
 		if not espacio.intersect_shape(q, 1).is_empty():
 			continue
 		_dir = dir
@@ -836,9 +944,45 @@ func _disparar(a: Dictionary) -> void:
 	if a.has("misil"):
 		_lanzar_misil(a, desde, hacia, disp)
 		return
+	if a.has("fuego"):
+		_escupir(a, desde, hacia, origen)
+		if balas[arma] == 0:
+			recargar()
+		return
 	_tirar(a, desde, hacia, origen, disp, ayuda)
 	if balas[arma] == 0:
 		recargar()
+
+# Lanzallamas: moja de fuego todo lo que está adelante y deja el piso prendido.
+func _escupir(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) -> void:
+	var q := PhysicsRayQueryParameters3D.create(desde, desde + hacia * a.alcance, 1 | 4)
+	if auto:
+		q.exclude = [auto.get_rid()]
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	var fin: Vector3 = r.position if r else q.to
+	partida.efectos.fuego(origen, fin)
+	if balas[arma] % 3 == 0:
+		partida.sonidos.en(a.sonido, origen)
+	partida.red.difundir_ataque(self, origen, PackedVector3Array([fin]))
+	if partida.red.es_cliente():
+		return
+	var largo := desde.distance_to(fin)
+	for o in partida.peleadores:
+		if o == self or not o.vivo() or o.adentro() or aliado(o):
+			continue
+		var d := partida.red.posicion_vista(self, o) + (o.pecho() - o.global_position) - desde
+		var adelante := d.dot(hacia)
+		if adelante > 0.0 and adelante < largo + 0.5 and (d - hacia * adelante).length() < 0.5 + adelante * 0.13 and _llega(o):
+			if o.danar(a.dano, Vector3.ZERO, self, "fuego"):
+				o.prender(self)
+				if balas[arma] % 4 == 0 or not o.vivo():
+					partida.acierto(self, false, not o.vivo(), o)
+	if r and r.collider is Auto and not (r.collider.conductor and aliado(r.collider.conductor)):
+		r.collider.danar(4, self)
+	elif r and r.collider is Pieza:
+		partida.rompibles.golpear(r.collider, 5, "bala", r.position, r.normal, hacia, self)
+	if balas[arma] % 5 == 0:
+		partida.rompibles._poner_zona(fin - hacia * 0.4 + Vector3.UP * 0.2, 1.1, Rompibles.Z.FUEGO, self, 5.0, 4.0)
 
 func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp: float, ayuda: float) -> void:
 	var fines := PackedVector3Array()
@@ -944,15 +1088,18 @@ func _process(delta: float) -> void:
 		_dolor = 1.0
 		var hacia_atras := Basis(Vector3.UP, rumbo) * (Vector3.FORWARD if muerte >= 10 and estado == E.MUERTO else Vector3.BACK)
 		var desde := pecho() + Vector3.UP * (0.4 if estado == E.MUERTO and muerte % 10 == M.CABEZA else 0.0)
-		partida.efectos.sangre.chorro(desde, hacia_atras, clampi((_vida_vista - vida) / 2, 4, 26))
+		if quema <= 0.0:
+			partida.efectos.sangre.chorro(desde, hacia_atras, clampi((_vida_vista - vida) / 2, 4, 26))
 	_vida_vista = vida
 	if externo and estado != _estado_visto and (COMBO.has(estado) or estado in [E.PATADA, E.TACKLE]):
 		if partida.red.es_cliente():
 			partida.sonidos.en("aire", pecho())
 	_estado_visto = estado
 	_dolor = move_toward(_dolor, 0.0, delta * 5.0)
-	_cuerpo.malla.material_overlay = _destello if _dolor > 0.55 else (_silueta_mat() if _tras_pared(delta) else null)
+	_cuerpo.malla.material_overlay = _destello if _dolor > 0.55 else (_brasa() if quema > 0.0 else _silueta_mat() if _tras_pared(delta) else null)
 	_gotear(delta)
+	_ver_fuego(delta)
+	_cuerpo.poner_chaleco(chaleco > 0)
 	if arma != _arma_vista or estado == E.MUERTO:
 		var ve := "" if estado == E.MUERTO else str(Armas.LISTA[arma].get("modelo", ""))
 		if arma != _arma_vista or _cuerpo.arma:
@@ -1119,7 +1266,7 @@ func _animar_bici(a: Dictionary, delta: float) -> void:
 		return
 	_estela.visible = false
 	var p := A.pedalear(b.fase)
-	var tira: bool = apuntar and not a.melee
+	var tira: bool = not a.melee
 	if tira:
 		p.torso = Vector3(rad_to_deg(inclinacion) * 0.85, rad_to_deg(wrapf(giro - b.rumbo, -PI, PI)), 0)
 		p.cabeza = Vector3(rad_to_deg(inclinacion) * 0.15, 0, 0)
@@ -1301,6 +1448,29 @@ func _gotear(delta: float) -> void:
 	elif Vector2(velocity.x, velocity.z).length() > 1.0:
 		_goteo = 0.45
 		partida.efectos.sangre.charco(global_position, 0.18)
+
+# Llamas pegadas al cuerpo: pocas al principio, y después lo tapan.
+func _ver_fuego(delta: float) -> void:
+	if quema <= 0.0 or not vivo():
+		return
+	_t_llama -= delta
+	if _t_llama > 0.0:
+		return
+	var fuerte := quema > QUEMA_FUERTE
+	_t_llama = 0.035 if fuerte else 0.1
+	if primera: # en primera persona lo muestra la pantalla
+		return
+	var alto_ := randf_range(0.1, alto() + 0.2) if fuerte else randf_range(0.5, 1.1)
+	partida.efectos.llama(global_position + Vector3(randf_range(-0.28, 0.28), alto_, randf_range(-0.28, 0.28)), 0.62 if fuerte else 0.3)
+
+static var _mat_brasa: StandardMaterial3D
+static func _brasa() -> StandardMaterial3D:
+	if _mat_brasa == null:
+		_mat_brasa = StandardMaterial3D.new()
+		_mat_brasa.albedo_color = Color(1, 0.42, 0.05, 0.32)
+		_mat_brasa.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_brasa.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _mat_brasa
 
 func _dormido_en_aire() -> bool:
 	return t_estado < 0.05

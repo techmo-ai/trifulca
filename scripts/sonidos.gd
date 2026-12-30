@@ -12,6 +12,8 @@ const LISTA := {
 	"bazooca": preload("res://sonidos/bazooca.wav"),
 	"minigun": preload("res://sonidos/minigun.wav"),
 	"lanzagranadas": preload("res://sonidos/lanzagranadas.wav"),
+	"lanzallamas": preload("res://sonidos/lanzallamas.wav"),
+	"apagar": preload("res://sonidos/apagar.wav"),
 	"pinchazo": preload("res://sonidos/pinchazo.wav"),
 	"aire": preload("res://sonidos/aire.wav"),
 	"golpe": preload("res://sonidos/golpe.wav"),
@@ -39,7 +41,7 @@ var _helice: AudioStreamPlayer3D
 var _quien: Peleador
 var _vida := 0
 var _recargando := false
-var _volumen := 0
+var volumen := 0
 
 func _ready() -> void:
 	for n in VOCES:
@@ -108,12 +110,15 @@ func baja(autor: Peleador, victima: Peleador) -> void:
 		propio("kill")
 
 func cambiar_volumen() -> void:
-	_volumen = (_volumen + 1) % VOLUMENES.size()
-	var v := VOLUMENES[_volumen]
+	poner_volumen((volumen + 1) % VOLUMENES.size())
+	partida.hud.aviso("Volumen %d%%" % roundi(VOLUMENES[volumen] * 100), 1.5)
+
+func poner_volumen(i: int) -> void:
+	volumen = i
+	var v := VOLUMENES[i]
 	AudioServer.set_bus_mute(0, v == 0.0)
 	if v > 0.0:
 		AudioServer.set_bus_volume_db(0, linear_to_db(v))
-	partida.hud.aviso("Volumen %d%%" % roundi(v * 100), 1.5)
 
 func _process(_delta: float) -> void:
 	# Se mira el estado, no el golpe: así suena igual en local y online.
