@@ -129,6 +129,7 @@ func _cliente() -> void:
 			limite -= 0.03
 		yo.atacar = false
 		revisar(yo.bajas == 1 and not otro.vivo(), "ve su kill")
+		revisar(m.sonidos.veces.has("kill"), "escucha su kill")
 		await espera(2.6)
 		revisar(otro.vivo(), "ve reaparecer a Beto")
 		yo.pide_auto = true
@@ -152,6 +153,7 @@ func _cliente() -> void:
 			limite -= 0.02
 		revisar(movido > 2.0, "ve moverse a Ana (%.1f m)" % movido)
 		revisar(not yo.vivo(), "se entera de que lo eliminaron")
+		revisar(m.sonidos.veces.has("pistola") and m.sonidos.veces.has("dano"), "escucha los disparos de Ana y su propio daño")
 		await espera(2.6)
 		revisar(yo.vivo() and yo.visible and yo.vida == 100, "reaparece")
 	m.red.salir()

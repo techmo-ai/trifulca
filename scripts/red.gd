@@ -209,6 +209,7 @@ func aviso(texto: String, segundos: float) -> void:
 @rpc("authority", "reliable")
 func baja(autor: int, victima: int) -> void:
 	partida.hud.baja(partida.peleadores[autor].nombre if autor >= 0 else "", partida.peleadores[victima].nombre)
+	partida.sonidos.baja(partida.peleadores[autor] if autor >= 0 else null, partida.peleadores[victima])
 
 # --- Efectos: el que ataca ya los vio en su pantalla ---
 
@@ -222,10 +223,17 @@ func difundir_ataque(p: Peleador, desde: Vector3, hasta: Vector3, melee: bool) -
 
 @rpc("authority", "unreliable")
 func ataque(i: int, desde: Vector3, hasta: Vector3, melee: bool) -> void:
+	var p := partida.peleadores[i]
 	if melee:
-		partida.peleadores[i].animar_golpe()
+		p.animar_golpe()
+		partida.sonidos.en("aire", p.pecho())
+		if hasta != Vector3.ZERO:
+			partida.efectos.golpe(hasta)
+			partida.sonidos.en("golpe", hasta)
 	else:
 		partida.efectos.disparo(desde, hasta)
+		var a := Armas.LISTA[p.arma]
+		partida.sonidos.en("pistola" if a.melee else a.sonido, desde)
 
 # --- Órdenes: cliente -> servidor, una por tic de física ---
 

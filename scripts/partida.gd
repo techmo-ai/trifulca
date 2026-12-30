@@ -13,6 +13,7 @@ var efectos: Efectos
 var hud: Hud
 var prueba: Prueba
 var red: Red
+var sonidos: Sonidos
 var tiempo := DURACION
 var terminada := false
 var _reinicio := 0.0
@@ -43,6 +44,9 @@ func _ready() -> void:
 		add_child(b)
 		_bots.append(b)
 	local = peleadores[0]
+	sonidos = Sonidos.new()
+	sonidos.partida = self
+	add_child(sonidos)
 	bot_local = _bots[0]
 	jugador = Jugador.new()
 	jugador.p = local
@@ -128,6 +132,7 @@ func anotar_baja(autor: Peleador, victima: Peleador) -> void:
 	if autor and autor != victima:
 		autor.bajas += 1
 	hud.baja(autor.nombre if autor else "", victima.nombre)
+	sonidos.baja(autor, victima)
 	if red.modo == Red.Modo.SERVIDOR:
 		red.baja.rpc(peleadores.find(autor), peleadores.find(victima))
 	if autor and autor.bajas >= META_BAJAS and not prueba.activa:
@@ -170,6 +175,7 @@ func _input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	match e.physical_keycode:
+		KEY_F7: sonidos.cambiar_volumen()
 		KEY_F10: get_tree().quit()
 		KEY_ESCAPE:
 			if prueba.activa:

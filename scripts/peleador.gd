@@ -237,7 +237,8 @@ func _atacar() -> void:
 	if a.melee:
 		espera_ataque = a.cadencia
 		animar_golpe()
-		partida.red.difundir_ataque(self, Vector3.ZERO, Vector3.ZERO, true)
+		partida.sonidos.en(a.sonido, pecho())
+		var impacto := Vector3.ZERO # cero = no le dio a nadie
 		var frente := Basis(Vector3.UP, giro) * Vector3.FORWARD
 		for otro in partida.peleadores:
 			if otro == self or not otro.vivo() or otro.auto:
@@ -247,7 +248,11 @@ func _atacar() -> void:
 				var q := PhysicsRayQueryParameters3D.create(pecho(), otro.pecho(), 1)
 				if espacio.intersect_ray(q).is_empty():
 					otro.danar(a.dano, frente * a.empuje + Vector3.UP * 2.0, self)
-					partida.efectos.golpe(otro.pecho())
+					impacto = otro.pecho()
+					partida.efectos.golpe(impacto)
+		if impacto != Vector3.ZERO:
+			partida.sonidos.en("golpe", impacto)
+		partida.red.difundir_ataque(self, Vector3.ZERO, impacto, true)
 		return
 	if balas[arma] <= 0:
 		recargar()
@@ -263,6 +268,7 @@ func _atacar() -> void:
 	var r := espacio.intersect_ray(q)
 	var fin: Vector3 = r.position if r else q.to
 	partida.efectos.disparo(origen, fin)
+	partida.sonidos.en(a.sonido, origen)
 	partida.red.difundir_ataque(self, origen, fin, false)
 	if r:
 		var victima: Peleador = null

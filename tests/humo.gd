@@ -88,6 +88,8 @@ func _correr() -> void:
 	otro.aparecer(m.auto.global_position + Vector3(0, 0, -14))
 	await cuadros(70)
 	m.auto.subir(yo)
+	await cuadros(3)
+	revisar(m.sonidos._motor.playing, "suena el motor del auto")
 	yo.mover = Vector2(0, 1)
 	await cuadros(45)
 	await foto("3_auto")
@@ -111,5 +113,9 @@ func _correr() -> void:
 	revisar(get_meta("bajas", 0) > 0, "los bots pelean solos (%d kills)" % get_meta("bajas", 0))
 	await cuadros(15)
 	await foto("5_resultado")
+	yo.recargar()
+	await cuadros(3)
+	for s in Sonidos.LISTA:
+		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s (%d)" % [s, m.sonidos.veces.get(s, 0)])
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)
