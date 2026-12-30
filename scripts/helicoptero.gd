@@ -6,6 +6,8 @@ var cayendo := false
 var ultimo: Peleador # quién lo derribó
 var potencia := 0.0
 var _t_cae := 0.0
+const ESPERA_MISILES := 5.0
+var espera_misiles := 0.0
 var _sube := 0.0
 var _rotor: MeshInstance3D
 var _giro_rotor := 0.0
@@ -109,6 +111,7 @@ func _quedar(delta: float) -> void:
 
 func _andar(delta: float) -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	espera_misiles -= delta
 	var antes := velocity
 	var piso := altura() < 0.25
 	if cayendo:
@@ -181,16 +184,30 @@ func _limite() -> void:
 		global_position = c.centro + n * tope - Vector3.UP * 1.5
 		velocity -= n * maxf(0.0, velocity.dot(n))
 
+# Un misil por ala. Van derecho adonde apunta la mira.
+func tirar_misiles(p: Peleador) -> void:
+	if espera_misiles > 0.0 or cayendo or partida.red.es_cliente():
+		return
+	espera_misiles = ESPERA_MISILES
+	for s in [-1.0, 1.0]:
+		var boca: Vector3 = global_transform * Vector3(1.35 * s, 0.75, -1.2)
+		var hacia := (p.punto_mira - boca).normalized()
+		if hacia.dot(-global_basis.z) < 0.2:
+			hacia = -global_basis.z
+		partida.misiles.lanzar(p, boca, hacia)
+		partida.sonar("bazooca", boca)
+
 func canon() -> Vector3:
 	return global_transform * Vector3(0, 0.35, -2.5)
 
 func marcas() -> int:
-	return int(cayendo)
+	return int(cayendo) + ceili(maxf(0.0, espera_misiles)) * 2
 
 func poner_marcas(m: int) -> void:
-	if m and not cayendo:
+	espera_misiles = float(m / 2)
+	if m % 2 and not cayendo:
 		_t_cae = 0.0
-	cayendo = m == 1
+	cayendo = m % 2 == 1
 
 func _donde_humea() -> Vector3:
 	return Vector3(0, 2.2, 0.8)

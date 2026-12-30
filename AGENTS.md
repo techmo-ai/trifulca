@@ -37,6 +37,7 @@
 | `peleador.gd` | Movimiento, vida, slots, caídas, estados de pelea y causas de muerte (`M`) |
 | `jugador.gd` | Teclado, mouse y cámara |
 | `bot.gd` | Bots y niveles de dificultad |
+| `chofer.gd` | Cómo usan los vehículos los bots |
 | `auto.gd` | Vehículo base: autos, choques entre vehículos, empujones, ruedas que se pinchan y restos quemados |
 | `bici.gd`, `helicoptero.gd` | Los otros vehículos. Se ponen en `Mapa.vehiculos` |
 | `chapa.gd` | Formas de los vehículos y del paracaídas |

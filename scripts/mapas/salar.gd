@@ -21,6 +21,8 @@ func armar() -> void:
 	lejos = 620.0
 	con_auto = false
 	veloz = 1.35
+	bots_manejan = true
+	misiles_heli = true
 	paso_rutas = 3.0
 	cielo = Color(0.5, 0.76, 0.94)
 	ambiente = Color(0.86, 0.88, 1.0)
