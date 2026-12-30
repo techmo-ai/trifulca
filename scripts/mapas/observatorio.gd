@@ -23,7 +23,7 @@ func armar() -> void:
 	sol_color = Color(0.7, 0.8, 1.0)
 	sol_fuerza = 0.6
 	sol_giro = Vector3(-50, -30, 0)
-	apariciones = [Vector3(0, 0.1, 71), Vector3(-4, 0.1, 69), Vector3(4, 0.1, 69), Vector3(-12, 0.1, 14), Vector3(12, 0.1, 14), Vector3(0, 0.1, -50)]
+	apariciones = [Vector3(0, 0.1, 71), Vector3(-4, 0.1, 69), Vector3(4, 0.1, 69), Vector3(-7, 0.1, 15), Vector3(5, 0.1, 15), Vector3(0, 0.1, -50)]
 	piso(-92, -108, 92, 88, 0, ARENA, [], 1.0)
 	adorno(Vector3(0, 0.03, 54), Vector3(9, 0.04, 50), Color(0.24, 0.24, 0.32))
 	adorno(Vector3(0, 0.03, -2), Vector3(76, 0.04, 62), LOSA)
@@ -42,7 +42,7 @@ func armar() -> void:
 	maquinas.append({"tipo": "nucleo", "nombre": "inhibidor", "pos": Vector3(0, -4.0, 0), "tam": Vector3(5.0, 4.2, 5.0), "vida": 700, "en": 5, "tapada": true})
 	objetos = [[Armas.RIFLE, Vector3(-5, 0, 68)], [Armas.ESCOPETA, Vector3(5, 0, 68)], [Objetos.MUNICION, Vector3(-15, 0, 56)], [Objetos.BOTIQUIN, Vector3(14, 0, 50)], [Armas.HACHA, Vector3(0, 0, 42)],
 		[Armas.LASER, Vector3(-9, 0, 20)], [Objetos.CHALECO, Vector3(9, 0, 22)], [Objetos.MUNICION, Vector3(-32, 0, 16)], [Objetos.MUNICION, Vector3(32, 0, 8)], [Objetos.BOTIQUIN, Vector3(-20, 0, -10)], [Objetos.BOTIQUIN, Vector3(22, 0, -14)], [Armas.MINIGUN, Vector3(0, 0, 4)],
-		[Armas.BAZOOCA, Vector3(-30, 0, -20)], [Armas.BAZOOCA, Vector3(33, 0, -20)], [Armas.BAZOOCA, Vector3(0, 0, -32)], [Objetos.MUNICION, Vector3(-9, 0, -34)], [Objetos.MUNICION, Vector3(9, 0, -34)],
+		[Armas.BAZOOCA, Vector3(-17, 0, -26)], [Armas.BAZOOCA, Vector3(33, 0, -20)], [Armas.BAZOOCA, Vector3(0, 0, -32)], [Objetos.MUNICION, Vector3(-9, 0, -34)], [Objetos.MUNICION, Vector3(9, 0, -34)],
 		[Armas.LASER, Vector3(-14, 0, -56)], [Armas.MINIGUN, Vector3(14, 0, -56)], [Objetos.BOTIQUIN, Vector3(-20, 0, -72)], [Objetos.BOTIQUIN, Vector3(20, 0, -72)], [Objetos.MUNICION, Vector3(0, 0, -80)], [Objetos.CHALECO, Vector3(0, 0, -48)]]
 
 func _campo() -> void:
