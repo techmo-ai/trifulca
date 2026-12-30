@@ -141,7 +141,7 @@ func armar() -> void:
 	fuegos([Vector3(-40, 0, -12), Vector3(8, 0, -22), Vector3(33, 0, 4), Vector3(-10, 0, -32), Vector3(54, 0, 10), Vector3(-34, 3, 23)])
 	pesadas([Vector3(-22, 0, -30), Vector3(38, 0, 10), Vector3(-9.0, 3, 19.6), Vector3(26, 0, -24)])
 
-	objetos = [[Armas.BAZOOCA, Vector3(16, 7, 24)], [Armas.BAZOOCA, Vector3(-4, 5.2, -5)], [Armas.RIFLE, Vector3(-46, 5.2, -4)], [Armas.RIFLE, Vector3(52, 5.2, -4)], [Armas.ESCOPETA, Vector3(0, 0, 26)], [Armas.ESCOPETA, Vector3(40, 0, -30)], [Armas.SUBFUSIL, Vector3(-18, 0, 26)], [Armas.SUBFUSIL, Vector3(20, 0, -20)], [Armas.SUBFUSIL, Vector3(-55, 0, -32)],
-		[Armas.ESPADA, Vector3(-33, 3, 26)], [Armas.ESPADA, Vector3(-37.6, 0, -4)], [Armas.BATE, Vector3(6, 0, 2)], [Armas.BATE, Vector3(-20, 0, -6)], [Armas.BATE, Vector3(40, 0, 0.4)], [Armas.PISTOLA, Vector3(16, 0, 9)],
+	objetos = [[Armas.BAZOOCA, Vector3(16, 7, 24)], [Armas.MINIGUN, Vector3(-4, 5.2, -5)], [Armas.RIFLE, Vector3(-46, 5.2, -4)], [Armas.RIFLE, Vector3(52, 5.2, -4)], [Armas.ESCOPETA, Vector3(0, 0, 26)], [Armas.LANZAGRANADAS, Vector3(40, 0, -30)], [Armas.SUBFUSIL, Vector3(-18, 0, 26)], [Armas.SUBFUSIL, Vector3(20, 0, -20)], [Armas.SUBFUSIL, Vector3(-55, 0, -32)],
+		[Armas.ESPADA, Vector3(-33, 3, 26)], [Armas.ESPADA, Vector3(-37.6, 0, -4)], [Armas.BATE, Vector3(6, 0, 2)], [Armas.BATE, Vector3(-20, 0, -6)], [Armas.HACHA, Vector3(40, 0, 0.4)], [Armas.PISTOLA, Vector3(16, 0, 9)],
 		[Objetos.MUNICION, Vector3(-30, 0, 8)], [Objetos.MUNICION, Vector3(-4, 0, -14)], [Objetos.MUNICION, Vector3(34, 0, -4)], [Objetos.MUNICION, Vector3(18, 3, 28)], [Objetos.MUNICION, Vector3(45, 5.5, -18)], [Objetos.MUNICION, Vector3(-50, 4, -34)],
 		[Objetos.BOTIQUIN, Vector3(-10, 0, 32)], [Objetos.BOTIQUIN, Vector3(54, 0, -24)], [Objetos.BOTIQUIN, Vector3(-45, 0, -28)], [Objetos.BOTIQUIN, Vector3(4, 0, -34)], [Objetos.BOTIQUIN, Vector3(56, 0, 3)]]

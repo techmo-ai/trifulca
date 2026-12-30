@@ -30,9 +30,9 @@
 | `armas.gd` | Daño, cadencia, alcance y slot de cada arma (1 melee, 2 pistola, 3 arma grande) |
 | `sangre.gd` | Gotas y manchas, en dos MultiMesh |
 | `objetos.gd` | Armas y botiquines en el piso |
-| `misiles.gd` | Misiles de la bazooca: vuelo, enganche y explosión |
+| `misiles.gd` | Misiles y granadas: vuelo, enganche, rebote y explosión |
 | `modelo.gd` | Formas de personajes y armas, piezas unidas y borde negro |
-| `cuerpo.gd` | Esqueleto y aspecto de los 4 personajes |
+| `cuerpo.gd` | Esqueleto y aspecto de los 12 personajes (nombres en `Partida.PERSONAJES`) |
 | `animaciones.gd` | Poses y ciclos de caminar y correr |
 | `peleador.gd` | Movimiento, vida, slots, caídas, estados de pelea y causas de muerte (`M`) |
 | `jugador.gd` | Teclado, mouse y cámara |
@@ -42,8 +42,8 @@
 | `mapas/` | Un archivo por mapa. Para sumar uno: crear el archivo, agregarlo a `Mapa.LISTA` y correr `tests/mapas.gd` |
 | `pieza.gd`, `rompibles.gd` | Lo que se rompe, cae, explota o quema: resistencia de cada material y su simulación |
 | `rutas.gd` | Caminos de los bots, calculados al cargar el mapa |
-| `partida.gd` | Reglas, kills y rondas |
-| `hud.gd` | Textos en pantalla |
+| `partida.gd` | Reglas, equipos, kills y rondas |
+| `hud.gd` | Textos en pantalla, menús y elección de equipos y personajes |
 | `red.gd` | Online: servidor, clientes y predicción |
 | `efectos.gd` | Trazas, impactos, polvo, humo y explosión |
 | `sonidos.gd` | Sonidos y volumen; los `.wav` salen de `tools/sonidos.py` |

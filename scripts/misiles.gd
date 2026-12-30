@@ -2,7 +2,7 @@ class_name Misiles
 extends Node3D
 # Misiles de la bazooca. El servidor los mueve; los clientes solo los dibujan.
 # Si le pega de lleno a alguien, se lo lleva puesto y esa persona lo dirige con la vista.
-const RAPIDO := 27.0
+const RAPIDO := 46.0
 const LLEVADO := 10.0
 const DURA_LLEVADO := 3.0
 const DURA_LIBRE := 4.0
@@ -10,10 +10,16 @@ const GIRO := 4.5 # radianes por segundo que puede doblar quien va arriba
 const RADIO := 5.5
 const DANO := 95
 const DANO_AUTO := 220
-const MAX := 8
+const MAX := 20
+const GRANADA_VEL := 24.0
+const GRANADA_CAE := 16.0
+const GRANADA_RADIO := 4.6
+const GRANADA_DANO := 78
+const GRANADA_AUTO := 90
 var partida: Partida
 var lista: Array[Dictionary] = [] # id, pos, dir, autor, pasajero, t
 var _dibujos: Array[MeshInstance3D] = []
+var _granadas: Array[MeshInstance3D] = []
 var _id := 0
 var _estela := 0.0
 
@@ -23,25 +29,59 @@ func _ready() -> void:
 		m.hide()
 		add_child(m)
 		_dibujos.append(m)
+		var g := Modelo.arma_unida("granada")
+		g.hide()
+		add_child(g)
+		_granadas.append(g)
 
 func reiniciar() -> void:
 	lista.clear()
 
-func lanzar(autor: Peleador, pos: Vector3, dir: Vector3) -> void:
+func lanzar(autor: Peleador, pos: Vector3, dir: Vector3, granada := false) -> void:
 	if lista.size() >= MAX:
 		return
 	_id = (_id + 1) % 10000
-	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0})
+	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0})
 
 func _physics_process(delta: float) -> void:
 	if partida.red.es_cliente():
 		return
 	for m in lista.duplicate():
 		m.t += delta
-		if m.pasajero:
+		if m.granada:
+			_rebotar(m, delta)
+		elif m.pasajero:
 			_llevar(m, delta)
 		else:
 			_volar(m, delta)
+
+# La granada hace una curva y rebota. Estalla al tocar a alguien o un segundo después del primer rebote.
+func _rebotar(m: Dictionary, delta: float) -> void:
+	m.vel.y -= GRANADA_CAE * delta
+	var fin: Vector3 = m.pos + m.vel * delta
+	var r := _choque(m.pos, fin)
+	if r:
+		fin = r.position + r.normal * 0.06
+		if r.collider is Auto:
+			m.pos = fin
+			_explotar(m, r.collider as Auto)
+			return
+		m.vel = m.vel.bounce(r.normal) * 0.45
+		m.mecha = minf(m.mecha, 1.0)
+	for o in partida.peleadores:
+		if o == m.autor and m.t < 0.4 or not o.vivo() or o.auto or o.aliado(m.autor):
+			continue
+		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * o.alto())
+		if c[0].distance_to(c[1]) < 0.5:
+			m.pos = c[0]
+			_explotar(m)
+			return
+	m.pos = fin
+	if m.vel.length() > 0.5:
+		m.dir = m.vel.normalized()
+	m.mecha -= delta
+	if m.mecha <= 0.0 or m.t > 6.0:
+		_explotar(m)
 
 func _volar(m: Dictionary, delta: float) -> void:
 	# Se bambolea un poco: la bazooca no es un arma de precisión.
@@ -52,7 +92,7 @@ func _volar(m: Dictionary, delta: float) -> void:
 		fin = r.position
 	var tocado: Peleador = null
 	for o in partida.peleadores:
-		if o == m.autor or not o.vivo() or o.auto or (o.estado == Peleador.E.RODAR and o.t_estado < 0.3):
+		if o == m.autor or not o.vivo() or o.auto or o.aliado(m.autor) or (o.estado == Peleador.E.RODAR and o.t_estado < 0.3):
 			continue
 		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * o.alto())
 		if c[0].distance_to(c[1]) < 0.55:
@@ -116,15 +156,15 @@ func _explotar(m: Dictionary, contra: Auto = null) -> void:
 		o.danar(999, -m.dir * 5.0 + Vector3.UP * 7.0, m.autor, "misil")
 		partida.acierto(m.autor, false, true, o)
 	if contra:
-		contra.danar(DANO_AUTO, culpable)
-	partida.explotar(m.pos, RADIO, DANO, culpable)
+		contra.danar(GRANADA_AUTO if m.granada else DANO_AUTO, culpable)
+	partida.explotar(m.pos, GRANADA_RADIO if m.granada else RADIO, GRANADA_DANO if m.granada else DANO, culpable)
 
 # --- Red y dibujo ---
 
 func empaquetar() -> PackedFloat32Array:
 	var f := PackedFloat32Array()
 	for m in lista:
-		f.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.dir.x, m.dir.y, m.dir.z])
+		f.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.dir.x, m.dir.y, m.dir.z, float(m.granada)])
 	return f
 
 func _process(delta: float) -> void:
@@ -137,10 +177,12 @@ func ver(misiles: Array[Dictionary], delta: float) -> void:
 	if humea:
 		_estela = 0.05
 	for i in MAX:
-		var d := _dibujos[i]
-		d.visible = i < misiles.size()
-		if d.visible:
+		_dibujos[i].hide()
+		_granadas[i].hide()
+		if i < misiles.size():
+			var d := _granadas[i] if misiles[i].granada else _dibujos[i]
+			d.show()
 			var dir: Vector3 = misiles[i].dir
 			d.global_transform = Transform3D(Basis.looking_at(dir, Vector3.RIGHT if absf(dir.y) > 0.98 else Vector3.UP), misiles[i].pos)
-			if humea:
+			if humea and not misiles[i].granada:
 				partida.efectos.estela(d.global_position - dir * 0.4)

@@ -88,6 +88,7 @@ func _servidor() -> void:
 	revisar(ana.bajas == 2 and not beto.vivo(), "el misil de Ana elimina a Beto")
 	await espera(0.5)
 	m.auto.global_position = ana.global_position + Vector3(2.5, 0.5, 0)
+	m.poner_equipos(true)
 	# Cosas que se rompen: los clientes tienen que ver lo mismo
 	var R := m.rompibles
 	for p in R.piezas:
@@ -111,6 +112,7 @@ func _servidor() -> void:
 		revisar(OS.get_process_exit_code(p) == 0, "el cliente terminó sin fallas")
 
 func _cliente() -> void:
+	m.plantel[0].estilo = "P8" if quien == "Ana" else "P5"
 	m.red.unirse("127.0.0.1", quien, int(opcion("puerto-cliente", str(PUERTO))))
 	var limite := 8.0
 	while (not m.red.es_cliente() or not _estan()) and limite > 0.0:
@@ -125,6 +127,7 @@ func _cliente() -> void:
 	for p in m.peleadores:
 		if p.nombre == ("Beto" if quien == "Ana" else "Ana"): otro = p
 	revisar(yo.nombre == quien, "recibe su lugar y los nombres")
+	revisar(yo.estilo == m.plantel[0].estilo and otro.estilo == ("P5" if quien == "Ana" else "P8"), "cada uno ve al otro con el personaje que eligió")
 	# Espera la colocación que hace el servidor
 	limite = 5.0
 	while absf(yo.global_position.x) > 0.5 and limite > 0.0:
@@ -227,6 +230,11 @@ func _cliente() -> void:
 		yo.pide_auto = true
 		await espera(0.5)
 		revisar(yo.auto == null and yo.visible, "baja del auto")
+		revisar(m.con_equipos and yo.equipo > 0, "se entera de que ahora es por equipos")
+		var era: int = yo.equipo
+		m.cambiar_lugar(m.peleadores.find(yo), "P2", 3 - era)
+		await espera(0.4)
+		revisar(yo.estilo == "P2" and yo.equipo == 3 - era, "cambia de personaje y de equipo en plena partida")
 		var R := m.rompibles
 		revisar(R.rotas >= 1 and R.piezas.any(func(p): return p.roto and p.tipo == Pieza.T.BARRIL), "ve romperse el barril")
 		revisar(R.piezas.any(func(p): return p.tipo == Pieza.T.CAJA and not p.roto and p.global_position.distance_to(p.origen) > 0.3 and p.vista.distance_to(p.global_position) < 0.05), "ve moverse la caja")

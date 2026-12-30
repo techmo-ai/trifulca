@@ -4,11 +4,21 @@ var partida: Partida
 var _fps: Label
 var _estado: Label
 var _tabla: Label
+var _azules: Label
+var _rojos: Label
 var _aviso: Label
 var _panel: Label
 var _bajas: Label
 var _mira: ColorRect
 var _menu: PanelContainer
+var _plantel: PanelContainer # equipos y personajes
+var _filas: Array[Dictionary] = []
+var _modo: Button
+var _cuantos: Label
+var _muestra: SubViewport
+var _modelo: Cuerpo
+var _quien_muestra: Label
+var _mostrado := ""
 var _nombre: LineEdit
 var _direccion: LineEdit
 var _mensaje: Label
@@ -72,6 +82,12 @@ func _ready() -> void:
 	_fps = _texto(Control.PRESET_TOP_LEFT, 18)
 	_tabla = _texto(Control.PRESET_TOP_RIGHT, 20)
 	_tabla.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_azules = _texto(Control.PRESET_TOP_RIGHT, 20)
+	_rojos = _texto(Control.PRESET_TOP_RIGHT, 20)
+	for l in [_azules, _rojos]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_azules.modulate = Partida.COLORES[1].lightened(0.25)
+	_rojos.modulate = Partida.COLORES[2].lightened(0.25)
 	_estado = _texto(Control.PRESET_BOTTOM_LEFT, 28)
 	_aviso = _texto(Control.PRESET_CENTER_TOP, 26)
 	_bajas = _texto(Control.PRESET_BOTTOM_RIGHT, 20)
@@ -90,6 +106,7 @@ func _ready() -> void:
 	add_child(_mira)
 	_botones_panel()
 	_armar_menu(fondo)
+	_armar_plantel(fondo)
 	ayuda()
 
 func _capa(dibujo: Callable) -> Control:
@@ -146,7 +163,7 @@ func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	return l
 
 func ayuda() -> void:
-	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar    Ctrl: agacharse\nEscaleras: caminar hacia ellas para subir\nC: rodar    Corriendo + C: tackle (no te lastima al caer)    Salto + clic en melee: patada\nClic izquierdo: atacar    Clic derecho: mira en primera persona, o bloquear en melee\n1 melee  2 pistola  3 arma grande    R: recargar    G: tirar el arma    E: agarrar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
+	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar (y trepar bordes)    Ctrl: agacharse\nEscaleras: caminar hacia ellas para subir\nC: rodar    Corriendo + C: tackle (no te lastima al caer)    Salto + clic en melee: patada\nClic izquierdo: atacar    Clic derecho: mira en primera persona, o bloquear en melee\n1 melee  2 pistola  3 arma grande    R: recargar    G: tirar el arma    E: agarrar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
 
 # X arriba a la derecha y dos botones debajo del texto.
 func _botones_panel() -> void:
@@ -170,10 +187,11 @@ func _botones_panel() -> void:
 	opciones.offset_top = 62
 	opciones.offset_bottom = 106
 	_bots = _boton(opciones, "", func():
-		partida.cantidad_bots = (partida.cantidad_bots + 1) % 4
+		partida.cantidad_bots = (partida.cantidad_bots + 1) % Partida.LUGARES
 		partida.repartir()
 		partida.pausar_bots(not partida.red.en_linea())
 		_cambio_opcion())
+	_boton(opciones, "  Equipos y personajes  ", abrir_plantel)
 	_nivel = _boton(opciones, "", func():
 		partida.dificultad = (partida.dificultad + 1) % 3
 		_cambio_opcion())
@@ -209,6 +227,149 @@ func _ver_opciones() -> void:
 	# En una partida online, los bots los elige quien hace de servidor.
 	_bots.disabled = partida.red.es_cliente()
 	_nivel.disabled = partida.red.es_cliente()
+
+# --- Equipos y personajes ---
+
+func _armar_plantel(fondo: StyleBoxFlat) -> void:
+	_plantel = PanelContainer.new()
+	var estilo := fondo.duplicate() as StyleBoxFlat
+	estilo.set_content_margin_all(18)
+	_plantel.add_theme_stylebox_override("panel", estilo)
+	add_child(_plantel)
+	_plantel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_plantel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_plantel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var lados := HBoxContainer.new()
+	lados.add_theme_constant_override("separation", 24)
+	_plantel.add_child(lados)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	lados.add_child(v)
+	var arriba := HBoxContainer.new()
+	arriba.add_theme_constant_override("separation", 8)
+	v.add_child(arriba)
+	_modo = _boton(arriba, "", func():
+		partida.poner_equipos(not partida.con_equipos)
+		_cambio_plantel())
+	_boton(arriba, " - ", func(): _sumar_bots(-1))
+	_cuantos = Label.new()
+	_cuantos.add_theme_font_size_override("font_size", 20)
+	arriba.add_child(_cuantos)
+	_boton(arriba, " + ", func(): _sumar_bots(1))
+	for i in Partida.LUGARES:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		v.add_child(h)
+		var n := Label.new()
+		n.custom_minimum_size.x = 190
+		n.clip_text = true
+		n.add_theme_font_size_override("font_size", 19)
+		h.add_child(n)
+		var menos := _boton(h, " < ", func(): _otro(i, -1))
+		var ver := _boton(h, "", func(): _mostrar(partida.peleadores[i].estilo))
+		ver.custom_minimum_size.x = 130
+		var mas := _boton(h, " > ", func(): _otro(i, 1))
+		var e := _boton(h, "", func():
+			partida.cambiar_lugar(i, partida.peleadores[i].estilo, 3 - partida.peleadores[i].equipo)
+			_cambio_plantel())
+		e.custom_minimum_size.x = 100
+		_filas.append({"fila": h, "nombre": n, "menos": menos, "ver": ver, "mas": mas, "equipo": e})
+	var abajo := HBoxContainer.new()
+	abajo.alignment = BoxContainer.ALIGNMENT_CENTER
+	abajo.add_theme_constant_override("separation", 16)
+	v.add_child(abajo)
+	_boton(abajo, "  Jugar  ", func(): partida.jugar())
+	_boton(abajo, "  Volver al menú  ", ayuda)
+	var der := VBoxContainer.new()
+	lados.add_child(der)
+	var marco := SubViewportContainer.new()
+	marco.custom_minimum_size = Vector2(300, 470)
+	marco.stretch = true
+	der.add_child(marco)
+	_muestra = SubViewport.new()
+	_muestra.own_world_3d = true
+	_muestra.transparent_bg = true
+	_muestra.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	marco.add_child(_muestra)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.05, 3.1)
+	cam.fov = 40
+	_muestra.add_child(cam)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-35, 35, 0)
+	_muestra.add_child(sol)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.75, 0.78, 0.9)
+	we.environment.ambient_light_energy = 0.7
+	_muestra.add_child(we)
+	_quien_muestra = Label.new()
+	_quien_muestra.add_theme_font_size_override("font_size", 24)
+	_quien_muestra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	der.add_child(_quien_muestra)
+	_plantel.hide()
+
+func abrir_plantel() -> void:
+	_panel.hide()
+	_menu.hide()
+	_plantel.show()
+	_muestra.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	ver_plantel()
+	_mostrar(partida.local.estilo)
+
+func _sumar_bots(n: int) -> void:
+	partida.cantidad_bots = clampi(partida.cantidad_bots + n, 0, Partida.LUGARES - 1)
+	partida.repartir()
+	partida.pausar_bots(not partida.red.en_linea())
+	_cambio_plantel()
+
+func _otro(i: int, paso: int) -> void:
+	var e := partida.otro_personaje(i, paso)
+	partida.cambiar_lugar(i, e, partida.peleadores[i].equipo)
+	_mostrar(e)
+	_cambio_plantel()
+
+func _cambio_plantel() -> void:
+	partida.guardar_opciones()
+	ver_plantel()
+
+func _mostrar(e: String) -> void:
+	if _mostrado == e:
+		return
+	_mostrado = e
+	if _modelo:
+		_modelo.free()
+	_modelo = Cuerpo.new(e)
+	_muestra.add_child(_modelo)
+	_modelo.hornear()
+	_modelo.posar(Animaciones.GUARDIA)
+	_modelo.apoyar(true)
+	_modelo.copiar_huesos()
+	_modelo.rotation.y = PI + 0.4
+	_quien_muestra.text = Partida.PERSONAJES[e]
+
+func ver_plantel() -> void:
+	if not _plantel.visible:
+		return
+	var cliente := partida.red.es_cliente()
+	_modo.text = "  Azules contra rojos  " if partida.con_equipos else "  Todos contra todos  "
+	_modo.disabled = cliente
+	_cuantos.text = "Bots: %d" % partida.cantidad_bots
+	for i in _filas.size():
+		var f := _filas[i]
+		var p := partida.peleadores[i]
+		var humano := partida.es_persona(p) and not cliente or p == partida.local
+		var suya: bool = p == partida.local or not cliente and not p.externo
+		f.nombre.text = ("%s%s" % [p.nombre, "" if humano or cliente else " (bot)"]) if p.activo else "- vacío -"
+		f.nombre.modulate = Partida.COLORES[p.equipo].lightened(0.3) if partida.con_equipos and p.activo else (Color.WHITE if p.activo else Color(1, 1, 1, 0.4))
+		f.ver.text = Partida.PERSONAJES[p.estilo]
+		f.menos.disabled = not suya
+		f.mas.disabled = not suya
+		f.equipo.text = "Azul" if p.equipo == 1 else "Rojo"
+		f.equipo.disabled = not partida.con_equipos or (cliente and p != partida.local)
+		for n in ["font_color", "font_hover_color"]:
+			f.equipo.add_theme_color_override(n, Partida.COLORES[p.equipo].lightened(0.3))
 
 # Pantalla roja y flecha que señala de dónde vino el golpe.
 func dolor(desde: Vector3) -> void:
@@ -280,26 +441,33 @@ func _unirse() -> void:
 	var error := partida.red.unirse(_direccion.text, _nombre.text)
 	abrir_menu(error if error else "Conectando...")
 
-func abrir_menu(mensaje := "JUGAR ONLINE (hasta 4)\nUno crea la partida y los demás se unen con su dirección.") -> void:
+func abrir_menu(mensaje := "JUGAR ONLINE (hasta 10 entre personas y bots)\nUno crea la partida y los demás se unen con su dirección.") -> void:
 	_panel.hide()
+	_cerrar_plantel()
 	_mensaje.text = mensaje
 	_salir.visible = partida.red.en_linea()
 	_menu.show()
 
 func resultado(t: String) -> void:
 	_menu.hide()
+	_cerrar_plantel()
 	_ver_opciones()
 	_panel.text = t
 	_panel.show()
 
+func _cerrar_plantel() -> void:
+	_plantel.hide()
+	_muestra.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
 func cerrar_panel() -> void:
+	_cerrar_plantel()
 	_panel.hide()
 	_menu.hide()
 	for l in [_nombre, _direccion]:
 		l.release_focus()
 
 func panel_abierto() -> bool:
-	return _panel.visible or _menu.visible
+	return _panel.visible or _menu.visible or _plantel.visible
 
 func aviso(t: String, seg := 0.3) -> void:
 	_aviso.text = t
@@ -315,6 +483,8 @@ func baja(autor: String, victima: String) -> void:
 	_t_baja = 3.0
 
 func _process(delta: float) -> void:
+	if _plantel.visible and _modelo:
+		_modelo.rotation.y += delta * 0.7
 	_t_aviso -= delta
 	_t_baja -= delta
 	_t_marca -= delta
@@ -369,7 +539,18 @@ func _process(delta: float) -> void:
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)
 	var seg := int(maxf(0, partida.tiempo))
-	var filas := "%d:%02d   a %d kills\n" % [seg / 60, seg % 60, Partida.META_BAJAS]
-	for o in orden:
-		filas += "%s   %d\n" % [o.nombre, o.bajas]
+	var filas := "%d:%02d   a %d kills\n" % [seg / 60, seg % 60, Partida.META_EQUIPO if partida.con_equipos else Partida.META_BAJAS]
+	_azules.visible = partida.con_equipos
+	_rojos.visible = partida.con_equipos
+	if partida.con_equipos:
+		var lados: Array[String] = ["", "AZULES   %d\n" % partida.puntos(1), "ROJOS   %d\n" % partida.puntos(2)]
+		for o in orden:
+			lados[o.equipo] += "%s   %d\n" % [o.nombre, o.bajas]
+		_azules.text = lados[1]
+		_rojos.text = lados[2]
+		_azules.offset_top = 16 + 32
+		_rojos.offset_top = _azules.offset_top + 29 * lados[1].count("\n") + 8
+	else:
+		for o in orden:
+			filas += "%s   %d\n" % [o.nombre, o.bajas]
 	_tabla.text = filas

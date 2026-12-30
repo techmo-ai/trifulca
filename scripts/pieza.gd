@@ -26,6 +26,8 @@ var caido := 0 # estantería: hacia dónde se cayó (1 o -1)
 var t_caida := 0.0
 var cable := -1 # pieza de la que cuelga
 var vel := Vector3.ZERO
+var vaiven := Vector2.ZERO # carga colgada: ángulo del cable, en radianes, hacia x y hacia z
+var vel_vaiven := Vector2.ZERO
 var despierta := false
 var autor: Peleador # quién la golpeó: se lleva las kills que haga
 var vuelve := 0.0

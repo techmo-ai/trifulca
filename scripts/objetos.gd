@@ -53,7 +53,7 @@ func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3
 
 func _quitar(o: Dictionary) -> void:
 	if o.lugar >= 0:
-		_espera[o.lugar] = VUELVE_BAZOOCA if o.tipo == Armas.BAZOOCA else VUELVE
+		_espera[o.lugar] = VUELVE_BAZOOCA if o.tipo in [Armas.BAZOOCA, Armas.MINIGUN, Armas.LANZAGRANADAS] else VUELVE
 	lista.erase(o)
 	cambio()
 
