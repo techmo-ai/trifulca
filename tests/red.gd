@@ -126,12 +126,13 @@ func _servidor() -> void:
 			camion = m.autos.filter(func(a): return a.clase == Auto.Clase.MILITAR)[0]
 			bot = m.peleadores.filter(func(p): return p.activo and not m.red.es_humano(m.peleadores.find(p)))[0]
 			bot.aparecer(camion.global_position + Vector3(0, 0, 2.5))
+			bot.equipo = ana.equipo # con un rival no se puede subir
 			camion.subir(bot)
-			bot.mover = Vector2(0, 0.4)
 			camion.global_position = Vector3(-16.5, 0.1, 24)
 			ana.aparecer(Vector3(-17, 0.1, 26.5))
 		if camion and ana.auto == camion:
 			paseo = true
+			bot.mover = Vector2(0, 0.4) # arranca cuando ella ya subió
 		elif paseo and camion.conductor:
 			camion.vaciar()
 			bot.mover = Vector2.ZERO
