@@ -11,6 +11,9 @@ Un mapa, 4 peleadores, 5 armas, un auto y online básico: hasta 4 jugadores, y l
 
 Prueba de humo: `godot --path . -s tests/humo.gd`
 
+## Actualizaciones
+`Trifulca.exe` busca la última versión al abrirse y descarga solo lo que cambia (menos de 1 MB por ahora). Hay que volver a bajar el `.exe` únicamente si cambia la versión de Godot. Requiere que las descargas de este repositorio sean públicas.
+
 ## Jugar online
 1. Todos con la misma versión del juego.
 2. Quien hace de servidor presiona **F2 → Crear partida** y permite el juego en el firewall de Windows.

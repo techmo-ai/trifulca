@@ -26,6 +26,7 @@
 ## Dónde está cada cosa
 | Archivo en `scripts/` | Qué contiene |
 |---|---|
+| `arranque.gd` | Actualización automática al abrir |
 | `armas.gd` | Daño, cadencia y alcance |
 | `peleador.gd` | Movimiento, vida y ataques |
 | `jugador.gd` | Teclado, mouse y cámara |

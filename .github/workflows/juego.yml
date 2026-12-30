@@ -32,6 +32,8 @@ jobs:
     concurrency: publicar
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/cache@v4
         id: cache
         with:
@@ -53,7 +55,13 @@ jobs:
       - name: Crear el ejecutable
         run: |
           mkdir -p build
+          N=$(git rev-list --count HEAD)
+          echo "$N" > version.txt
           ~/godot/godot --headless --path . --import
+          ~/godot/godot --headless --path . --export-pack Windows build/trifulca.pck
+          test -s build/trifulca.pck
+          HUELLA=$(sha256sum build/trifulca.pck | cut -d' ' -f1)
+          echo "{\"version\": $N, \"motor\": \"$VERSION\", \"sha256\": \"$HUELLA\"}" > build/version.json
           ~/godot/godot --headless --path . --export-release Windows build/Trifulca.exe
           test -s build/Trifulca.exe
           cd build && zip -q Trifulca-windows.zip Trifulca.exe
@@ -62,5 +70,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Última versión" --notes "-"
-          gh release upload ultima build/Trifulca-windows.zip --clobber
+          gh release upload ultima build/Trifulca-windows.zip build/trifulca.pck build/version.json --clobber
           gh release edit ultima --notes "Versión $(git rev-parse --short HEAD): $(git log -1 --format='%s (%an)')"
