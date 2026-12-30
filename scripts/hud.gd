@@ -257,11 +257,13 @@ func _process(delta: float) -> void:
 	var a := Armas.LISTA[p.arma]
 	for l in [_estado, _fps, _tabla, _azules, _rojos, _bajas]: # con el menú abierto, que no se mezclen
 		l.modulate.a = 0.0 if panel_abierto() or partida.campana.en_cine else 1.0
-	_punto = (p.pilotea() or p.en_torreta() or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
+	_punto = (p.pilotea() or p.artilla() or p.en_torreta() or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
 	if not p.vivo():
 		_estado.text = "Te derribaron: un compañero te puede levantar quedándose a tu lado" if partida.campana.activa else "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.al_volante():
 		_estado.text = "%s %d%%   |   %d km/h" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
+		if p.artilla():
+			_estado.text += "\nClic: ametralladora"
 		if p.auto is Helicoptero:
 			_estado.text += "   |   altura %d m\nEspacio: subir   Ctrl: bajar   Clic: minigun   E: saltar" % p.auto.global_position.y
 			if partida.mapa.misiles_heli:
@@ -303,6 +305,8 @@ func _process(delta: float) -> void:
 				aviso("Clic: disparar   Espacio: saltar   Ctrl: willy   E: bajar")
 		elif p.paracaidas:
 			aviso("WASD: dirigir el paracaídas   Espacio: soltarlo")
+		elif partida.autos.any(func(v): return v is Buggy and v.trabado() and v.global_position.distance_to(p.global_position) < 3.5):
+			aviso("Buggy artillado: se gana en la campaña")
 		elif partida.vehiculo_cerca(p):
 			var v := partida.vehiculo_cerca(p)
 			aviso("E: subir (%s)" % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])

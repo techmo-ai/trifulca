@@ -199,6 +199,10 @@ func adentro() -> bool:
 func al_volante() -> bool:
 	return auto != null and auto.conductor == self and not auto is Bici
 
+# Buggy: el que maneja también dispara.
+func artilla() -> bool:
+	return auto is Buggy and auto.conductor == self
+
 func en_torreta() -> bool:
 	return auto is Barco and (auto as Barco).tiene_torreta(self)
 
@@ -402,6 +406,11 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 	if partida.campana.activa:
 		if partida.campana.en_cine or partida.campana.es_actor(self) or rol.get("modo", "") == "vecino" or (tipo == "fuego" and rol.has("ignifugo")) or (tipo == "caida" and rol.has("peso")):
 			return false
+		if autor and tipo in ["melee", "patada"] and partida.campana.por_sorpresa(autor, self):
+			cantidad = 999
+		if rol.has("coraza") and autor and estado not in [E.ATONTADO, E.AVISO] and (Basis(Vector3.UP, giro) * Vector3.FORWARD).dot(autor.global_position - global_position) > 0.0:
+			cantidad = ceili(cantidad * 0.45) # de frente casi no le entra
+			partida.sonar("metal", pecho())
 		if rol.has("peso"):
 			cantidad = mini(cantidad, 90) * (2 if estado == E.ATONTADO else 1)
 			empuje = Vector3.ZERO
@@ -648,6 +657,12 @@ func _manejando(delta: float) -> void:
 			_ametrallar(auto as Helicoptero)
 		if apuntar and partida.mapa.misiles_heli:
 			(auto as Helicoptero).tirar_misiles(self)
+	elif artilla():
+		if atacar and espera_ataque <= 0.0:
+			var boca := (auto as Buggy).boca(self)
+			espera_ataque = Armas.TORRETA.cadencia * 1.5
+			_t_tiro = 0.0
+			_tirar(Armas.TORRETA, boca, (punto_mira - boca).normalized(), boca, Armas.TORRETA.dispersion, 0.2)
 	elif en_torreta():
 		if atacar and espera_ataque <= 0.0:
 			var b := auto as Barco
@@ -898,6 +913,7 @@ func _aserrar(a: Dictionary) -> void:
 	if partida.red.es_cliente():
 		return
 	partida.rompibles.pegar(self, frente, a.alcance, a.dano * 2)
+	partida.campana.pegar_maquina(self, frente, a.alcance, a.dano)
 	for o in partida.peleadores:
 		var d := o.global_position - global_position
 		if o == self or not o.vivo() or o.adentro() or aliado(o) or absf(d.y) > 1.8:
@@ -1032,6 +1048,7 @@ func _pegar() -> void:
 	var tira: bool = COMBO[estado][4]
 	var filo := arma in [Armas.ESPADA, Armas.HACHA]
 	partida.rompibles.pegar(self, _dir, a.alcance, dano * (2 if arma == Armas.HACHA else 1))
+	partida.campana.pegar_maquina(self, _dir, a.alcance, dano)
 	for o in partida.peleadores:
 		if o == self or not o.vivo() or o.adentro() or aliado(o):
 			continue
@@ -1178,6 +1195,8 @@ func _escupir(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) ->
 					partida.acierto(self, false, not o.vivo(), o)
 	if r and r.collider is Auto and not (r.collider.conductor and aliado(r.collider.conductor)):
 		r.collider.danar(4, self)
+	elif r and r.collider is Maquina:
+		r.collider.danar(5, self)
 	elif r and r.collider is Pieza:
 		partida.rompibles.golpear(r.collider, 5, "bala", r.position, r.normal, hacia, self)
 	if balas[arma] % 5 == 0:
@@ -1188,6 +1207,7 @@ func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp
 	var pinchazos := [] # [vehículo, rueda]
 	var tocados := {} # rival -> [perdigones, en la cabeza]
 	var autos := {}
+	var maquinas := {}
 	var piezas := {} # pieza -> [perdigones, dónde, normal]
 	for k in a.get("perdigones", 1):
 		var dir := (hacia + Vector3(randfn(0, disp), randfn(0, disp), randfn(0, disp))).normalized() if disp > 0.0 else hacia
@@ -1204,6 +1224,8 @@ func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp
 				var rueda := v.rueda_en(desde, t.fin + dir * (0.5 if t.auto == v else 0.0)) if v != auto else -1
 				if rueda >= 0:
 					pinchazos.append([v, rueda])
+			if t.maquina:
+				maquinas[t.maquina] = maquinas.get(t.maquina, 0) + 1
 			if t.auto:
 				autos[t.auto] = autos.get(t.auto, 0) + 1
 	if desde.distance_to(fines[0]) < desde.distance_to(origen) + 1.0:
@@ -1212,6 +1234,9 @@ func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp
 		partida.efectos.disparo(origen, fin)
 	partida.sonidos.en(a.sonido, origen)
 	partida.red.difundir_ataque(self, origen, fines)
+	partida.campana.ruido(self, a)
+	for q in maquinas:
+		q.danar(a.dano * maquinas[q], self)
 	for o: Peleador in tocados:
 		var n: int = tocados[o][0]
 		var cabeza: bool = tocados[o][1]
@@ -1248,7 +1273,7 @@ func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Di
 			break
 		q.exclude = q.exclude + [z.get_rid()]
 		r = get_world_3d().direct_space_state.intersect_ray(q)
-	var t := {"piezas": piezas, "fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto}
+	var t := {"piezas": piezas, "fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto, "maquina": r.get("collider") as Maquina}
 	# A los rivales se les apunta donde el tirador los ve, no donde ya están en el servidor.
 	for o in partida.peleadores:
 		if o == self or not o.vivo() or o.adentro() or aliado(o) or o.sumergido():

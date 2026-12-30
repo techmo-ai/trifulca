@@ -1424,7 +1424,7 @@ func _correr() -> void:
 	await foto("5_resultado")
 	yo.recargar()
 	await cuadros(3)
-	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo"]): # esos son de la campaña
+	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo", "laser", "ballesta", "alarma"]): # esos son de la campaña
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s (%d)" % [s, m.sonidos.veces.get(s, 0)])
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)

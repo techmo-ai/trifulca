@@ -77,14 +77,14 @@ func _physics_process(_delta: float) -> void:
 	p.freno = libre and Input.is_physical_key_pressed(KEY_SPACE)
 	p.agachar = libre and Input.is_physical_key_pressed(KEY_CTRL)
 	var vuela := p.pilotea()
-	if p.al_volante() and not vuela:
+	if p.al_volante() and not vuela and not p.artilla():
 		p.apuntar = false
 		p.atacar = false
 		return
 	p.correr = Input.is_physical_key_pressed(KEY_SHIFT)
 	p.atacar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	p.apuntar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	if not vuela:
+	if not vuela and not p.artilla():
 		_cuidar_balas()
 	var desde := camara.global_position
 	var frente := Basis.from_euler(Vector3(p.inclinacion, p.giro, 0)) * Vector3.FORWARD
@@ -148,6 +148,10 @@ func _process(delta: float) -> void:
 		centro = p.global_position + Vector3.UP * 1.95
 		meta = 4.8
 		hombro = 0.7
+	elif p.artilla():
+		centro = p.auto.global_position + Vector3.UP * 3.0
+		meta = 7.5
+		hombro = 0.0
 	elif p.auto:
 		p.giro = lerp_angle(p.giro, p.auto.rumbo, minf(1.0, 4.0 * delta))
 		p.inclinacion = lerpf(p.inclinacion, -0.22, minf(1.0, 4.0 * delta))

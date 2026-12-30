@@ -80,6 +80,24 @@ func manejar(delta: float) -> void:
 	if v is Helicoptero:
 		_volar(v as Helicoptero, o, delta)
 		return
+	if p.artilla(): # buggy: persigue de costado y dispara para cualquier lado
+		var q := p.partida.campana.maquina_para(p) if p.partida.campana.activa and p.equipo == 1 else null
+		var blanco := Vector3.INF
+		if q:
+			blanco = q.centro()
+		elif o and o.vivo():
+			blanco = o.pecho()
+		if blanco != Vector3.INF:
+			var h := blanco - p.pecho()
+			var lejos := Vector2(h.x, h.z).length()
+			var meta := blanco
+			if lejos < 26.0:
+				meta += Vector3(-h.z, 0, h.x).normalized() * _lado * 20.0
+			_seguir(v, Vector3(meta.x, v.global_position.y, meta.z), 0.85, delta)
+			p.giro = lerp_angle(p.giro, atan2(-h.x, -h.z), minf(1.0, 9.0 * delta))
+			p.punto_mira = blanco + b._punteria * h.length()
+			p.atacar = lejos < 60.0 and (q != null or b._ve) and fmod(b._ciclo, 2.0) < 1.3
+			return
 	if o == null or not o.vivo():
 		_seguir(v, p.partida.mapa.centro + Basis(Vector3.UP, v.rumbo) * Vector3(20, 0, -40), 0.5, delta)
 		return

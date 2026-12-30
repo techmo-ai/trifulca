@@ -208,6 +208,8 @@ func _armar_vehiculos() -> void:
 			Auto.Clase.HELICOPTERO: a = Helicoptero.new()
 			Auto.Clase.MOTO_AGUA: a = MotoAgua.new()
 			Auto.Clase.LANCHA, Auto.Clase.YATE, Auto.Clase.YATE_GRANDE: a = Barco.new()
+			Auto.Clase.BUGGY: a = Buggy.new()
+			Auto.Clase.CAMION: a = Camion.new()
 			_: a = Auto.new()
 		a.partida = self
 		a.clase = v[0]
@@ -450,6 +452,7 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador, escala := 
 	if red.modo == Red.Modo.SERVIDOR:
 		red.explosion.rpc(pos, escala)
 	rompibles.explotar(pos, radio, dano, autor)
+	campana.explotar(pos, radio, dano, autor)
 	for a in autos:
 		var lejos := a.global_position.distance_to(pos)
 		if lejos < radio: # vuela por el aire, esté entero o roto

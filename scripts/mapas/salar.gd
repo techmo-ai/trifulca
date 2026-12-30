@@ -205,7 +205,7 @@ func _lugares() -> void:
 	for k in 8:
 		var g := 45.0 * k
 		apariciones.append(_en(g, 128, 0.2))
-		vehiculos.append([Auto.Clase.BICI if k % 2 == 0 else Auto.Clase.AUTO, _en(g + 3.0, 127, 0.3), PI - deg_to_rad(g)])
+		vehiculos.append([Auto.Clase.BICI if k % 2 == 0 else (Auto.Clase.BUGGY if k == 1 or k == 5 else Auto.Clase.AUTO), _en(g + 3.0, 127, 0.3), PI - deg_to_rad(g)])
 	for g in [150.0, 330.0]:
 		vehiculos.append([Auto.Clase.BICI, _en(g, 74, 0.3), 0.0])
 	vehiculos.append([Auto.Clase.HELICOPTERO, Vector3(0, CIMA + 0.1, 0), 0.0])

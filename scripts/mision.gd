@@ -113,6 +113,28 @@ func jefe(estilo: String, pos: Vector3) -> Peleador:
 	c.cambiar("jefes", c.estado.jefes + [[m.peleadores.find(p), p.vida_max]])
 	return p
 
+func rotas(cuales: Array) -> void:
+	await hasta(func(): return cuales.all(func(i): return not c.maquinas[i].sana()))
+
+# Enemigos que no paran de llegar hasta que se cumpla algo.
+func refuerzos(tipos: Array, puntos: Array, juntos: int, cada: float, fin: Callable) -> void:
+	while not fin.call():
+		if c.enemigos().size() < c.cuantos(juntos):
+			var t: Array = tipos.pick_random()
+			c.poner(t[0], c.lejos_de_todos(puntos), t[1] if t.size() > 1 else -1)
+		await esperar(cada)
+
+func guardia(pos: Vector3, ronda: Array, arma := Armas.SUBFUSIL) -> Peleador:
+	var p := c.poner("GUARDIA", pos, arma)
+	if p:
+		p.set_meta("ronda", ronda if ronda else [pos])
+	return p
+
+func rendir() -> void:
+	for p in c.enemigos():
+		p.danar(9999, Vector3.UP * 3.0, null, "explosion")
+	await esperar(0.5)
+
 func sin_jefes() -> void:
 	c.cambiar("jefes", [])
 

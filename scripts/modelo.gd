@@ -193,6 +193,26 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 		"granada":
 			poner(n, torno([[-0.1, 0.05, 0.05], [0.02, 0.065, 0.065], [0.09, 0.045, 0.045], [0.13, 0.01, 0.01]], 8), Vector3.ZERO, Color(0.36, 0.42, 0.26), Vector3(-90, 0, 0), borde)
 			tubo(n, 0.068, 0.068, -0.04, 0.0, 0.0, Color(0.95, 0.75, 0.2))
+		"ballesta":
+			caja(n, Vector3(0.045, 0.06, 0.62), Vector3(0, 0.02, -0.12), madera, Vector3.ZERO, borde)
+			caja(n, Vector3(0.05, 0.13, 0.05), Vector3(0, -0.05, 0.02), goma, Vector3(-14, 0, 0))
+			caja(n, Vector3(0.05, 0.11, 0.1), Vector3(0, 0.0, 0.2), madera)
+			for x in [-1.0, 1.0]:
+				caja(n, Vector3(0.24, 0.035, 0.04), Vector3(0.12 * x, 0.04, -0.4), claro, Vector3(0, -22 * x, 0), borde)
+				caja(n, Vector3(0.012, 0.012, 0.32), Vector3(0.115 * x, 0.045, -0.24), Color(0.9, 0.88, 0.8), Vector3(0, 46 * x, 0))
+			tubo(n, 0.012, 0.012, -0.5, -0.05, 0.065, Color(0.85, 0.75, 0.4))
+			caja(n, Vector3(0.03, 0.035, 0.1), Vector3(0, 0.1, 0.02), goma)
+		"laser":
+			var luz := Color(0.35, 0.95, 1.0)
+			caja(n, Vector3(0.07, 0.13, 0.5), Vector3(0, 0.03, -0.1), Color(0.86, 0.88, 0.92), Vector3.ZERO, borde)
+			caja(n, Vector3(0.05, 0.14, 0.06), Vector3(0, -0.08, 0.05), goma, Vector3(-14, 0, 0))
+			caja(n, Vector3(0.06, 0.12, 0.16), Vector3(0, 0.0, 0.22), claro, Vector3.ZERO, borde)
+			for k in 4:
+				caja(n, Vector3(0.085, 0.02, 0.05), Vector3(0, 0.03, -0.02 - k * 0.09), luz)
+			tubo(n, 0.022, 0.03, -0.72, -0.35, 0.04, claro)
+			for k in 3:
+				tubo(n, 0.05, 0.05, -0.45 - k * 0.1, -0.42 - k * 0.1, 0.04, luz)
+			caja(n, Vector3(0.03, 0.04, 0.12), Vector3(0, 0.12, -0.05), goma)
 		"motosierra":
 			var rojo := Color(0.88, 0.32, 0.1)
 			caja(n, Vector3(0.05, 0.05, 0.16), Vector3(0, 0.0, 0.04), goma, Vector3.ZERO, borde)

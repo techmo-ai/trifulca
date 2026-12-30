@@ -120,6 +120,47 @@ def jefe():  # pesada
         t.nota(32 + k * 2, n, 1.7, "cuad", 0.12, caida=0.6, corte=2600, vib=1.6)
     return t.x
 
+def ruta():  # rock de carretera
+    t = Tema(60 / 168, 64)
+    for c, b in enumerate([40, 40, 43, 43, 45, 45, 40, 40, 36, 36, 38, 38, 40, 40, 47, 47]):
+        for k in range(8):
+            for d, v in ((0, 0.24), (7, 0.17), (12, 0.1)):
+                s = np.tanh(2.5 * onda("sierra", hz(b + d), 0.46 * t.p))
+                t.pon(c * 4 + k / 2, grave(s, 1900) * env(len(s), 0.003, 0.11 if k % 4 else 0.3, 0.2), v)
+            t.plato(c * 4 + k / 2, 0.12)
+        for k in (0, 1, 2, 2.5): t.bombo(c * 4 + k, 0.8)
+        for k in (1, 3): t.caja(c * 4 + k, 0.55)
+    for k, n in enumerate([76, 79, 81, 79, 76, 74, 71, 74, 76, 79, 83, 81, 79, 76, 78, 76]):
+        t.nota(k * 4 + (0.5 if k % 2 else 0), n, 2.6, "sierra", 0.13, ataque=0.02, caida=1.0, sost=0.5, corte=3000, vib=2.2)
+    return t.x
+
+def sigilo():  # casi nada: latidos, bajo y gotas
+    t = Tema(60 / 84, 32)
+    for c, b in enumerate([33, 33, 32, 33, 33, 36, 32, 32]):
+        t.bombo(c * 4, 0.5); t.bombo(c * 4 + 0.4, 0.35)
+        for k, d in [(0, 0), (1.5, 0), (2, 3), (3, 2)]:
+            t.nota(c * 4 + k, b + d, 0.5, "tri", 0.4, caida=0.2, corte=500)
+        for n in (b + 24, b + 30):
+            t.nota(c * 4, n, 4.0, "sierra", 0.03, ataque=1.2, caida=4.0, sost=0.8, corte=700, vib=1.0)
+        for k in range(4): t.plato(c * 4 + k + 0.5, 0.035, 0.015)
+    for q, n in [(2.5, 81), (6.75, 80), (10.5, 84), (15, 78), (18.5, 81), (22.75, 87), (26.5, 80), (30, 75)]:
+        t.nota(q, n, 0.8, "seno", 0.12, caida=0.35)
+    return t.x
+
+def fabrica():  # martillos
+    t = Tema(60 / 126, 64)
+    for c, b in enumerate([31, 31, 34, 33] * 4):
+        for k in range(16):
+            if k % 3 != 2: t.nota(c * 4 + k / 4, b + (12 if k % 6 == 3 else 0), 0.22, "cuad", 0.28, caida=0.07, corte=800)
+        for k in range(4): t.bombo(c * 4 + k, 0.8)
+        for k in (1, 3): t.caja(c * 4 + k, 0.4)
+        for k in (0.75, 1.5, 2.75, 3.5): # chapas
+            s = sum(onda("seno", f, 0.3) for f in (523, 811, 1307)) / 3
+            t.pon(c * 4 + k, s * env(len(s), 0.001, 0.05), 0.2)
+        if c >= 8:
+            for q, d in [(0, 24), (1, 27), (2, 25), (3, 22)]: t.nota(c * 4 + q, b + d + 12, 0.9, "sierra", 0.12, caida=0.4, corte=2400, vib=1.0)
+    return t.x
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -133,6 +174,12 @@ def main():
     guardar("musica_calle", calle(), 0.75)
     guardar("musica_pelea", pelea(), 0.85)
     guardar("musica_jefe", jefe(), 0.88)
+    guardar("musica_ruta", ruta(), 0.85)
+    guardar("musica_sigilo", sigilo(), 0.7)
+    guardar("musica_fabrica", fabrica(), 0.82)
+    guardar("laser", (desliza(0.16, 1900, 700, "sierra") * 0.5 + desliza(0.16, 950, 500) * 0.6) * env(int(0.16 * R), 0.002, 0.06), 0.42)
+    guardar("ballesta", ruido(0.2, 0.02, 3500) + desliza(0.2, 260, 90) * env(int(0.2 * R), 0.001, 0.05), 0.5)
+    guardar("alarma", desliza(0.55, 520, 880, "sierra") * env(int(0.55 * R), 0.02, 0.6, 0.6), 0.4)
     n = int(1.1 * R); t = np.arange(n) / R
     guardar("rugido", grave(np.tanh(4 * desliza(1.1, 105, 58, "sierra") * (1 + 0.6 * np.sin(2 * np.pi * 27 * t))), 1100) * env(n, 0.08, 0.6, 0.2) + ruido(1.1, 0.4, 900, 0.05) * 1.4, 0.95)
     n = int(0.34 * R)
