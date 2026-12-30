@@ -1,7 +1,7 @@
 class_name Relato
 extends CanvasLayer
 # Lo que se ve de la historia: objetivo, flecha, vida de los jefes, diálogos, títulos y franjas de cine.
-const COLORES := {"P8": Color(0.8, 0.5, 1.0), "CARNICERO": Color(1.0, 0.55, 0.5), "FOSFORO": Color(1.0, 0.6, 0.2), "FOSFORA": Color(1.0, 0.8, 0.25), "MAGO": Color(1.0, 0.45, 0.45)}
+const COLORES := {"P8": Color(0.8, 0.5, 1.0), "CARNICERO": Color(1.0, 0.55, 0.5), "FOSFORO": Color(1.0, 0.6, 0.2), "FOSFORA": Color(1.0, 0.8, 0.25), "COLOSO": Color(1.0, 0.4, 0.3), "GENERAL": Color(0.85, 0.75, 0.4), "MAGO": Color(1.0, 0.45, 0.45)}
 var c: Campana
 var _lienzo: Control
 var _objetivo: Label
@@ -141,23 +141,51 @@ func _dibujar() -> void:
 	if c.en_cine:
 		return
 	var y := 24.0
+	if c.estado.sigilo:
+		var alarma: bool = c.estado.alarma
+		_lienzo.draw_string_outline(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else "SIGILO: Ctrl para agacharse"), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, 6, Color(0, 0, 0, 0.8))
+		_lienzo.draw_string(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else "SIGILO: Ctrl para agacharse"), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, Color(1.0, 0.35, 0.3) if alarma else Color(1.0, 0.9, 0.5))
 	for j in c.estado.jefes: # barras de vida de los jefes
-		var p: Peleador = c.partida.peleadores[clampi(int(j[0]), 0, c.partida.peleadores.size() - 1)]
-		if not p.vivo():
-			continue
+		var nombre_jefe: String
+		var parte := 0.0
+		var color := Color(0.85, 0.16, 0.14)
+		if int(j[0]) < 0: # hecho de partes: la barra suma lo que queda de todas
+			nombre_jefe = j[2]
+			for q in c.maquinas:
+				parte += q.vida
+			parte /= maxf(1.0, c.maquinas.reduce(func(n, q): return n + q.vida_max, 0))
+		else:
+			var p: Peleador = c.partida.peleadores[clampi(int(j[0]), 0, c.partida.peleadores.size() - 1)]
+			if not p.vivo():
+				continue
+			nombre_jefe = p.nombre
+			parte = p.vida / maxf(1.0, j[1])
+			if p.estado == Peleador.E.ATONTADO:
+				color = Color(1.0, 0.8, 0.2)
 		var ancho := t.x * 0.42
 		var x := (t.x - ancho) * 0.5
 		_lienzo.draw_rect(Rect2(x - 4, y - 4, ancho + 8, 26), Color(0, 0, 0, 0.7))
-		_lienzo.draw_rect(Rect2(x, y, ancho * clampf(p.vida / maxf(1.0, j[1]), 0.0, 1.0), 18), Color(0.85, 0.16, 0.14) if p.estado != Peleador.E.ATONTADO else Color(1.0, 0.8, 0.2))
+		_lienzo.draw_rect(Rect2(x, y, ancho * clampf(parte, 0.0, 1.0), 18), color)
 		for k in [0.33, 0.66]:
 			_lienzo.draw_rect(Rect2(x + ancho * k - 1, y, 2, 18), Color(0, 0, 0, 0.7))
-		_lienzo.draw_string_outline(letra, Vector2(x, y + 42), p.nombre.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, ancho, 20, 6, Color(0, 0, 0, 0.8))
-		_lienzo.draw_string(letra, Vector2(x, y + 42), p.nombre.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, ancho, 20)
+		_lienzo.draw_string_outline(letra, Vector2(x, y + 42), nombre_jefe.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, ancho, 20, 6, Color(0, 0, 0, 0.8))
+		_lienzo.draw_string(letra, Vector2(x, y + 42), nombre_jefe.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, ancho, 20)
 		y += 54
 	var cam := c.partida.jugador.camara
 	var yo := c.partida.local
 	if c.estado.meta != Vector3.INF:
 		_senal(cam, c.estado.meta + Vector3.UP * 1.6, Color(1.0, 0.82, 0.25), "%d m" % yo.global_position.distance_to(c.estado.meta), letra)
+	for q in c.maquinas: # lo que hay que romper, con su vida
+		var lejos := q.centro().distance_to(yo.global_position)
+		if q.sana() and not q.tapada and lejos < 75.0 and not cam.is_position_behind(q.centro()):
+			var s := cam.unproject_position(q.centro())
+			var g := clampf(900.0 / maxf(8.0, lejos), 14.0, 60.0)
+			_lienzo.draw_arc(s, g, 0, TAU, 28, Color(1.0, 0.45, 0.2, 0.75), 3)
+			_lienzo.draw_arc(s, g + 6, -PI / 2, -PI / 2 + TAU * q.vida / q.vida_max, 28, Color(1.0, 0.85, 0.3), 4)
+	if c.estado.sigilo and not c.estado.alarma:
+		for p in c.enemigos():
+			if p.global_position.distance_to(yo.global_position) < 2.8 and c.por_sorpresa(yo, p):
+				_senal(cam, p.global_position + Vector3.UP * 1.9, Color(0.5, 1.0, 0.6), "Golpe: derribo silencioso", letra)
 	for h in c.heroes():
 		if h != yo and not h.vivo():
 			_senal(cam, h.global_position + Vector3.UP * 1.2, Color(1.0, 0.35, 0.3), "¡Ayuda a %s!" % h.nombre, letra)

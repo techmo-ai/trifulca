@@ -18,6 +18,8 @@ static func malla(tipo: String) -> MeshInstance3D:
 			"yate": _yate(n)
 			"yate grande": _yate_grande(n)
 			"torreta": _torreta(n)
+			"buggy": _buggy(n)
+			"camion": _camion(n)
 		_mallas[tipo] = Rompibles._fundir(n)
 	var m := MeshInstance3D.new()
 	m.mesh = _mallas[tipo]
@@ -319,6 +321,50 @@ static func _yate_grande(n: Node3D) -> void:
 	_c(n, Vector3(4.0, 0.03, 6.6), Vector3(0, 1.72, -0.8), Color(0.5, 0.16, 0.18)) # alfombra
 
 # Ametralladora con escudo, sobre un pie. Gira entera.
+static func _buggy(n: Node3D) -> void:
+	var arena := Color(0.78, 0.6, 0.3)
+	var negro := Color(0.13, 0.13, 0.14)
+	var gris := Color(0.42, 0.44, 0.48)
+	perfil(n, [[-1.85, 0.5, 0.55], [-1.7, 0.86, 0.6], [-0.7, 1.12, 0.78], [0.85, 1.14, 0.8], [1.8, 1.0, 0.74], [1.85, 0.46, 0.7], [1.5, 0.34, 0.7], [-1.4, 0.34, 0.6]], arena)
+	perfil(n, [[-0.74, 1.1, 0.66], [-0.3, 1.62, 0.56], [0.74, 1.64, 0.58], [0.95, 1.12, 0.7]], Color(0.16, 0.2, 0.25))
+	perfil(n, [[-0.36, 1.58, 0.6], [-0.28, 1.7, 0.58], [0.74, 1.72, 0.6], [0.82, 1.58, 0.62]], arena.darkened(0.2))
+	for s in [-1.0, 1.0]:
+		_barra(n, Vector3(0.6 * s, 1.1, -0.85), Vector3(0.6 * s, 1.72, -0.25), 0.05, negro)
+		_barra(n, Vector3(0.6 * s, 1.72, -0.25), Vector3(0.62 * s, 1.74, 0.8), 0.05, negro)
+		_barra(n, Vector3(0.62 * s, 1.74, 0.8), Vector3(0.7 * s, 1.0, 1.7), 0.05, negro)
+		_barra(n, Vector3(0.86 * s, 0.6, -0.8), Vector3(0.9 * s, 0.6, 0.75), 0.07, negro)
+		_barra(n, Vector3(0.45 * s, 0.6, -1.35), Vector3(0.95 * s, 0.48, -1.35), 0.05, gris)
+		_barra(n, Vector3(0.6 * s, 0.7, 1.3), Vector3(0.95 * s, 0.5, 1.3), 0.06, gris)
+		_poner(n, Modelo.torno([[0.0, 0.13, 0.13], [0.09, 0.11, 0.11]], 8), Color(1, 0.94, 0.7), Vector3(0.34 * s, 0.82, -1.76), Vector3(-PI / 2, 0, 0))
+		_c(n, Vector3(0.2, 0.1, 0.04), Vector3(0.5 * s, 0.8, 1.86), Color(0.92, 0.12, 0.1))
+		_poner(n, Modelo.torno([[0.0, 0.07, 0.07], [0.5, 0.08, 0.08]], 7), gris, Vector3(0.34 * s, 0.75, 1.6), Vector3(0.9, 0, 0))
+	_barra(n, Vector3(-0.6, 0.55, -1.95), Vector3(0.6, 0.55, -1.95), 0.06, negro)
+	_barra(n, Vector3(-0.5, 0.95, -1.85), Vector3(0.5, 0.95, -1.85), 0.05, negro)
+	for k in 3:
+		_c(n, Vector3(0.16, 0.012, 0.8), Vector3(-0.25 + 0.25 * k, 1.045, -1.2), Color(0.85, 0.25, 0.15) if k != 1 else negro, Vector3(-0.25, 0, 0))
+
+# Tractor con pala de topadora, cabina blindada y acoplado con púas.
+static func _camion(n: Node3D) -> void:
+	var hierro := Color(0.34, 0.36, 0.4)
+	var oscuro := Color(0.18, 0.19, 0.22)
+	var oxido := Color(0.52, 0.28, 0.18)
+	var aviso := Color(0.95, 0.7, 0.12)
+	_c(n, Vector3(3.6, 0.7, 12.4), Vector3(0, 1.3, 0), oscuro)
+	perfil(n, [[-6.4, 1.2, 1.7], [-6.3, 2.6, 1.7], [-5.0, 2.9, 1.8], [-4.3, 4.0, 1.75], [-2.4, 4.1, 1.75], [-2.4, 1.2, 1.9]], hierro)
+	_c(n, Vector3(3.0, 0.4, 0.12), Vector3(0, 3.45, -4.72), Color(1.0, 0.25, 0.15), Vector3(-0.55, 0, 0)) # visor rojo
+	_c(n, Vector3(4.6, 2.2, 0.35), Vector3(0, 1.4, -7.0), aviso, Vector3(0.12, 0, 0)) # pala
+	for k in 6:
+		_c(n, Vector3(0.38, 2.24, 0.4), Vector3(-1.95 + k * 0.78, 1.4, -7.03), oscuro, Vector3(0.12, 0, 0.35))
+	perfil(n, [[-1.9, 1.5, 1.95], [-1.9, 3.7, 1.95], [6.3, 3.7, 1.95], [6.3, 1.5, 1.95]], oxido)
+	for s in [-1.0, 1.0]:
+		for k in 6:
+			_c(n, Vector3(0.12, 2.3, 0.35), Vector3(1.97 * s, 2.6, -1.4 + k * 1.45), hierro)
+			_poner(n, Modelo.torno([[0.0, 0.2, 0.2], [0.75, 0.01, 0.01]], 5), hierro.lightened(0.25), Vector3(2.0 * s, 1.75, -0.7 + k * 1.3), Vector3(0, 0, -PI / 2 * s))
+		_poner(n, Modelo.torno([[0.0, 0.2, 0.2], [2.0, 0.22, 0.22]], 8), oscuro, Vector3(1.55 * s, 3.4, -2.2))
+		_poner(n, Modelo.torno([[0.0, 0.28, 0.28], [0.12, 0.24, 0.24]], 8), Color(1, 0.9, 0.6), Vector3(1.2 * s, 2.25, -6.35), Vector3(-PI / 2, 0, 0))
+		for z in [-4.6, 4.4]:
+			_c(n, Vector3(0.9, 0.35, 2.4), Vector3(1.8 * s, 1.95, z), hierro)
+
 static func _torreta(n: Node3D) -> void:
 	var negro := Color(0.15, 0.16, 0.17)
 	_barra(n, Vector3(0, 0, 0), Vector3(0, 0.85, 0), 0.07, Barco.GRIS, 6)

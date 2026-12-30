@@ -13,11 +13,17 @@ const MISIONES := [
 	{"nombre": "La invitación", "mapa": preload("res://scripts/mapas/parque.gd"), "guion": preload("res://scripts/misiones/invitacion.gd"), "premio": "gancho"},
 	{"nombre": "El frigorífico", "mapa": preload("res://scripts/mapas/frigorifico.gd"), "guion": preload("res://scripts/misiones/frigorifico.gd"), "premio": "motosierra"},
 	{"nombre": "Barrio en llamas", "mapa": preload("res://scripts/mapas/barrio.gd"), "guion": preload("res://scripts/misiones/barrio.gd"), "premio": "molotov"},
+	{"nombre": "Ruta salvaje", "mapa": preload("res://scripts/mapas/ruta.gd"), "guion": preload("res://scripts/misiones/ruta.gd"), "premio": "buggy"},
+	{"nombre": "Sin hacer ruido", "mapa": preload("res://scripts/mapas/cuartel.gd"), "guion": preload("res://scripts/misiones/cuartel.gd"), "premio": "ballesta"},
+	{"nombre": "La fábrica", "mapa": preload("res://scripts/mapas/fabrica.gd"), "guion": preload("res://scripts/misiones/fabrica.gd"), "premio": "laser"},
 ]
 const PREMIOS := {
 	"gancho": ["GANCHO", "Q: se clava donde apuntas y te lleva volando"],
 	"motosierra": ["MOTOSIERRA", "Mantén apretado el clic. También aparece en los demás mapas"],
 	"molotov": ["MOLOTOV", "Prende fuego el piso. También aparece en los demás mapas"],
+	"buggy": ["BUGGY ARTILLADO", "El que maneja también dispara. Te espera en el Salar"],
+	"ballesta": ["BALLESTA", "Pega muy fuerte y nadie la escucha. También aparece en los demás mapas"],
+	"laser": ["RIFLE LÁSER", "Rayo continuo de 100 cargas. También aparece en los demás mapas"],
 }
 var partida: Partida
 var activa := false
@@ -43,12 +49,21 @@ var _camara: Camera3D
 var _plano := []
 var _t_plano := 0.0
 var _t_trampas := 0.0
+var maquinas: Array[Maquina] = []
+var conos := Conos.new()
+var _sucias := 0.0 # hace cuánto que cambió la vida de una máquina sin avisar
+var _t_visto := 0.0 # tiempo para callar al guardia que los vio, antes de la alarma
+var _t_lejos := {}
+var _rayos: Array[Dictionary] = [] # láseres prendidos: quién, cuánto falta y su dibujo
+var _suenan := 0.0
 
 func _ready() -> void:
 	process_physics_priority = -20 # el guion va antes que los que pelean
 	_firmes.resize(HEROES)
 	_vaciar()
 	add_child(marcas)
+	conos.partida = partida
+	add_child(conos)
 	relato = Relato.new()
 	relato.c = self
 	add_child(relato)
@@ -68,7 +83,11 @@ func _guardar() -> void:
 	g.save(GUARDADO)
 
 func _vaciar() -> void:
-	estado = {"objetivo": "", "meta": Vector3.INF, "jefes": [], "abiertas": [], "musica": "", "cine": false, "quedan": 0, "premios": []}
+	estado = {"objetivo": "", "meta": Vector3.INF, "jefes": [], "abiertas": [], "musica": "", "cine": false, "quedan": 0, "premios": [], "sigilo": false, "alarma": false, "alertas": [], "maquinas": [], "tapadas": []}
+	for q in maquinas:
+		estado.maquinas.append(q.vida_max)
+		if q.tapada:
+			estado.tapadas.append(q.id)
 
 func tiene(premio: String) -> bool:
 	return premio in estado.premios if activa else premios().has(premio)
@@ -111,7 +130,9 @@ func _intento(desde: int) -> void:
 	for i in range(HEROES, TODOS):
 		_retirar(partida.peleadores[i])
 	actores.clear()
+	_armar_maquinas()
 	_vaciar()
+	_t_visto = 0.0
 	estado.premios = premios()
 	if numero > hechas: # jugó con el servidor de otro
 		estado.premios = MISIONES.slice(0, numero).map(func(x): return x.premio)
@@ -192,9 +213,12 @@ func cambio_mapa(n: int) -> void:
 	actores.clear()
 	_plano = []
 	partida.jugador.camara.current = true
-	if not activa or partida.red.es_cliente():
-		_vaciar()
-	if not activa and not partida.red.es_cliente():
+	_armar_maquinas()
+	for r in _rayos:
+		r.malla.queue_free()
+	_rayos.clear()
+	_vaciar()
+	if not partida.red.es_cliente():
 		estado.premios = premios()
 	relato.limpiar()
 	if not activa:
@@ -222,6 +246,10 @@ func recibir(d: Dictionary) -> void:
 func _aplicar() -> void:
 	partida.mapa.abrir(estado.abiertas)
 	partida.sonidos.musica(estado.musica)
+	for q in maquinas:
+		if q.id < estado.maquinas.size():
+			q.tapada = q.id in estado.tapadas
+			q.poner_vida(int(estado.maquinas[q.id]))
 	relato.ver()
 
 func emitir(que: String, datos: Array) -> void:
@@ -237,6 +265,10 @@ func ver(que: String, d: Array) -> void:
 		"humo":
 			for k in 8:
 				partida.efectos.humo(d[0] + Vector3(randf_range(-0.8, 0.8), randf_range(0, 2), randf_range(-0.8, 0.8)))
+		"tiro":
+			partida.efectos.disparo(d[0], d[1])
+			partida.sonidos.en("minigun", d[0])
+		"rayo": _prender_rayo(partida.peleadores[clampi(int(d[0]), 0, TODOS - 1)], d[1])
 		"plano":
 			_plano = d
 			_t_plano = 0.0
@@ -281,10 +313,25 @@ func _physics_process(delta: float) -> void:
 		mision.tic.emit()
 	_cuidar_heroes(delta)
 	_trampas(delta)
+	_acercar_perdidos()
+	if _t_visto > 0.0 and not en_cine:
+		_t_visto -= delta
+		if _t_visto <= 0.0 and enemigos().any(func(p): return alertado(p)):
+			dar_alarma()
+	if _sucias > 0.0:
+		_sucias -= delta
+		if _sucias <= 0.0:
+			_mandar()
 
 func _process(delta: float) -> void:
 	if not activa:
 		return
+	_ver_rayos(delta)
+	if estado.alarma:
+		_suenan -= delta
+		if _suenan <= 0.0:
+			_suenan = 1.3
+			partida.sonidos.en("alarma", partida.jugador.camara.global_position + Vector3(0, 6, -8))
 	if _plano:
 		_t_plano += delta
 		var k := smoothstep(0.0, 1.0, clampf(_t_plano / maxf(0.1, _plano[4]), 0.0, 1.0))
@@ -479,6 +526,176 @@ func enemigos() -> Array[Peleador]:
 func lejos_de_todos(puntos: Array) -> Vector3:
 	var buenos := puntos.filter(func(q): return heroes().all(func(h): return h.global_position.distance_to(q) > 9.0))
 	return (buenos if buenos else puntos).pick_random() + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
+
+# Un enemigo a pie que quedó lejísimos vuelve cerca, para que nadie tenga que buscarlo.
+func _acercar_perdidos() -> void:
+	if en_cine or Engine.get_physics_frames() % 60 != 0:
+		return
+	for p in enemigos():
+		var lejos := heroes().all(func(h): return h.global_position.distance_to(p.global_position) > 60.0)
+		_t_lejos[p] = _t_lejos.get(p, 0) + 1 if lejos and p.auto == null and p.rol.get("modo", "") != "guardia" else 0
+		if _t_lejos[p] > 7:
+			_t_lejos[p] = 0
+			p.global_position = lugar_libre(heroe_al_azar().global_position, 18.0, 30.0)
+			p.velocity = Vector3.ZERO
+
+func cercano(pos: Vector3) -> Peleador:
+	var mejor: Peleador = null
+	for h in heroes():
+		if h.vivo() and (mejor == null or h.global_position.distance_to(pos) < mejor.global_position.distance_to(pos)):
+			mejor = h
+	return mejor
+
+# --- Sigilo ---
+
+func alertado(p: Peleador) -> bool:
+	return estado.alarma or partida.peleadores.find(p) in estado.alertas
+
+# Un guardia los vio o los escuchó: hay un momento para callarlo antes de que suene la alarma.
+func vieron(p: Peleador) -> void:
+	if alertado(p):
+		return
+	cambiar("alertas", estado.alertas + [partida.peleadores.find(p)])
+	partida.sonar("aviso", p.pecho())
+	if _t_visto <= 0.0:
+		_t_visto = 2.6
+
+func dar_alarma() -> void:
+	if not estado.alarma and estado.sigilo:
+		cambiar("alarma", true)
+		emitir("titulo", ["", "¡ALARMA!"])
+
+func ruido(autor: Peleador, a: Dictionary) -> void:
+	if activa and estado.sigilo and not a.has("silenciosa") and autor.equipo == 1 and not partida.red.es_cliente():
+		_oyen(autor.global_position, 26.0)
+
+func _oyen(pos: Vector3, radio: float) -> void:
+	for p in enemigos():
+		if p.rol.get("modo", "") == "guardia" and p.global_position.distance_to(pos) < radio:
+			vieron(p)
+
+# De atrás y sin que lo haya visto: cae de un golpe.
+func por_sorpresa(autor: Peleador, p: Peleador) -> bool:
+	return estado.sigilo and p.rol.get("modo", "") == "guardia" and not alertado(p) and (Basis(Vector3.UP, p.giro) * Vector3.FORWARD).dot((autor.global_position - p.global_position).normalized()) < 0.25
+
+# --- Máquinas ---
+
+func _armar_maquinas() -> void:
+	for q in maquinas:
+		if is_instance_valid(q):
+			q.free()
+	maquinas.clear()
+	for d in partida.mapa.maquinas if activa else []:
+		var q := Maquina.new()
+		q.partida = partida
+		q.id = maquinas.size()
+		q.armar(d)
+		if d.has("en"):
+			q.auto = partida.autos[d.en]
+			q.auto.add_child(q)
+			q.auto.add_collision_exception_with(q)
+		else:
+			partida.mapa.add_child(q)
+		maquinas.append(q)
+
+func maquinas_cambiaron() -> void:
+	for q in maquinas:
+		estado.maquinas[q.id] = q.vida
+	if _sucias <= 0.0:
+		_sucias = 0.15
+
+func toco_maquina(autor: Peleador, rota: bool) -> void:
+	if autor == partida.local:
+		partida.hud.acierto(false, rota)
+
+func destapar(cuales: Array) -> void:
+	cambiar("tapadas", estado.tapadas.filter(func(x): return not x in cuales))
+
+func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
+	if not activa or partida.red.es_cliente():
+		return
+	if estado.sigilo and (autor == null or autor.equipo == 1):
+		_oyen(pos, 34.0)
+	for q in maquinas:
+		if not q.sana() or q.tapada or (autor and autor.equipo == 2):
+			continue
+		var l := q.global_transform.affine_inverse() * pos
+		var d := l.distance_to(l.clamp(Vector3(-q.tam.x, 0, -q.tam.z) * Vector3(0.5, 1, 0.5), Vector3(q.tam.x * 0.5, q.tam.y, q.tam.z * 0.5)))
+		if d < radio:
+			q.danar(ceili(dano * (1.0 - d / radio)), autor)
+
+func pegar_maquina(p: Peleador, dir: Vector3, alcance: float, dano: int) -> void:
+	for q in maquinas:
+		if q.sana():
+			var l := q.global_transform.affine_inverse() * p.pecho()
+			var d := q.global_transform * l.clamp(Vector3(-q.tam.x * 0.5, 0, -q.tam.z * 0.5), Vector3(q.tam.x * 0.5, q.tam.y, q.tam.z * 0.5)) - p.pecho()
+			if d.length() < alcance and (d.length() < 0.6 or dir.dot(d.normalized()) > 0.3):
+				partida.golpe(p.pecho() + d, false)
+				q.danar(dano, p)
+
+# Máquina a la vista para que le tiren los bots.
+func maquina_para(p: Peleador) -> Maquina:
+	var mejor: Maquina = null
+	for q in maquinas:
+		if q.sana() and not q.tapada and q.centro().distance_to(p.global_position) < (260.0 if p.artilla() else 48.0) and (mejor == null or q.centro().distance_to(p.global_position) < mejor.centro().distance_to(p.global_position)):
+			mejor = q
+	return mejor
+
+# Tiro de algo que no es un peleador (una torreta, un helicóptero jefe). Contra un vehículo, le pega al vehículo.
+func tirar(desde: Vector3, meta: Vector3, dano: int, sin: Array[RID], error := 0.03) -> void:
+	var d := meta - desde
+	d += Vector3(randfn(0, error), randfn(0, error * 0.6), randfn(0, error)) * d.length()
+	var q := PhysicsRayQueryParameters3D.create(desde, desde + d * 1.15, 1 | 4, sin)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	var fin: Vector3 = r.position if r else q.to
+	var real := maxi(1, roundi(dano * Bot.NIVELES[partida.dificultad].dano))
+	for h in heroes():
+		if h.vivo() and not h.adentro():
+			var c := Geometry3D.get_closest_points_between_segments(desde, fin, h.global_position + Vector3.UP * 0.3, h.global_position + Vector3.UP * h.alto())
+			if c[0].distance_to(c[1]) < 0.45:
+				fin = c[0]
+				r = {}
+				h.danar(real, Vector3.ZERO, null, "bala")
+				break
+	if r and r.collider is Auto and r.collider.conductor in heroes():
+		r.collider.danar(real, null)
+	emitir("tiro", [desde, fin])
+
+func bomba(pos: Vector3, radio: float, seg: float, dano: int) -> void:
+	marcar(pos, radio, seg)
+	var m := mision
+	await get_tree().create_timer(seg, false, true).timeout
+	if is_instance_valid(m) and m == mision and not en_cine:
+		partida.explotar(pos + Vector3.UP * 0.4, radio, dano, null, 0.9)
+
+# --- Láser de los jefes ---
+
+func _prender_rayo(p: Peleador, seg: float) -> void:
+	var m := Util.caja(self, Vector3.ONE, Vector3.ZERO, Color(1.0, 0.2, 0.15), true)
+	m.top_level = true
+	_rayos.append({"p": p, "t": seg, "malla": m})
+	partida.sonidos.en("laser", p.pecho())
+
+func recta_rayo(p: Peleador) -> Array:
+	var desde := p.pecho()
+	var hacia := Basis.from_euler(Vector3(p.inclinacion, p.giro, 0)) * Vector3.FORWARD
+	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, desde + hacia * 60.0, 1))
+	return [desde, r.position if r else desde + hacia * 60.0]
+
+func _ver_rayos(delta: float) -> void:
+	for r in _rayos.duplicate():
+		r.t -= delta
+		if r.t <= 0.0 or not r.p.vivo():
+			r.malla.queue_free()
+			_rayos.erase(r)
+			continue
+		var x := recta_rayo(r.p)
+		var d: Vector3 = x[1] - x[0]
+		if d.length() < 0.2:
+			continue
+		var g := randf_range(0.2, 0.34)
+		r.malla.global_transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(g, g, d.length())), x[0] + d * 0.5)
+		partida.efectos.polvo(x[1])
 
 # --- Lo que usan los jefes ---
 

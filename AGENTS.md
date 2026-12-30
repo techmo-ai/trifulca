@@ -56,6 +56,8 @@
 | `campana.gd` | Campaña: lista de misiones y premios, héroes, enemigos, puntos de control y lo que se manda a los clientes |
 | `mision.gd`, `misiones/` | Guion de cada misión, escrito con `await`. Corre solo en el servidor |
 | `enemigos.gd`, `disfraces.gd` | Datos y aspecto de enemigos y jefes |
+| `maquina.gd`, `camion.gd`, `buggy.gd` | Cosas que se destruyen por vida (`Mapa.maquinas`), el camión jefe y el vehículo en que dispara el que maneja |
+| `conos.gd` | Lo que ven los guardias, dibujado en el piso (`Campana.estado.sigilo`) |
 | `jefe.gd`, `marcas.gd` | Cómo pelean los jefes y los círculos que avisan sus ataques |
 | `relato.gd` | Objetivo, diálogos, títulos, franjas de cine y vida de los jefes |
 | `prueba.gd` | Prueba de rendimiento |

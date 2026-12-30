@@ -37,7 +37,7 @@ func _initialize() -> void:
 		await _reglas()
 	for k: int in cuales:
 		await _jugar(k)
-	for s in (["gancho", "motosierra", "triunfo"] if reglas else ["aviso", "rugido"]):
+	for s in (["gancho", "motosierra", "triunfo"] if reglas else ([] if cuales in [[3], [4]] else ["aviso", "rugido"])):
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s" % s)
 	c.hechas = hechas
 	c.guardada = guardada
@@ -168,6 +168,12 @@ func _jugar(k: int) -> void:
 		etapas[c.etapa] = true
 		veces = maxi(veces, c.caidas)
 		m._bots[0].set_physics_process(true)
+		if k == 3 and c.etapa > 0 and t % 120 == 0 and not c.en_cine and m.peleadores[0].vivo() and m.peleadores[0].auto == null: # la de los vehículos
+			for a in m.autos.slice(0, 2):
+				if a.sano() and a.conductor == null:
+					m.peleadores[0].global_position = a.global_position + Vector3(2.4, 0, 0)
+					a.subir(m.peleadores[0])
+					break
 		if t % 60 == 0:
 			for p in m.peleadores:
 				var q := p.global_position

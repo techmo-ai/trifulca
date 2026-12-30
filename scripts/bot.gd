@@ -25,6 +25,10 @@ var _golpea := false
 var _ardiendo := 0.0
 var chofer: Chofer
 var jefe: Jefe
+var _sospecha := 0.0
+var _parada := 0
+var _t_parada := 0.0
+var _a_pie := 0.0
 
 func _ready() -> void:
 	chofer = Chofer.new(self)
@@ -40,6 +44,11 @@ func preparar() -> void:
 	_viendo = 0.0
 	_camino.clear()
 	_recalcular = 0.0
+	_sospecha = 0.0
+	_parada = 0
+	_t_parada = 0.0
+	p.remove_meta("ronda") if p.has_meta("ronda") else null
+	p.remove_meta("va") if p.has_meta("va") else null
 	jefe.empezar()
 
 func _physics_process(delta: float) -> void:
@@ -83,6 +92,9 @@ func _physics_process(delta: float) -> void:
 	p.apuntar = false
 	p.agachar = false
 	_viendo = _viendo + delta if _ve else 0.0
+	if c.activa and p.rol.get("modo", "") == "guardia" and not c.alertado(p):
+		_vigilar(delta)
+		return
 	if c.activa and (_vecino(delta) if p.rol.get("modo", "") == "vecino" else p.equipo == 1 and _acompanar_heroe(delta)):
 		return
 	if p.auto and not p.pasajero():
@@ -155,6 +167,28 @@ func _acompanar_heroe(delta: float) -> bool:
 	var guia := c.lider(p)
 	if guia == null:
 		return false
+	if guia.auto and p.auto == null: # va con la persona, si hay lugar
+		_a_pie += delta
+		if guia.auto.lugar_para(p) > 0 and (guia.auto.cerca(p) or _a_pie > 3.0):
+			guia.auto.subir(p)
+			return true
+	else:
+		_a_pie = 0.0
+	if p.auto and p.auto != guia.auto:
+		p.auto.bajar(p)
+		return true
+	if c.estado.sigilo and not c.estado.alarma: # callado y pegado a la persona
+		if guia.global_position.distance_to(p.global_position) > 3.0:
+			_caminar_a(guia.global_position, delta)
+			p.correr = guia.global_position.distance_to(p.global_position) > 9.0
+		else:
+			p.mover = Vector2.ZERO
+		p.agachar = guia.agachado
+		return true
+	var q := c.maquina_para(p)
+	if q and (_objetivo == null or not _objetivo.vivo() or not _ve or _ciclo - floorf(_ciclo / 8.0) * 8.0 < 4.5) and guia.global_position.distance_to(p.global_position) < 24.0:
+		_romper(q, delta)
+		return true
 	var lejos := guia.global_position.distance_to(p.global_position)
 	if lejos > 45.0 and p.auto == null: # se perdió
 		p.global_position = c.lugar_libre(guia.global_position, 2.0, 5.0)
@@ -168,6 +202,67 @@ func _acompanar_heroe(delta: float) -> bool:
 			p.mover = Vector2.ZERO
 		return true
 	return false
+
+func _romper(q: Maquina, delta: float) -> void:
+	var d := q.centro() - p.pecho()
+	var r := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.pecho(), q.centro(), 1 | 4, [p.auto.get_rid()] if p.auto else []))
+	var a_tiro: bool = r and r.collider == q
+	if p.auto == null and (not a_tiro or d.length() > 22.0):
+		_caminar_a(q.centro() if q.auto == null else q.global_position, delta)
+	else:
+		p.mover = Vector2(_lado * 0.6, 0)
+	if p.slots[3] >= 0 and p.balas[p.slots[3]] + p.reservas[p.slots[3]] > 0 and p.slots[3] != Armas.LANZAGRANADAS:
+		p.elegir_slot(3)
+	else:
+		p.elegir_slot(2)
+	p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 8.0 * delta))
+	p.inclinacion = atan2(d.y, Vector2(d.x, d.z).length())
+	p.punto_mira = q.centro() + _punteria * d.length()
+	p.atacar = a_tiro and fmod(_ciclo, 1.4) < 0.9
+
+# Guardia tranquilo: hace su ronda y mira. Ve lejos si uno está parado, y poco si está agachado.
+func _vigilar(delta: float) -> void:
+	var c := p.partida.campana
+	p.correr = false
+	p.mover = Vector2.ZERO
+	p.elegir_slot(2 if p.slots[2] >= 0 else 1)
+	var visto: Peleador = null
+	for h in c.heroes():
+		if not h.vivo() or not p.partida.es_persona(h):
+			continue
+		var d := h.global_position - p.global_position
+		var largo := Conos.LARGO_AGACHADO if h.agachado else Conos.LARGO
+		var plano := Vector3(d.x, 0, d.z)
+		var frente := Basis(Vector3.UP, p.giro) * Vector3.FORWARD
+		var ve := plano.length() < largo and absf(d.y) < 4.0 and frente.angle_to(plano) < Conos.ABRE
+		var oye: bool = not h.agachado and plano.length() < (6.5 if h.correr and h.velocity.length() > 5.0 else 1.6) and absf(d.y) < 2.0
+		if (ve and p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.ojo(), h.pecho(), 1)).is_empty()) or oye:
+			visto = h
+			_sospecha += delta * lerpf(3.2, 1.1, clampf(plano.length() / largo, 0.0, 1.0))
+			break
+	if visto:
+		if _sospecha >= 1.0:
+			c.vieron(p)
+	else:
+		_sospecha = maxf(0.0, _sospecha - delta * 0.35)
+	if _sospecha > 0.25: # se da vuelta a mirar
+		if visto:
+			var d := visto.global_position - p.global_position
+			p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 3.0 * delta))
+		return
+	var ronda: Array = p.get_meta("ronda", [p.global_position])
+	var meta: Vector3 = ronda[_parada % ronda.size()]
+	if Vector2(meta.x - p.global_position.x, meta.z - p.global_position.z).length() > 0.9:
+		_caminar_a(meta, delta)
+		p.mover *= 0.42
+		p.correr = false
+		p.saltar = false
+		return
+	_t_parada += delta
+	p.giro += cos(_t_parada * TAU / 3.4) * 1.1 * delta # mira para los dos lados
+	if _t_parada > 3.4:
+		_t_parada = 0.0
+		_parada += 1
 
 # Sale de los círculos rojos y del camino de un jefe que embiste.
 func _esquivar() -> bool:

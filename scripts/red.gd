@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 12
+const PROTOCOLO := 13
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -295,7 +295,7 @@ func ataque(i: int, desde: Vector3, hasta: PackedVector3Array) -> void:
 		else:
 			partida.efectos.disparo(desde, fin)
 	p._t_tiro = 0.0
-	partida.sonidos.en("minigun" if p.pilotea() else ("pistola" if a.melee else a.sonido), desde)
+	partida.sonidos.en("minigun" if p.pilotea() or p.artilla() else ("pistola" if a.melee else a.sonido), desde)
 
 @rpc("authority", "unreliable")
 func golpe(pos: Vector3, fuerte: bool) -> void:
@@ -595,7 +595,7 @@ func _resumir(f: PackedFloat32Array) -> PackedFloat32Array:
 		_frescos.resize(n)
 		_frescos.fill(15)
 	var cuales := 0
-	var lugar := 10 # más no entran en el paquete: primero los que alguien maneja, el resto por turno
+	var lugar := 10 if partida.lugares() <= 10 else 6 # más no entran en el paquete: primero los que alguien maneja, el resto por turno
 	for k in n:
 		for i in range(k * POR_AUTO, (k + 1) * POR_AUTO):
 			if absf(autos[i] - _autos_antes[i]) > 0.002:

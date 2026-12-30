@@ -184,6 +184,8 @@ func _hacer() -> void:
 				var t := maxf(0.4, plano / Misiles.GRANADA_VEL)
 				p.partida.misiles.lanzar(p, desde, Vector3(d.x, d.y + 0.5 * Misiles.GRANADA_CAE * t * t - 2.0 * t, d.z).normalized(), true)
 			_descansar()
+		"laser":
+			c.emitir("rayo", [p.partida.peleadores.find(p), _t])
 		"arma":
 			p.recibir_arma(_a.arma, 200, 600, true)
 			p.reservas[_a.arma] = 600
@@ -232,6 +234,18 @@ func _seguir(delta: float) -> void:
 						p.partida.golpe(o.pecho(), false)
 			if _t <= 0.0:
 				p.estado = Peleador.E.NORMAL
+				_descansar()
+		"laser": # barre despacio: hay que correr de costado o cubrirse
+			_mirar(delta, 1.1 + 0.25 * fase)
+			var x := c.recta_rayo(p)
+			for o in c.heroes():
+				_tocados[o] = _tocados.get(o, 0.0) - delta
+				if o.en_pie() and _tocados[o] <= 0.0:
+					var q := Geometry3D.get_closest_points_between_segments(x[0], x[1], o.global_position + Vector3.UP * 0.2, o.global_position + Vector3.UP * o.alto())
+					if q[0].distance_to(q[1]) < 0.55:
+						_tocados[o] = 0.22
+						o.danar(_a.dano, Vector3.ZERO, p, "bala")
+			if _t <= 0.0:
 				_descansar()
 		"arma":
 			_mirar(delta, 3.2)

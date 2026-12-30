@@ -7,6 +7,18 @@ const TIPOS := {
 	"FORZUDO": {"nombre": "Forzudo", "vida": 230, "escala": 1.3, "vel": 0.75, "dano": 1.1, "peso": true, "modo": "zombi"},
 	"MATARIFE": {"nombre": "Matarife", "vida": 75, "modo": "zombi", "vel": 0.95, "dano": 0.5},
 	"PIRO": {"nombre": "Pirómano", "vida": 65, "dano": 0.5, "modo": "tirador", "ignifugo": true},
+	"FORAJIDO": {"nombre": "Forajido", "vida": 60, "dano": 0.45, "modo": "tirador"},
+	"GUARDIA": {"nombre": "Guardia", "vida": 60, "dano": 0.5, "modo": "guardia"},
+	"SOLDADO": {"nombre": "Soldado", "vida": 70, "dano": 0.5, "modo": "tirador"},
+	"ROBOT": {"nombre": "Robot", "vida": 80, "vel": 0.85, "dano": 0.38, "modo": "tirador", "ignifugo": true, "metal": true},
+	"GENERAL": {"nombre": "General Hierro", "vida": 1000, "escala": 1.1, "modo": "tirador"},
+	"COLOSO": {"nombre": "Coloso", "vida": 2300, "escala": 2.6, "vel": 0.5, "dano": 0.85, "peso": true, "jefe": true, "ignifugo": true, "coraza": true, "metal": true, "ataques": [
+		{"tipo": "laser", "aviso": 1.2, "dano": 7, "dura": 2.6, "min": 6.0},
+		{"tipo": "golpe", "aviso": 1.05, "dano": 34, "radio": 5.6, "max": 8.0},
+		{"tipo": "granadas", "aviso": 0.9, "cuantos": 4, "min": 7.0},
+		{"tipo": "invocar", "aviso": 0.9, "quien": "ROBOT", "cuantos": 2, "fase": 1},
+		{"tipo": "embestida", "aviso": 1.2, "dano": 45, "min": 8.0, "vel": 12.0, "fase": 1},
+		{"tipo": "lluvia", "aviso": 1.4, "cuantos": 7, "radio": 2.8, "dano": 30, "fase": 2}]},
 	"MAGO": {"nombre": "El Gran Bufón", "vida": 1900, "escala": 1.25, "dano": 1.0, "peso": true, "jefe": true, "ataques": [
 		{"tipo": "arma", "arma": Armas.SUBFUSIL, "aviso": 0.5, "dura": 1.8, "min": 5.0},
 		{"tipo": "tele", "aviso": 0.45},

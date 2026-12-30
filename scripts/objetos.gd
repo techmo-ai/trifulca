@@ -32,7 +32,7 @@ func _ganada(tipo: int) -> bool:
 func _poner_del_mapa(i: int) -> void:
 	var tipo: int = partida.mapa.objetos[i][0]
 	if not partida.campana.activa and randf() < 0.5: # lo ganado en la campaña también sale en los demás mapas
-		var otra: int = {Armas.HACHA: Armas.MOTOSIERRA, Armas.LANZAGRANADAS: Armas.MOLOTOV}.get(tipo, tipo)
+		var otra: int = {Armas.HACHA: Armas.MOTOSIERRA, Armas.LANZAGRANADAS: Armas.MOLOTOV, Armas.PISTOLA: Armas.BALLESTA, Armas.SUBFUSIL: Armas.BALLESTA, Armas.RIFLE: Armas.LASER}.get(tipo, tipo)
 		tipo = otra if _ganada(otra) else tipo
 	var a: Dictionary = {} if tipo >= BOTIQUIN else Armas.LISTA[tipo]
 	_agregar(tipo, partida.mapa.objetos[i][1], partida.mapa.objetos[i][1], a.get("cargador", 0), a.get("reserva", 0), i)
