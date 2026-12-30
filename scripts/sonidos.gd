@@ -12,6 +12,7 @@ const LISTA := {
 	"bazooca": preload("res://sonidos/bazooca.wav"),
 	"minigun": preload("res://sonidos/minigun.wav"),
 	"lanzagranadas": preload("res://sonidos/lanzagranadas.wav"),
+	"pinchazo": preload("res://sonidos/pinchazo.wav"),
 	"aire": preload("res://sonidos/aire.wav"),
 	"golpe": preload("res://sonidos/golpe.wav"),
 	"dano": preload("res://sonidos/dano.wav"),
@@ -34,6 +35,7 @@ var _voces: Array[AudioStreamPlayer3D] = []
 var _i := 0
 var _propios := {} # sonidos sin posición, para el jugador local
 var _motor: AudioStreamPlayer3D
+var _helice: AudioStreamPlayer3D
 var _quien: Peleador
 var _vida := 0
 var _recargando := false
@@ -47,12 +49,33 @@ func _ready() -> void:
 		v.stream = LISTA[nombre]
 		add_child(v)
 		_propios[nombre] = v
-	_motor = _voz(partida.auto)
-	var bucle: AudioStreamWAV = preload("res://sonidos/motor.wav").duplicate()
+	_motor = _bucle(preload("res://sonidos/motor.wav"))
+	_helice = _bucle(preload("res://sonidos/helice.wav"))
+
+func _bucle(son: AudioStreamWAV) -> AudioStreamPlayer3D:
+	var v := _voz(self)
+	var bucle: AudioStreamWAV = son.duplicate()
 	bucle.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	bucle.loop_end = roundi(bucle.get_length() * bucle.mix_rate)
-	_motor.stream = bucle
-	_motor.volume_db = -8.0
+	v.stream = bucle
+	v.volume_db = -8.0
+	return v
+
+# Suena el motor del vehículo en marcha más cercano, uno por tipo.
+func _seguir(voz: AudioStreamPlayer3D, heli: bool) -> void:
+	var mejor: Auto = null
+	var record := 80.0
+	for a in partida.autos:
+		var anda := a.conductor != null or (heli and a is Helicoptero and (a as Helicoptero).cayendo)
+		var lejos := a.global_position.distance_to(partida.local.global_position)
+		if anda and a.cerrado and (a is Helicoptero) == heli and lejos < record and not partida.red.dedicado:
+			record = lejos
+			mejor = a
+	if voz.playing != (mejor != null):
+		voz.playing = mejor != null
+	if mejor:
+		voz.global_position = mejor.global_position
+		voz.pitch_scale = 0.7 + 0.4 * (mejor as Helicoptero).potencia if heli else 0.8 + absf(mejor.rapidez) / Auto.VEL_MAX * 1.7
 
 func _voz(padre: Node) -> AudioStreamPlayer3D:
 	var v := AudioStreamPlayer3D.new()
@@ -103,8 +126,5 @@ func _process(_delta: float) -> void:
 	_quien = p
 	_vida = p.vida
 	_recargando = p.recargando > 0.0
-	var andando := partida.auto.conductor != null and not partida.red.dedicado
-	if andando != _motor.playing:
-		_motor.playing = andando
-	if andando:
-		_motor.pitch_scale = 0.8 + absf(partida.auto.rapidez) / Auto.VEL_MAX * 1.7
+	_seguir(_motor, false)
+	_seguir(_helice, true)

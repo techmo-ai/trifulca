@@ -9,6 +9,7 @@ const V := T.VIDRIO
 const M := T.TABIQUE
 
 func armar() -> void:
+	vehiculos = [[Auto.Clase.BICI, Vector3(-34, 0.3, 22), 0.0], [Auto.Clase.BICI, Vector3(34, 0.3, 22), 0.0]]
 	zona = Rect2(-40, -25, 80, 50)
 	vista = Vector3(15, 7.5, 1.5)
 	con_auto = false

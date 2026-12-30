@@ -19,6 +19,8 @@ var _muestra: SubViewport
 var _modelo: Cuerpo
 var _quien_muestra: Label
 var _mostrado := ""
+var _consejo := 0.0
+var _montaba := false
 var _nombre: LineEdit
 var _direccion: LineEdit
 var _mensaje: Label
@@ -139,7 +141,7 @@ func _ver_vida_y_balas() -> void:
 	_agonia.visible = falta > 0.01 and not partida.prueba.activa
 	_agonia.modulate.a = falta
 	var a := Armas.LISTA[p.arma]
-	_municion.visible = not a.melee and p.vivo() and p.auto == null and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
+	_municion.visible = not a.melee and p.vivo() and not p.adentro() and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
 	if not _municion.visible:
 		return
 	var n := p.balas[p.arma]
@@ -163,7 +165,7 @@ func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	return l
 
 func ayuda() -> void:
-	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar (y trepar bordes)    Ctrl: agacharse\nEscaleras: caminar hacia ellas para subir\nC: rodar    Corriendo + C: tackle (no te lastima al caer)    Salto + clic en melee: patada\nClic izquierdo: atacar    Clic derecho: mira en primera persona, o bloquear en melee\n1 melee  2 pistola  3 arma grande    R: recargar    G: tirar el arma    E: agarrar arma o usar auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
+	resultado("TRIFULCA - versión " + FileAccess.get_file_as_string("res://version.txt").strip_edges() + "\n\nWASD: moverse    Shift: correr    Espacio: saltar (y trepar bordes)    Ctrl: agacharse\nEscaleras: caminar hacia ellas para subir\nC: rodar    Corriendo + C: tackle (no te lastima al caer)    Salto + clic en melee: patada\nClic izquierdo: atacar    Clic derecho: mira en primera persona, o bloquear en melee\n1 melee  2 pistola  3 arma grande    R: recargar    G: tirar el arma    E: agarrar arma o usar vehículo\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F7: volumen    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
 
 # X arriba a la derecha y dos botones debajo del texto.
 func _botones_panel() -> void:
@@ -514,16 +516,26 @@ func _process(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.2
+	_consejo = 5.0 if (partida.local.auto != null) != _montaba else _consejo - 0.2
+	_montaba = partida.local.auto != null
 	_fps.text = "FPS %d   (peor cuadro: %d ms)   3D %d%%" % [Engine.get_frames_per_second(), roundi(_peor_visto * 1000), roundi(get_viewport().scaling_3d_scale * 100)]
 	if partida.red.es_cliente():
 		_fps.text += "   red %d ms" % partida.red.latencia
 	var p := partida.local
 	var a := Armas.LISTA[p.arma]
-	_punto = not a.melee and p.vivo() and p.auto == null and not partida.prueba.activa and not panel_abierto()
+	_punto = (p.auto is Helicoptero or not a.melee and not p.adentro()) and p.vivo() and not partida.prueba.activa and not panel_abierto()
 	if not p.vivo():
 		_estado.text = "Reapareces en %.1f" % maxf(0, p.reaparece)
-	elif p.auto:
-		_estado.text = "Vida %d   |   Auto %d   |   %d km/h" % [p.vida, ceili(p.auto.vida * 100.0 / Auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
+	elif p.adentro():
+		_estado.text = "Vida %d   |   %s %d   |   %d km/h" % [p.vida, p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
+		if p.auto is Helicoptero:
+			_estado.text += "   |   altura %d m\nEspacio: subir   Ctrl: bajar   Clic: minigun   E: saltar" % p.auto.global_position.y
+			if (p.auto as Helicoptero).cayendo:
+				aviso("¡SE CAE! E: saltar en paracaídas")
+			elif p.auto.vida < p.auto.VIDA_MAX * 0.25:
+				aviso("¡Se prende fuego!")
+		elif p.auto.pinchadas():
+			_estado.text += "   |   ruedas pinchadas: %d" % p.auto.pinchadas()
 	else:
 		_estado.text = "Vida %d   |   %s %s" % [p.vida, a.nombre, "" if a.melee else ("recargando" if p.recargando > 0 else "%d / %d" % [p.balas[p.arma], p.reservas[p.arma]])]
 		var fila := ""
@@ -534,8 +546,13 @@ func _process(delta: float) -> void:
 		var o := partida.objetos.para_agarrar(p)
 		if o:
 			aviso("E: agarrar " + Objetos.nombre(o.tipo))
-		elif partida.auto.sano() and partida.auto.conductor == null and partida.auto.global_position.distance_to(p.global_position) < 4.0:
-			aviso("E: subir al auto")
+		elif p.auto:
+			if _consejo > 0.0: # solo al principio
+				aviso("Clic derecho: apuntar   Espacio: saltar   Ctrl: willy   E: bajar")
+		elif p.paracaidas:
+			aviso("WASD: dirigir el paracaídas   Espacio: soltarlo")
+		elif partida.vehiculo_cerca(p):
+			aviso("E: subir (%s)" % partida.vehiculo_cerca(p).nombre)
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)
 	var seg := int(maxf(0, partida.tiempo))

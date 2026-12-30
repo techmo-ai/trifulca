@@ -34,16 +34,18 @@ func _process(delta: float) -> void:
 	var v := partida.mapa.vista
 	cam.global_position = Vector3(cos(ang) * v.x, v.y, sin(ang) * v.x) + partida.mapa.centro
 	cam.look_at(partida.mapa.centro + Vector3.UP * v.z)
-	partida.auto.acelerar = 0.6
-	partida.auto.doblar = sin(_t * 0.7)
+	if partida.auto and partida.auto.clase != Auto.Clase.HELICOPTERO:
+		partida.auto.acelerar = 0.6
+		partida.auto.doblar = sin(_t * 0.7)
 	partida.hud.aviso("PRUEBA DE RENDIMIENTO: %d s" % ceili(maxf(0, duracion + PREPARACION - _t)))
 	if _t >= duracion + PREPARACION:
 		_terminar()
 
 func cancelar() -> void:
 	activa = false
-	partida.auto.acelerar = 0.0
-	partida.auto.doblar = 0.0
+	for a in partida.autos:
+		a.acelerar = 0.0
+		a.doblar = 0.0
 	partida.repartir()
 	partida.pausar_bots(true)
 	partida.reiniciar()

@@ -4,6 +4,8 @@ class_name Armas
 # mira: altura de la mira sobre la empuñadura, distancia al ojo y zoom (fov) al apuntar en primera persona.
 # cadencia = segundos entre disparos; dispersion en radianes.
 enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA }
+# La del helicóptero: balas infinitas.
+const TORRETA := {"nombre": "Minigun", "sonido": "minigun", "dano": 9, "cadencia": 0.075, "alcance": 140.0, "empuje": 0.6, "dispersion": 0.013}
 const CABEZA := 2.0 # cuánto se multiplica el daño de una bala en la cabeza
 const LISTA: Array[Dictionary] = [
 	{"nombre": "Piñas", "slot": 1, "sonido": "aire", "melee": true, "dano": 8, "alcance": 2.1},

@@ -528,7 +528,7 @@ func _aplastar(p: Pieza) -> void:
 		c.position.y += p.vel.y / 60.0
 		c.size.y -= p.vel.y / 60.0
 	for o in partida.peleadores:
-		if not o.vivo() or o.auto or not c.intersects(AABB(o.global_position + Vector3(-0.3, 0, -0.3), Vector3(0.6, o.alto(), 0.6))):
+		if not o.vivo() or o.adentro() or not c.intersects(AABB(o.global_position + Vector3(-0.3, 0, -0.3), Vector3(0.6, o.alto(), 0.6))):
 			continue
 		var pesa := p.tipo == T.PESADO
 		if pesa and p.vel.y < -4.0:
@@ -542,9 +542,10 @@ func _aplastar(p: Pieza) -> void:
 		if o.danar(40 if pesa else (15 if p.tipo == T.BALDE else 25), h * 5.0, p.autor, "melee") and o.vivo():
 			partida.golpe(o.pecho(), true)
 			o.derribar(h * 6.0 + Vector3.UP * 3.0)
-	var a := partida.auto
-	if p.tipo == T.PESADO and p.vel.y < -4.0 and a.sano() and c.has_point(a.global_position + Vector3.UP * 0.9):
-		a.danar(999, p.autor)
+	if p.tipo == T.PESADO and p.vel.y < -4.0:
+		for a in partida.autos:
+			if a.cerrado and a.sano() and c.has_point(a.global_position + Vector3.UP * 0.9):
+				a.danar(999, p.autor)
 
 # La estantería gira sobre su base y aplasta todo lo que agarra al llegar al piso.
 func _volcar(p: Pieza, delta: float) -> void:
@@ -554,7 +555,7 @@ func _volcar(p: Pieza, delta: float) -> void:
 		_acostar(p)
 		var c := _caja_caida(p)
 		for o in partida.peleadores:
-			if o.vivo() and o.auto == null and c.has_point(o.pecho()):
+			if o.vivo() and not o.adentro() and c.has_point(o.pecho()):
 				o.danar(999, Vector3.ZERO, p.autor, "aplastado")
 		for q in piezas:
 			if q != p and not q.roto and not q.caido and c.intersects(q.caja()):
@@ -579,7 +580,7 @@ func _quemar() -> void:
 			continue
 		for o in partida.peleadores:
 			var d := o.global_position - z.pos as Vector3
-			if o.vivo() and o.auto == null and absf(d.y) < 1.2 and Vector2(d.x, d.z).length() < z.radio:
+			if o.vivo() and not o.adentro() and absf(d.y) < 1.2 and Vector2(d.x, d.z).length() < z.radio:
 				o.danar(7 if z.tipo == Z.FUEGO else 9, Vector3.ZERO, z.autor, "fuego" if z.tipo == Z.FUEGO else "acido")
 		if z.tipo == Z.FUEGO: # el fuego hace explotar los barriles
 			for p in piezas:
@@ -590,10 +591,10 @@ func _quemar() -> void:
 	for p in piezas: # los tachos con fuego queman a quien los toca
 		if p.tipo == T.FUEGO and not p.roto:
 			for o in partida.peleadores:
-				if o.vivo() and o.auto == null and p.distancia(o.pecho()) < 0.55:
+				if o.vivo() and not o.adentro() and p.distancia(o.pecho()) < 0.55:
 					o.danar(5, Vector3.ZERO, null, "fuego")
 	for o in partida.peleadores:
-		if o.vivo() and o.auto == null and o.estado != Peleador.E.MONTADO:
+		if o.vivo() and not o.adentro() and o.estado != Peleador.E.MONTADO:
 			var m := partida.mapa.peligro_en(o.global_position + Vector3.UP * 0.3)
 			if m == "agua":
 				o.proteccion = 0.0
