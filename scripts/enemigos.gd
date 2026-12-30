@@ -48,7 +48,7 @@ const TIPOS := {
 	"SALTON": {"nombre": "Saltón", "vida": 36, "escala": 0.8, "vel": 1.1, "dano": 0.6, "modo": "zombi"},
 	"CUSTODIO": {"nombre": "Custodio", "vida": 210, "escala": 1.45, "vel": 0.62, "dano": 1.2, "peso": true, "coraza": true, "modo": "zombi"},
 	"COPIA": {"nombre": "Carcajada", "vida": 26, "escala": 1.2, "dano": 0.4, "modo": "tirador", "papelitos": true},
-	"TITAN": {"nombre": "Titán del General", "vida": 2700, "escala": 2.9, "vel": 0.5, "dano": 0.85, "peso": true, "jefe": true, "ignifugo": true, "coraza": true, "metal": true, "ataques": [
+	"TITAN": {"nombre": "Titán del General", "vida": 2300, "escala": 2.9, "vel": 0.5, "dano": 0.85, "peso": true, "jefe": true, "ignifugo": true, "coraza": true, "metal": true, "ataques": [
 		{"tipo": "lluvia", "aviso": 1.4, "cuantos": 6, "radio": 2.8, "dano": 28, "min": 5.0},
 		{"tipo": "golpe", "aviso": 1.0, "dano": 36, "radio": 6.0, "max": 8.5},
 		{"tipo": "arma", "arma": Armas.MINIGUN, "aviso": 0.9, "dura": 2.2, "min": 7.0},

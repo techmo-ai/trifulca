@@ -265,6 +265,13 @@ func _dificultades() -> void:
 		if c.estado.bocas.is_empty():
 			break
 	revisar(salieron == c.cuantos(8) and lejos < 2.5, "salen todos por el mismo lugar (%d, a %.1f m)" % [salieron, lejos])
+	var basta := [false]
+	c.mision.refuerzos([["MIMO", Armas.PISTOLA]], puntos, 6, 1.0, func(): return basta[0])
+	await cuadros(60)
+	var aviso := not c.bocas.avisa.is_empty()
+	basta[0] = true
+	await cuadros(60 * 6)
+	revisar(aviso and c.enemigos().is_empty() and c.estado.bocas.is_empty(), "si la parte termina durante el aviso, los refuerzos ya no salen")
 	yo.proteccion = 0.0
 	yo.danar(60, Vector3.ZERO, null, "bala")
 	var golpeado := yo.vida

@@ -107,7 +107,7 @@ func oleada(grupos: Array, puntos: Array, juntos := 8) -> void:
 var _bocas := []
 var _turno := 0
 var _de := [] # de qué lista salieron
-func _tanda(puntos: Array, faltan: Array, cuantos: int, vivos: Array) -> void:
+func _tanda(puntos: Array, faltan: Array, cuantos: int, vivos: Array, fin := Callable()) -> void:
 	var guias := c.heroes().filter(func(h): return h.vivo() and m.es_persona(h))
 	var sirve := func(q: Vector3) -> bool: return guias.all(func(h): return h.global_position.distance_to(q) > 7.0) and guias.any(func(h): return q.z < h.global_position.z + 6.0 and h.global_position.distance_to(q) < 42.0)
 	if _de != puntos or not _bocas.any(sirve):
@@ -121,7 +121,7 @@ func _tanda(puntos: Array, faltan: Array, cuantos: int, vivos: Array) -> void:
 	c.emitir("boca", [boca, 2.2])
 	await esperar(2.2)
 	for k in cuantos:
-		if faltan.is_empty():
+		if faltan.is_empty() or (fin.is_valid() and fin.call()): # si ya no hacen falta, no salen: quedarían encerrados atrás de un portón
 			break
 		var f = faltan.back()
 		var p := c.poner(f[0], boca + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), f[1])
@@ -156,10 +156,14 @@ func refuerzos(tipos: Array, puntos: Array, juntos: int, cada: float, fin: Calla
 			for k in c.tanda(juntos) - hay:
 				var t: Array = tipos.pick_random()
 				tanda.append([t[0], t[1] if t.size() > 1 else -1])
-			await _tanda(puntos, tanda, tanda.size(), [])
-			await esperar(cada + 1.5)
-		await esperar(0.5)
-	_cerrar_bocas()
+			await _tanda(puntos, tanda, tanda.size(), [], fin)
+			var falta := cada + 1.5
+			while falta > 0.0 and not fin.call():
+				await esperar(0.25)
+				falta -= 0.25
+		await esperar(0.25)
+	if _de == puntos: # si no, las marcas ya son de otra oleada
+		_cerrar_bocas()
 
 func guardia(pos: Vector3, ronda: Array, arma := Armas.SUBFUSIL) -> Peleador:
 	var p := c.poner("GUARDIA", pos, arma)
