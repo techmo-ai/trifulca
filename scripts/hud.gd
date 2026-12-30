@@ -47,7 +47,7 @@ func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	return l
 
 func ayuda() -> void:
-	resultado("TRIFULCA - prueba 1\n\nWASD: moverse    Shift: correr    Espacio: saltar    C: rodar\nClic izquierdo: atacar    Clic derecho: apuntar    R: recargar\n1 a 5 o rueda: cambiar arma    E: subir o bajar del auto\n\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F11: pantalla completa\nF1: esta ayuda    Esc: soltar el mouse    F10: salir\n\nEnter: jugar")
+	resultado("TRIFULCA - prueba 2\n\nWASD: moverse    Shift: correr    Espacio: saltar    C: rodar\nClic izquierdo: atacar    Clic derecho: apuntar    R: recargar\n1 a 5 o rueda: cambiar arma    E: subir o bajar del auto\n\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F11: pantalla completa\nF1: esta ayuda    Esc: soltar el mouse    F10: salir\n\nEnter: jugar")
 
 func resultado(t: String) -> void:
 	_panel.text = t
