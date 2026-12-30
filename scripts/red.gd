@@ -4,11 +4,11 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 1
+const PROTOCOLO := 2
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
-const POR_PELEADOR := 16
-const POR_AUTO := 10
+const POR_PELEADOR := 21
+const POR_AUTO := 11
 const TIRON := 2.5 # error en metros a partir del cual se corrige de golpe
 enum Modo { LOCAL, SERVIDOR, CLIENTE }
 
@@ -30,6 +30,8 @@ var _saltos := 0
 var _rodadas := 0
 var _recargas := 0
 var _autos := 0
+var _pidio := 0.0 # segundos desde que apretó E
+var _impuestos := 0 # último cambio de estado recibido del servidor
 var _fotos: Array[Dictionary] = []
 var _reloj := 0.0
 var _espera_conexion := 0.0
@@ -71,6 +73,7 @@ func crear(nombre: String, solo_servidor := false, puerto := PUERTO) -> String:
 	partida.nombres_iniciales()
 	if not dedicado:
 		partida.local.nombre = limpiar_nombre(nombre)
+	partida.repartir()
 	partida.reiniciar()
 	partida.pausar_bots(false)
 	return ""
@@ -105,6 +108,7 @@ func salir(motivo := "") -> void:
 		partida.jugador.set_physics_process(true)
 		partida.nombres_iniciales()
 		partida.elegir_local(0)
+		partida.repartir()
 		partida.reiniciar()
 		partida.pausar_bots(true)
 	if motivo:
@@ -119,10 +123,9 @@ func saludar(protocolo: int, nombre: String) -> void:
 	if modo != Modo.SERVIDOR or _lugar_de.has(id):
 		return
 	var lugar := -1
-	for i in partida.peleadores.size():
-		if not es_humano(i):
+	for i in partida.peleadores.size(): # primero un lugar vacío, si no el de un bot
+		if not es_humano(i) and (lugar < 0 or (partida.peleadores[lugar].activo and not partida.peleadores[i].activo)):
 			lugar = i
-			break
 	if protocolo != PROTOCOLO:
 		_rechazar(id, "Tu versión del juego es distinta a la del servidor. Descarguen los dos la última.")
 		return
@@ -138,9 +141,11 @@ func saludar(protocolo: int, nombre: String) -> void:
 	p.externo = true
 	p.bajas = 0
 	p.soltar_ordenes()
-	p.aparecer(partida.mejor_aparicion(p))
+	partida.repartir()
+	p.poner_activo(true)
 	partida.pausar_bots(false)
 	bienvenida.rpc_id(id, lugar)
+	objetos.rpc_id(id, partida.objetos.empaquetar())
 	_mandar_nombres()
 	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
 	print("Entró %s (lugar %d)" % [p.nombre, lugar])
@@ -165,6 +170,7 @@ func _se_fue(id: int) -> void:
 	p.externo = false
 	p.soltar_ordenes()
 	p.nombre = Partida.DATOS[i][0] if i > 0 else "Rulo"
+	partida.repartir()
 	partida.pausar_bots(false)
 	_mandar_nombres()
 
@@ -188,6 +194,7 @@ func bienvenida(lugar: int) -> void:
 	_rodadas = 0
 	_recargas = 0
 	_autos = 0
+	_impuestos = -1
 	partida.pausar_bots(true)
 	if partida.auto.conductor:
 		partida.auto.bajar()
@@ -213,27 +220,48 @@ func baja(autor: int, victima: int) -> void:
 
 # --- Efectos: el que ataca ya los vio en su pantalla ---
 
-func difundir_ataque(p: Peleador, desde: Vector3, hasta: Vector3, melee: bool) -> void:
+func difundir_ataque(p: Peleador, desde: Vector3, hasta: Vector3) -> void:
 	if modo != Modo.SERVIDOR:
 		return
 	var i := partida.peleadores.find(p)
 	for id in _lugar_de:
 		if _lugar_de[id] != i:
-			ataque.rpc_id(id, i, desde, hasta, melee)
+			ataque.rpc_id(id, i, desde, hasta)
 
 @rpc("authority", "unreliable")
-func ataque(i: int, desde: Vector3, hasta: Vector3, melee: bool) -> void:
+func ataque(i: int, desde: Vector3, hasta: Vector3) -> void:
 	var p := partida.peleadores[i]
-	if melee:
-		p.animar_golpe()
-		partida.sonidos.en("aire", p.pecho())
-		if hasta != Vector3.ZERO:
-			partida.efectos.golpe(hasta)
-			partida.sonidos.en("golpe", hasta)
-	else:
-		partida.efectos.disparo(desde, hasta)
-		var a := Armas.LISTA[p.arma]
-		partida.sonidos.en("pistola" if a.melee else a.sonido, desde)
+	partida.efectos.disparo(desde, hasta)
+	p._t_tiro = 0.0
+	var a := Armas.LISTA[p.arma]
+	partida.sonidos.en("pistola" if a.melee else a.sonido, desde)
+
+@rpc("authority", "unreliable")
+func golpe(pos: Vector3, fuerte: bool) -> void:
+	partida.ver_golpe(pos, fuerte)
+
+@rpc("authority", "reliable")
+func explosion(pos: Vector3) -> void:
+	partida.ver_explosion(pos)
+
+@rpc("authority", "unreliable")
+func sonar(nombre: String, pos: Vector3) -> void:
+	if Sonidos.LISTA.has(nombre):
+		partida.sonidos.en(nombre, pos)
+
+@rpc("authority", "reliable")
+func objetos(f: PackedFloat32Array) -> void:
+	if modo == Modo.CLIENTE:
+		partida.objetos.desempaquetar(f)
+
+func avisar_dolor(victima: int, desde: Vector3) -> void:
+	for id in _lugar_de:
+		if _lugar_de[id] == victima:
+			dolor.rpc_id(id, desde)
+
+@rpc("authority", "unreliable")
+func dolor(desde: Vector3) -> void:
+	partida.hud.dolor(desde)
 
 # --- Órdenes: cliente -> servidor, una por tic de física ---
 
@@ -263,7 +291,7 @@ func _aplicar(p: Peleador, d: Dictionary, o: Dictionary) -> void:
 	p.atacar = o.botones & 2 and not partida.terminada
 	p.apuntar = o.botones & 4
 	p.freno = o.botones & 8
-	p.elegir_arma((o.botones >> 4) & 7)
+	p.elegir_slot((o.botones >> 4) & 7)
 	# Contadores en lugar de "apretó la tecla": si se pierde un paquete, el siguiente lo trae igual.
 	var c: PackedByteArray = o.contadores
 	p.saltar = c[0] != d.saltos
@@ -311,7 +339,7 @@ func _mandar_orden() -> void:
 	_autos = (_autos + int(p.pide_auto)) % 256
 	p.pide_auto = false # subir y bajar lo decide el servidor
 	var m := p.punto_mira
-	var botones := int(p.correr) | int(p.atacar) << 1 | int(p.apuntar) << 2 | int(p.freno) << 3 | p.arma << 4
+	var botones := int(p.correr) | int(p.atacar) << 1 | int(p.apuntar) << 2 | int(p.freno) << 3 | p.slot << 4
 	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos]))
 
 # --- Fotos del estado: servidor -> clientes, 30 por segundo ---
@@ -323,11 +351,11 @@ func _mandar_foto() -> void:
 	for p in partida.peleadores:
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.rodando, p.proteccion, p.recargando, p.balas[p.arma], p.reaparece])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[2] + 1) + (p.slots[3] + 1) * 10 + (p.slots[4] + 1) * 100, p.rumbo])
 	var a := partida.auto
 	var x := a.global_position
 	var q := a.global_basis.get_rotation_quaternion()
-	f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor)])
+	f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor), a.vida])
 	f.append_array([partida.tiempo, float(partida.terminada)])
 	var t := _tic / float(Engine.physics_ticks_per_second)
 	for id in _lugar_de:
@@ -349,6 +377,11 @@ func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
 	latencia = roundi(multiplayer.multiplayer_peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	var conductor := int(f[POR_PELEADOR * partida.peleadores.size() + 9])
 	partida.auto.conductor = partida.peleadores[conductor] if conductor >= 0 else null
+	var vida_auto := int(f[POR_PELEADOR * partida.peleadores.size() + 10])
+	var estaba := partida.auto.sano()
+	partida.auto.vida = vida_auto
+	if partida.auto.sano() != estaba:
+		partida.auto.mostrar()
 	for i in partida.peleadores.size():
 		_aplicar_estado(i, f, visto, conductor == i)
 
@@ -356,33 +389,55 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) ->
 	var p := partida.peleadores[i]
 	var b := i * POR_PELEADOR
 	var pos := Vector3(f[b], f[b + 1], f[b + 2])
-	var volvio := not p.vivo() and f[b + 8] > 0.0
+	var vel := Vector3(f[b + 3], f[b + 4], f[b + 5])
+	p.activo = f[b + 11] >= 0.0
+	var volvio := p.vida <= 0 and f[b + 8] > 0.0
 	var bajo := p.auto != null and not maneja
 	p.vida = int(f[b + 8])
 	p.bajas = int(f[b + 10])
-	p.proteccion = f[b + 12]
-	p.reaparece = f[b + 15]
+	p.proteccion = f[b + 13]
+	p.reaparece = f[b + 17]
 	p.auto = partida.auto if maneja else null
-	var activo := p.vivo() and not maneja
-	if p.visible != activo:
-		p.activar(activo)
+	p.collision_layer = 2 if p.vivo() else 0
+	var se_ve := p.activo and not maneja
+	if p.visible != se_ve:
+		p.activar(se_ve)
+	if volvio:
+		p.volver_a_pararse()
+	_aplicar_slots(p, int(f[b + 19]), i == _yo)
 	if i != _yo:
-		p.elegir_arma(int(f[b + 9]))
-		p.rodando = f[b + 11]
-		p.recargando = f[b + 13]
+		p.elegir_slot(Armas.LISTA[clampi(int(f[b + 9]), 0, Armas.LISTA.size() - 1)].slot)
+		p.estado = maxi(0, int(f[b + 11])) as Peleador.E
+		p.t_estado = f[b + 12]
+		p.recargando = f[b + 14]
 		return
-	if volvio or bajo or not activo:
+	if int(f[b + 18]) != _impuestos: # otro me golpeó, tiró o mató
+		var primera := _impuestos < 0
+		_impuestos = int(f[b + 18])
+		if not primera and not volvio:
+			p.estado = maxi(0, int(f[b + 11])) as Peleador.E
+			p.t_estado = f[b + 12]
+			p.velocity = vel
+			p.rumbo = f[b + 20]
+			p.recargando = 0.0
+	if volvio or bajo or maneja:
 		p.global_position = pos
-		p.velocity = Vector3(f[b + 3], f[b + 4], f[b + 5])
+		p.velocity = vel
 		_historia.clear()
 		if volvio:
-			p.rodando = 0.0
 			p.recargando = 0.0
 			p.llenar_balas()
+			p.elegir_slot(3)
+		return
+	if not p.vivo():
+		p.global_position = p.global_position.lerp(pos, 0.5)
+		p.velocity = vel
+		_historia.clear()
 		return
 	# Munición: manda el servidor, pero solo cuando no se está disparando, para que no titile.
-	if p.arma == int(f[b + 9]) and p.espera_ataque < -0.4 and p.recargando <= 0.0 and f[b + 13] <= 0.0:
-		p.balas[p.arma] = int(f[b + 14])
+	if p.arma == int(f[b + 9]) and p.espera_ataque < -0.4 and p.recargando <= 0.0 and f[b + 14] <= 0.0:
+		p.balas[p.arma] = int(f[b + 15])
+		p.reservas[p.arma] = int(f[b + 16])
 	if not _historia.has(visto):
 		return
 	var error: Vector3 = pos - _historia[visto]
@@ -394,10 +449,25 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) ->
 	for s in _historia:
 		_historia[s] += ajuste
 
+func _aplicar_slots(p: Peleador, codigo: int, propio: bool) -> void:
+	for s in [2, 3, 4]:
+		var n := codigo % 10 - 1
+		codigo /= 10
+		if n >= Armas.LISTA.size() or p.slots[s] == n:
+			continue
+		p.slots[s] = n
+		if n >= 0:
+			p.balas[n] = Armas.LISTA[n].get("cargador", 0)
+			p.reservas[n] = Armas.LISTA[n].get("reserva", 0)
+			if propio and (p.slot == 1 or _pidio < 1.0):
+				p.slot = s
+	p.revisar_slot()
+
 func _process(delta: float) -> void:
 	if modo != Modo.CLIENTE or _fotos.is_empty():
 		return
 	_reloj += delta
+	_pidio += delta
 	var t := _reloj - RETRASO
 	while _fotos.size() > 2 and _fotos[1].t <= t:
 		_fotos.pop_front()
@@ -413,6 +483,7 @@ func _process(delta: float) -> void:
 		p.velocity = Vector3(b.f[n + 3], b.f[n + 4], b.f[n + 5])
 		p.giro = lerp_angle(a.f[n + 6], b.f[n + 6], k)
 		p.inclinacion = lerpf(a.f[n + 7], b.f[n + 7], k)
+		p.rumbo = lerp_angle(a.f[n + 20], b.f[n + 20], k)
 	var c := partida.peleadores.size() * POR_PELEADOR
 	var qa := Quaternion(a.f[c + 3], a.f[c + 4], a.f[c + 5], a.f[c + 6]).normalized()
 	var qb := Quaternion(b.f[c + 3], b.f[c + 4], b.f[c + 5], b.f[c + 6]).normalized()

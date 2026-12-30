@@ -65,6 +65,16 @@ func _servidor() -> void:
 		await espera(0.05)
 		limite -= 0.05
 	revisar(ana.bajas == 1, "Ana elimina a Beto")
+	await espera(2.8)
+	ana.aparecer(Vector3(1.5, 0.1, 11))
+	beto.aparecer(Vector3(1.5, 0.1, 5))
+	beto.proteccion = 0.0
+	limite = 6.0
+	while ana.estado != Peleador.E.AGARRE and limite > 0.0:
+		await espera(0.02)
+		limite -= 0.02
+	revisar(ana.estado == Peleador.E.AGARRE and beto.estado == Peleador.E.AGARRADO, "Ana tacklea a Beto")
+	await espera(1.5)
 	m.auto.global_position = ana.global_position + Vector3(2.5, 0.5, 0)
 	limite = 12.0
 	var manejo := false
@@ -119,7 +129,7 @@ func _cliente() -> void:
 		var dif := yo.global_position.distance_to(Vector3(real[b], real[b + 1], real[b + 2]))
 		revisar(dif < 0.1, "posición igual a la del servidor (diferencia %.3f m)" % dif)
 		revisar(correccion < 0.6, "correcciones chicas al moverse (máxima %.3f m)" % correccion)
-		yo.elegir_arma(2)
+		yo.elegir_slot(3)
 		yo.apuntar = true
 		limite = 6.0
 		while yo.bajas == 0 and limite > 0.0:
@@ -132,6 +142,27 @@ func _cliente() -> void:
 		revisar(m.sonidos.veces.has("kill"), "escucha su kill")
 		await espera(2.6)
 		revisar(otro.vivo(), "ve reaparecer a Beto")
+		# Tackle a Beto: el servidor decide el choque y los dos lados lo ven
+		revisar(await _pegado(yo, otro), "se acerca corriendo a Beto")
+		yo.elegir_slot(1)
+		yo.apuntar = false
+		yo.correr = true
+		yo.mover = Vector2(0, 1)
+		await espera(0.35)
+		yo.rodar = true
+		limite = 1.2
+		while yo.estado != Peleador.E.AGARRE and limite > 0.0:
+			await physics_frame
+			limite -= 1.0 / 60.0
+		yo.mover = Vector2.ZERO
+		yo.correr = false
+		revisar(yo.estado == Peleador.E.AGARRE, "su tackle agarra a Beto")
+		await espera(0.4)
+		revisar(otro.estado == Peleador.E.AGARRADO, "ve a Beto agarrado")
+		await espera(1.6)
+		revisar(yo.estado == Peleador.E.NORMAL, "se levanta")
+		m.red.ultimo_error = 0.0
+		await espera(0.5)
 		yo.pide_auto = true
 		await espera(0.5)
 		revisar(yo.auto != null, "sube al auto")
@@ -156,8 +187,31 @@ func _cliente() -> void:
 		revisar(m.sonidos.veces.has("pistola") and m.sonidos.veces.has("dano"), "escucha los disparos de Ana y su propio daño")
 		await espera(2.6)
 		revisar(yo.vivo() and yo.visible and yo.vida == 100, "reaparece")
+		limite = 8.0
+		while yo.estado != Peleador.E.AGARRADO and limite > 0.0:
+			await espera(0.02)
+			limite -= 0.02
+		revisar(yo.estado == Peleador.E.AGARRADO, "siente el tackle de Ana")
+		revisar(yo.vida < 100 and yo.slots[3] < 0, "el tackle lastima y desarma (vida %d)" % yo.vida)
+		limite = 3.0
+		while yo.slots[3] < 0 and yo.estado != Peleador.E.NORMAL and limite > 0.0:
+			await espera(0.02)
+			limite -= 0.02
+		revisar(not m.objetos.lista.is_empty(), "ve los objetos del piso (%d)" % m.objetos.lista.size())
 	m.red.salir()
 	revisar(m.red.modo == Red.Modo.LOCAL and m.local == m.peleadores[0], "vuelve al juego local")
+
+# Espera a que el servidor los ponga cerca y enfrentados.
+func _pegado(yo: Peleador, otro: Peleador) -> bool:
+	var limite := 6.0
+	while limite > 0.0:
+		if absf(yo.global_position.distance_to(otro.global_position) - 6.0) < 0.4:
+			await espera(0.3)
+			yo.giro = 0.0
+			return true
+		await espera(0.02)
+		limite -= 0.02
+	return false
 
 func _estan() -> bool:
 	var n := []

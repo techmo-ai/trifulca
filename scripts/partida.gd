@@ -3,7 +3,10 @@ extends Node3D
 # Reglas: todos contra todos, 4 peleadores, 5 minutos o 20 kills.
 const META_BAJAS := 20
 const DURACION := 300.0
-const DATOS := [["Vos", Color(0.2, 0.55, 0.85)], ["Chispa", Color(0.88, 0.45, 0.15)], ["Tuerca", Color(0.35, 0.65, 0.3)], ["Mora", Color(0.6, 0.3, 0.65)]]
+const DATOS := [["Vos", "BR"], ["Chispa", "B"], ["Tuerca", "BT"], ["Mora", "BM"]]
+const OPCIONES := "user://opciones.cfg"
+var cantidad_bots := 3
+var dificultad := 0
 var peleadores: Array[Peleador] = []
 var local: Peleador
 var jugador: Jugador
@@ -14,12 +17,14 @@ var hud: Hud
 var prueba: Prueba
 var red: Red
 var sonidos: Sonidos
+var objetos: Objetos
 var tiempo := DURACION
 var terminada := false
 var _reinicio := 0.0
 var _bots: Array[Bot] = []
 
 func _ready() -> void:
+	_leer_opciones()
 	add_child(Mapa.new())
 	efectos = Efectos.new()
 	add_child(efectos)
@@ -32,11 +37,14 @@ func _ready() -> void:
 	red.name = "Red" # mismo nombre en todas las PCs para que se encuentren los mensajes
 	red.partida = self
 	add_child(red)
+	objetos = Objetos.new()
+	objetos.partida = self
+	add_child(objetos)
 	for d in DATOS:
 		var p := Peleador.new()
 		p.partida = self
 		p.nombre = d[0]
-		p.color = d[1]
+		p.estilo = d[1]
 		add_child(p)
 		peleadores.append(p)
 		var b := Bot.new()
@@ -55,6 +63,7 @@ func _ready() -> void:
 	hud.partida = self
 	add_child(hud)
 	add_child(prueba)
+	repartir()
 	reiniciar()
 	pausar_bots(true)
 	if "--servidor" in OS.get_cmdline_user_args():
@@ -80,10 +89,108 @@ func elegir_local(i: int) -> void:
 	local = peleadores[i]
 	jugador.p = local
 
-func usar_auto(p: Peleador) -> void:
+# --- Opciones ---
+
+func _leer_opciones() -> void:
+	var c := ConfigFile.new()
+	if c.load(OPCIONES) == OK:
+		cantidad_bots = clampi(int(c.get_value("juego", "bots", 3)), 0, 3)
+		dificultad = clampi(int(c.get_value("juego", "dificultad", 0)), 0, 2)
+		Modelo.poner_borde(bool(c.get_value("juego", "borde", true)))
+
+func guardar_opciones() -> void:
+	var c := ConfigFile.new()
+	c.set_value("juego", "bots", cantidad_bots)
+	c.set_value("juego", "dificultad", dificultad)
+	c.set_value("juego", "borde", Modelo.borde_activo)
+	c.save(OPCIONES)
+
+# Los lugares sin una persona los ocupa un bot, hasta la cantidad elegida.
+func repartir() -> void:
+	if red.es_cliente():
+		return
+	var quedan := 4 if prueba.activa else cantidad_bots
+	for i in peleadores.size():
+		var si := red.es_humano(i)
+		if not si and quedan > 0:
+			quedan -= 1
+			si = true
+		if peleadores[i].activo != si:
+			peleadores[i].poner_activo(si)
+
+# --- Combate ---
+
+func atacantes(o: Peleador, menos: Bot) -> int:
+	var n := 0
+	for b in _bots:
+		if b != menos and b.is_physics_processing() and b.atacando == o:
+			n += 1
+	return n
+
+func es_persona(p: Peleador) -> bool:
+	return not prueba.activa and red.es_humano(peleadores.find(p))
+
+func factor_dano(autor: Peleador, victima: Peleador) -> float:
+	if not es_persona(autor) and es_persona(victima):
+		return Bot.NIVELES[dificultad].dano
+	return 1.0
+
+func sonar(nombre: String, pos: Vector3) -> void:
+	sonidos.en(nombre, pos)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.sonar.rpc(nombre, pos)
+
+func golpe(pos: Vector3, fuerte: bool) -> void:
+	ver_golpe(pos, fuerte)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.golpe.rpc(pos, fuerte)
+
+func ver_golpe(pos: Vector3, fuerte: bool) -> void:
+	efectos.golpazo(pos, fuerte)
+	sonidos.en("golpe", pos)
+	jugador.sacudir(pos, 0.5 if fuerte else 0.2, 5.0)
+
+func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
+	ver_explosion(pos)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.explosion.rpc(pos)
+	for p in peleadores:
+		if not p.vivo():
+			continue
+		var d := p.pecho() - pos
+		var k := 1.0 - d.length() / radio
+		if k <= 0.0:
+			continue
+		var lanza := Vector3(d.x, 0, d.z).normalized() * (4.0 + 8.0 * k) + Vector3.UP * (3.0 + 5.0 * k)
+		if p.danar(ceili(dano * k), lanza, autor, "explosion") and p.vivo() and p.auto == null:
+			if k > 0.35:
+				p.soltar_arma(lanza)
+			p.imponer(Peleador.E.CAIDO, lanza)
+
+func ver_explosion(pos: Vector3) -> void:
+	efectos.explosion(pos)
+	sonidos.en("explosion", pos)
+	jugador.sacudir(pos, 1.0, 25.0)
+
+# Le muestra a la víctima de dónde vino el golpe.
+func dolor(victima: Peleador, autor: Peleador) -> void:
+	var desde := autor.global_position if autor else victima.global_position
+	if victima == local and not red.dedicado:
+		hud.dolor(desde)
+	else:
+		red.avisar_dolor(peleadores.find(victima), desde)
+
+# E: baja del auto, cambia de arma o sube al auto.
+func usar(p: Peleador) -> void:
 	if p.auto:
 		p.auto.bajar()
-	elif p.vivo() and auto.conductor == null and auto.global_position.distance_to(p.global_position) < 4.0:
+		return
+	if not p.vivo():
+		return
+	var o := objetos.para_agarrar(p)
+	if o:
+		objetos.agarrar(p, o, true)
+	elif auto.sano() and auto.conductor == null and auto.global_position.distance_to(p.global_position) < 4.0:
 		auto.subir(p)
 
 func avisar(texto: String, segundos: float) -> void:
@@ -104,9 +211,8 @@ func reiniciar() -> void:
 	terminada = false
 	if auto.conductor:
 		auto.bajar()
-	auto.global_position = Vector3(12, 0.3, 14)
-	auto.rapidez = 0.0
-	auto.rumbo = 0.0
+	auto.reponer()
+	objetos.reiniciar()
 	for i in peleadores.size():
 		peleadores[i].bajas = 0
 		peleadores[i].muertes = 0
@@ -121,7 +227,7 @@ func mejor_aparicion(quien: Peleador) -> Vector3:
 	for punto in Mapa.APARICIONES:
 		var cerca := INF
 		for o in peleadores:
-			if o != quien and o.vivo():
+			if o != quien and o.vivo() and o.visible:
 				cerca = minf(cerca, punto.distance_to(o.global_position))
 		if cerca > record:
 			record = cerca
@@ -160,6 +266,8 @@ func _process(delta: float) -> void:
 			_terminar()
 
 func _empezar_prueba() -> void:
+	prueba.activa = true
+	repartir()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.cerrar_panel()
 	pausar_bots(false)

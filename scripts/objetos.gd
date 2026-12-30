@@ -1,0 +1,169 @@
+class_name Objetos
+extends Node3D
+# Armas y botiquines en el piso. El servidor manda la lista cuando cambia.
+const BOTIQUIN := 100
+const VUELVE := 12.0
+const DURA_SUELTO := 20.0
+const MAX := 24
+var partida: Partida
+var lista: Array[Dictionary] = [] # id, tipo, pos, desde, balas, reserva, lugar, t
+var _vistas := {} # id -> nodo
+var _espera := {} # lugar del mapa -> segundos para volver
+var _id := 0
+
+static func nombre(tipo: int) -> String:
+	return "Botiquín" if tipo == BOTIQUIN else str(Armas.LISTA[tipo].nombre)
+
+func reiniciar() -> void:
+	lista.clear()
+	_espera.clear()
+	for i in Mapa.OBJETOS.size():
+		_poner_del_mapa(i)
+	cambio()
+
+func _poner_del_mapa(i: int) -> void:
+	var tipo: int = Mapa.OBJETOS[i][0]
+	var a: Dictionary = {} if tipo == BOTIQUIN else Armas.LISTA[tipo]
+	_agregar(tipo, Mapa.OBJETOS[i][1], Mapa.OBJETOS[i][1], a.get("cargador", 0), a.get("reserva", 0), i)
+
+func _agregar(tipo: int, pos: Vector3, desde: Vector3, cargadas: int, reserva: int, lugar: int) -> void:
+	_id += 1
+	lista.append({"id": _id, "tipo": tipo, "pos": pos, "desde": desde, "balas": cargadas, "reserva": reserva, "lugar": lugar, "t": 0.0})
+	if lista.size() > MAX: # se va el suelto más viejo
+		for o in lista:
+			if o.lugar < 0:
+				lista.erase(o)
+				break
+
+func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3) -> void:
+	hacia.y = 0
+	var espacio := get_world_3d().direct_space_state
+	var desde := pos + Vector3.UP * 1.1
+	var fin := desde + hacia.normalized().rotated(Vector3.UP, randf_range(-0.7, 0.7)) * randf_range(1.4, 2.4)
+	var r := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(desde, fin, 1))
+	if r:
+		fin = desde.lerp(r.position, 0.7)
+	r = espacio.intersect_ray(PhysicsRayQueryParameters3D.create(fin, fin + Vector3.DOWN * 20.0, 1))
+	if r.is_empty():
+		return
+	_agregar(tipo, r.position, desde, cargadas, reserva, -1)
+	cambio()
+
+func _quitar(o: Dictionary) -> void:
+	if o.lugar >= 0:
+		_espera[o.lugar] = VUELVE
+	lista.erase(o)
+	cambio()
+
+# Arma del piso que puede agarrar con E: una distinta de la que ya lleva en ese slot.
+func para_agarrar(p: Peleador) -> Dictionary:
+	var radio := 2.0
+	var mejor := {}
+	for o in lista:
+		var d: float = p.global_position.distance_to(o.pos)
+		if d < radio and o.tipo != BOTIQUIN and p.slots[Armas.LISTA[o.tipo].slot] != o.tipo:
+			radio = d
+			mejor = o
+	return mejor
+
+# E: cambia el arma de ese slot por la del piso.
+func agarrar(p: Peleador, o: Dictionary, a_la_mano := false) -> void:
+	var s: int = Armas.LISTA[o.tipo].slot
+	var tenia := p.slots[s]
+	if tenia >= 0:
+		soltar(tenia, p.balas[tenia], p.reservas[tenia], p.global_position, Basis(Vector3.UP, p.giro) * Vector3.BACK)
+	p.recibir_arma(o.tipo, o.balas, o.reserva, a_la_mano)
+	partida.sonar("recarga", p.global_position)
+	_quitar(o)
+
+func _physics_process(delta: float) -> void:
+	if partida.red.es_cliente():
+		return
+	for i in _espera.keys():
+		_espera[i] -= delta
+		if _espera[i] <= 0.0:
+			_espera.erase(i)
+			_poner_del_mapa(i)
+			cambio()
+	for o in lista.duplicate():
+		o.t += delta
+		if o.lugar < 0 and o.t > DURA_SUELTO:
+			_quitar(o)
+			continue
+		if o.t < 0.6:
+			continue
+		for p in partida.peleadores:
+			if p.vivo() and p.auto == null and p.estado == Peleador.E.NORMAL and p.global_position.distance_to(o.pos) < 1.2 and _pasar(p, o):
+				break
+
+# Al pasar por encima: cura, completa balas o llena un slot vacío.
+func _pasar(p: Peleador, o: Dictionary) -> bool:
+	if o.tipo == BOTIQUIN:
+		if p.vida >= Peleador.VIDA_MAX:
+			return false
+		p.vida = mini(Peleador.VIDA_MAX, p.vida + 50)
+		partida.sonar("recarga", p.global_position)
+		_quitar(o)
+		return true
+	var a := Armas.LISTA[o.tipo]
+	if p.slots[a.slot] < 0:
+		agarrar(p, o)
+		return true
+	if p.slots[a.slot] == o.tipo and not a.melee and p.reservas[o.tipo] < a.reserva and o.balas + o.reserva > 0:
+		p.reservas[o.tipo] = mini(a.reserva, p.reservas[o.tipo] + o.balas + o.reserva)
+		partida.sonar("recarga", p.global_position)
+		_quitar(o)
+		return true
+	return false
+
+# --- Red y dibujo ---
+
+func cambio() -> void:
+	_dibujar()
+	if partida.red.modo == Red.Modo.SERVIDOR:
+		partida.red.objetos.rpc(empaquetar())
+
+func empaquetar() -> PackedFloat32Array:
+	var f := PackedFloat32Array()
+	for o in lista:
+		f.append_array([o.id, o.tipo, o.pos.x, o.pos.y, o.pos.z, o.desde.x, o.desde.y, o.desde.z])
+	return f
+
+func desempaquetar(f: PackedFloat32Array) -> void:
+	lista.clear()
+	for i in range(0, f.size() - 7, 8):
+		var tipo := int(f[i + 1])
+		if tipo == BOTIQUIN or (tipo > 0 and tipo < Armas.LISTA.size()):
+			lista.append({"id": int(f[i]), "tipo": tipo, "pos": Vector3(f[i + 2], f[i + 3], f[i + 4]), "desde": Vector3(f[i + 5], f[i + 6], f[i + 7]), "t": 0.0, "lugar": 0, "balas": 0, "reserva": 0})
+	_dibujar()
+
+func _dibujar() -> void:
+	var quedan := {}
+	for o in lista:
+		quedan[o.id] = true
+		if not _vistas.has(o.id):
+			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else Armas.LISTA[o.tipo].modelo)
+			n.scale = Vector3.ONE * 1.25
+			n.position = o.pos + Vector3.UP * 0.6
+			n.set_meta("desde", o.desde)
+			n.set_meta("pos", o.pos)
+			n.set_meta("t", 0.0 if o.desde != o.pos else 1.0)
+			add_child(n)
+			_vistas[o.id] = n
+	for id in _vistas.keys():
+		if not quedan.has(id):
+			_vistas[id].queue_free()
+			_vistas.erase(id)
+
+func _process(delta: float) -> void:
+	for n: Node3D in _vistas.values():
+		var t: float = n.get_meta("t") + delta * 2.0
+		n.set_meta("t", t)
+		var pos: Vector3 = n.get_meta("pos")
+		if t < 1.0:
+			var desde: Vector3 = n.get_meta("desde")
+			n.position = desde.lerp(pos + Vector3.UP * 0.6, t) + Vector3.UP * 4.0 * t * (1.0 - t) * 0.9
+			n.rotation = Vector3(t * 14.0, t * 5.0, 0)
+		else:
+			n.position = pos + Vector3.UP * (0.6 + 0.08 * sin(t * 2.0))
+			n.rotation = Vector3(0, t, 0)
