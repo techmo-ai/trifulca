@@ -5,7 +5,7 @@
 2. Cada tarea va en su propia rama: `nombre/tarea`, por ejemplo `ana/moto`. Nunca se sube directo a `main`.
 3. Cambios chicos: una tarea por pull request.
 4. El pull request dice, en español simple: qué cambió, por qué, cómo probarlo y quién lo pidió.
-5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
+5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd` y `godot --headless --path . -s tests/red.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
 6. Otra persona lo prueba y lo aprueba antes de unirlo.
 7. Al unirlo a `main`, GitHub prueba el juego y publica solo el ejecutable en Releases, "Última versión".
 8. Con una rama abierta más de un día, traer `main` a la rama para no quedar desactualizado.
@@ -26,6 +26,7 @@
 ## Dónde está cada cosa
 | Archivo en `scripts/` | Qué contiene |
 |---|---|
+| `arranque.gd` | Actualización automática al abrir |
 | `armas.gd` | Daño, cadencia y alcance |
 | `peleador.gd` | Movimiento, vida y ataques |
 | `jugador.gd` | Teclado, mouse y cámara |
@@ -34,7 +35,13 @@
 | `mapa.gd` | Mapa y puntos de aparición |
 | `partida.gd` | Reglas, kills y rondas |
 | `hud.gd` | Textos en pantalla |
+| `red.gd` | Online: servidor, clientes y predicción |
 | `efectos.gd` | Trazas e impactos |
 | `prueba.gd` | Prueba de rendimiento |
 
-`peleador.gd` no lee el teclado: recibe órdenes. Mantenerlo así, porque el online va a usar lo mismo.
+`peleador.gd` no lee el teclado: recibe órdenes. Mantenerlo así, porque el online usa lo mismo.
+
+## Online
+- El servidor decide vida, kills, auto y posiciones. El cliente nunca aplica daño.
+- Lo que cambia el movimiento va en `Peleador.paso`, para que servidor y cliente calculen lo mismo.
+- Si cambia el formato de los mensajes, subir `PROTOCOLO` en `red.gd`.

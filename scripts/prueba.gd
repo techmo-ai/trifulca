@@ -41,12 +41,16 @@ func _process(delta: float) -> void:
 	if _t >= duracion + PREPARACION:
 		_terminar()
 
-func _terminar() -> void:
+func cancelar() -> void:
 	activa = false
 	partida.auto.acelerar = 0.0
 	partida.auto.doblar = 0.0
-	partida._pausar_bots(true)
+	partida.pausar_bots(true)
+	partida.reiniciar()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+
+func _terminar() -> void:
+	cancelar()
 	var orden := _cuadros.duplicate()
 	orden.sort()
 	var suma := 0.0
@@ -67,5 +71,4 @@ func _terminar() -> void:
 	var archivo := FileAccess.open("user://resultado.txt", FileAccess.WRITE)
 	if archivo:
 		archivo.store_string(texto)
-	partida.reiniciar()
 	partida.hud.resultado(texto + "\n\nSácale una foto a esto.  Enter: cerrar")

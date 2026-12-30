@@ -1,0 +1,419 @@
+class_name Red
+extends Node
+# Online: el servidor simula todo; los clientes mandan órdenes y reciben fotos del estado.
+# - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
+# - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
+# Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
+const PROTOCOLO := 1
+const PUERTO := 7777
+const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
+const POR_PELEADOR := 16
+const POR_AUTO := 10
+const TIRON := 2.5 # error en metros a partir del cual se corrige de golpe
+enum Modo { LOCAL, SERVIDOR, CLIENTE }
+
+var partida: Partida
+var modo := Modo.LOCAL
+var dedicado := false
+var latencia := 0
+var ultimo_error := 0.0
+var _nombre := ""
+# Servidor
+var _lugar_de := {} # id de red -> número de peleador
+var _datos := {} # id de red -> Dictionary con cola, crédito y contadores
+var _tic := 0
+# Cliente
+var _yo := -1
+var _seq := 0
+var _historia := {} # número de orden -> posición predicha
+var _saltos := 0
+var _rodadas := 0
+var _recargas := 0
+var _autos := 0
+var _fotos: Array[Dictionary] = []
+var _reloj := 0.0
+var _espera_conexion := 0.0
+
+func _ready() -> void:
+	process_physics_priority = -10 # antes que los peleadores
+	multiplayer.peer_disconnected.connect(_se_fue)
+	multiplayer.connected_to_server.connect(func(): saludar.rpc_id(1, PROTOCOLO, _nombre))
+	multiplayer.connection_failed.connect(func(): salir("No se pudo conectar. Revisa la dirección y que el servidor esté abierto."))
+	multiplayer.server_disconnected.connect(func(): salir("Se cortó la conexión con el servidor."))
+
+func es_cliente() -> bool:
+	return modo == Modo.CLIENTE
+
+func en_linea() -> bool:
+	return modo != Modo.LOCAL
+
+func es_humano(i: int) -> bool:
+	match modo:
+		Modo.LOCAL: return i == 0
+		Modo.SERVIDOR: return (i == 0 and not dedicado) or _lugar_de.values().has(i)
+	return true # en el cliente ningún bot piensa
+
+func limpiar_nombre(n: String) -> String:
+	n = n.strip_edges().strip_escapes().left(12)
+	return n if n else "Jugador"
+
+# --- Abrir, unirse y salir ---
+
+func crear(nombre: String, solo_servidor := false, puerto := PUERTO) -> String:
+	salir()
+	var par := ENetMultiplayerPeer.new()
+	if par.create_server(puerto, 8) != OK:
+		return "No se pudo abrir el puerto UDP %d. ¿Ya hay otro servidor abierto?" % puerto
+	multiplayer.multiplayer_peer = par
+	modo = Modo.SERVIDOR
+	dedicado = solo_servidor
+	partida.jugador.set_physics_process(not dedicado)
+	partida.nombres_iniciales()
+	if not dedicado:
+		partida.local.nombre = limpiar_nombre(nombre)
+	partida.reiniciar()
+	partida.pausar_bots(false)
+	return ""
+
+func unirse(direccion: String, nombre: String, puerto := PUERTO) -> String:
+	salir()
+	var par := ENetMultiplayerPeer.new()
+	if direccion.strip_edges() == "" or par.create_client(direccion.strip_edges(), puerto) != OK:
+		return "Dirección no válida."
+	_nombre = limpiar_nombre(nombre)
+	multiplayer.multiplayer_peer = par
+	_espera_conexion = 8.0
+	return ""
+
+func salir(motivo := "") -> void:
+	var estaba := en_linea()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	modo = Modo.LOCAL
+	dedicado = false
+	_espera_conexion = 0.0
+	_lugar_de.clear()
+	_datos.clear()
+	_yo = -1
+	_historia.clear()
+	_fotos.clear()
+	if estaba:
+		for p in partida.peleadores:
+			p.auto = null
+			p.externo = false
+		partida.auto.conductor = null
+		partida.auto.set_physics_process(true)
+		partida.jugador.set_physics_process(true)
+		partida.nombres_iniciales()
+		partida.elegir_local(0)
+		partida.reiniciar()
+		partida.pausar_bots(true)
+	if motivo:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		partida.hud.abrir_menu(motivo)
+
+# --- Entrada de jugadores ---
+
+@rpc("any_peer", "reliable")
+func saludar(protocolo: int, nombre: String) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if modo != Modo.SERVIDOR or _lugar_de.has(id):
+		return
+	var lugar := -1
+	for i in partida.peleadores.size():
+		if not es_humano(i):
+			lugar = i
+			break
+	if protocolo != PROTOCOLO:
+		_rechazar(id, "Tu versión del juego es distinta a la del servidor. Descarguen los dos la última.")
+		return
+	if lugar < 0:
+		_rechazar(id, "La partida está llena.")
+		return
+	_lugar_de[id] = lugar
+	_datos[id] = {"cola": [], "credito": 4.0, "seq": 0, "saltos": 0, "rodadas": 0, "recargas": 0, "autos": 0}
+	var p := partida.peleadores[lugar]
+	if p.auto:
+		p.auto.bajar()
+	p.nombre = limpiar_nombre(nombre)
+	p.externo = true
+	p.bajas = 0
+	p.soltar_ordenes()
+	p.aparecer(partida.mejor_aparicion(p))
+	partida.pausar_bots(false)
+	bienvenida.rpc_id(id, lugar)
+	_mandar_nombres()
+	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
+	print("Entró %s (lugar %d)" % [p.nombre, lugar])
+
+func _rechazar(id: int, motivo: String) -> void:
+	rechazo.rpc_id(id, motivo)
+	await get_tree().create_timer(1.0).timeout
+	if modo == Modo.SERVIDOR and multiplayer.get_peers().has(id):
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+func _se_fue(id: int) -> void:
+	if modo != Modo.SERVIDOR or not _lugar_de.has(id):
+		return
+	var i: int = _lugar_de[id]
+	_lugar_de.erase(id)
+	_datos.erase(id)
+	var p := partida.peleadores[i]
+	partida.avisar("%s salió de la partida" % p.nombre, 3.0)
+	print("Salió %s" % p.nombre)
+	if p.auto:
+		p.auto.bajar()
+	p.externo = false
+	p.soltar_ordenes()
+	p.nombre = Partida.DATOS[i][0] if i > 0 else "Rulo"
+	partida.pausar_bots(false)
+	_mandar_nombres()
+
+func _mandar_nombres() -> void:
+	var lista := PackedStringArray()
+	for p in partida.peleadores:
+		lista.append(p.nombre)
+	nombres.rpc(lista)
+
+@rpc("authority", "reliable")
+func rechazo(motivo: String) -> void:
+	salir.call_deferred(motivo)
+
+@rpc("authority", "reliable")
+func bienvenida(lugar: int) -> void:
+	modo = Modo.CLIENTE
+	_espera_conexion = 0.0
+	_yo = lugar
+	_seq = 0
+	_saltos = 0
+	_rodadas = 0
+	_recargas = 0
+	_autos = 0
+	partida.pausar_bots(true)
+	if partida.auto.conductor:
+		partida.auto.bajar()
+	partida.auto.set_physics_process(false)
+	for i in partida.peleadores.size():
+		partida.peleadores[i].externo = i != lugar
+	partida.elegir_local(lugar)
+	partida.jugar()
+
+@rpc("authority", "reliable")
+func nombres(lista: PackedStringArray) -> void:
+	for i in mini(lista.size(), partida.peleadores.size()):
+		partida.peleadores[i].nombre = lista[i]
+
+@rpc("authority", "reliable")
+func aviso(texto: String, segundos: float) -> void:
+	partida.hud.aviso(texto, segundos)
+
+@rpc("authority", "reliable")
+func baja(autor: int, victima: int) -> void:
+	partida.hud.baja(partida.peleadores[autor].nombre if autor >= 0 else "", partida.peleadores[victima].nombre)
+
+# --- Efectos: el que ataca ya los vio en su pantalla ---
+
+func difundir_ataque(p: Peleador, desde: Vector3, hasta: Vector3, melee: bool) -> void:
+	if modo != Modo.SERVIDOR:
+		return
+	var i := partida.peleadores.find(p)
+	for id in _lugar_de:
+		if _lugar_de[id] != i:
+			ataque.rpc_id(id, i, desde, hasta, melee)
+
+@rpc("authority", "unreliable")
+func ataque(i: int, desde: Vector3, hasta: Vector3, melee: bool) -> void:
+	if melee:
+		partida.peleadores[i].animar_golpe()
+	else:
+		partida.efectos.disparo(desde, hasta)
+
+# --- Órdenes: cliente -> servidor, una por tic de física ---
+
+@rpc("any_peer", "unreliable_ordered")
+func orden(seq: int, n: PackedFloat32Array, botones: int, contadores: PackedByteArray) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if modo != Modo.SERVIDOR or not _datos.has(id) or n.size() != 7 or contadores.size() != 4:
+		return
+	for v in n:
+		if not is_finite(v) or absf(v) > 10000.0:
+			return
+	var cola: Array = _datos[id].cola
+	var ultima: int = cola.back().seq if cola else _datos[id].seq
+	if seq <= ultima:
+		return
+	cola.append({"seq": seq, "n": n, "botones": botones, "contadores": contadores})
+	if cola.size() > 12:
+		cola.pop_front()
+
+func _aplicar(p: Peleador, d: Dictionary, o: Dictionary) -> void:
+	var n: PackedFloat32Array = o.n
+	p.mover = Vector2(n[0], n[1]).limit_length(1.5)
+	p.giro = n[2]
+	p.inclinacion = clampf(n[3], -1.3, 1.3)
+	p.punto_mira = Vector3(n[4], n[5], n[6])
+	p.correr = o.botones & 1
+	p.atacar = o.botones & 2 and not partida.terminada
+	p.apuntar = o.botones & 4
+	p.freno = o.botones & 8
+	p.elegir_arma((o.botones >> 4) & 7)
+	# Contadores en lugar de "apretó la tecla": si se pierde un paquete, el siguiente lo trae igual.
+	var c: PackedByteArray = o.contadores
+	p.saltar = c[0] != d.saltos
+	p.rodar = c[1] != d.rodadas
+	p.pide_recargar = c[2] != d.recargas
+	p.pide_auto = c[3] != d.autos
+	d.saltos = c[0]
+	d.rodadas = c[1]
+	d.recargas = c[2]
+	d.autos = c[3]
+	d.seq = o.seq
+
+func _physics_process(delta: float) -> void:
+	if _espera_conexion > 0.0:
+		_espera_conexion -= delta
+		if _espera_conexion <= 0.0:
+			salir("El servidor no respondió. Revisa la dirección, el puerto y el firewall.")
+			return
+	if modo == Modo.SERVIDOR:
+		_tic += 1
+		if _tic % 2 == 0:
+			_mandar_foto()
+		for id in _datos:
+			var d: Dictionary = _datos[id]
+			var p := partida.peleadores[_lugar_de[id]]
+			# El crédito impide moverse más rápido mandando órdenes de más.
+			d.credito = minf(d.credito + 1.0, 8.0)
+			var pasos := 2 if d.cola.size() > 3 else 1
+			while pasos > 0 and d.credito >= 1.0 and d.cola:
+				_aplicar(p, d, d.cola.pop_front())
+				p.paso(delta)
+				d.credito -= 1.0
+				pasos -= 1
+	elif modo == Modo.CLIENTE:
+		_mandar_orden()
+
+func _mandar_orden() -> void:
+	var p := partida.local
+	_historia[_seq] = p.global_position
+	_historia.erase(_seq - 120)
+	_seq += 1
+	_saltos = (_saltos + int(p.saltar)) % 256
+	_rodadas = (_rodadas + int(p.rodar)) % 256
+	_recargas = (_recargas + int(p.pide_recargar)) % 256
+	_autos = (_autos + int(p.pide_auto)) % 256
+	p.pide_auto = false # subir y bajar lo decide el servidor
+	var m := p.punto_mira
+	var botones := int(p.correr) | int(p.atacar) << 1 | int(p.apuntar) << 2 | int(p.freno) << 3 | p.arma << 4
+	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos]))
+
+# --- Fotos del estado: servidor -> clientes, 30 por segundo ---
+
+func _mandar_foto() -> void:
+	if _lugar_de.is_empty():
+		return
+	var f := PackedFloat32Array()
+	for p in partida.peleadores:
+		var x := p.global_position
+		var v := p.velocity
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.rodando, p.proteccion, p.recargando, p.balas[p.arma], p.reaparece])
+	var a := partida.auto
+	var x := a.global_position
+	var q := a.global_basis.get_rotation_quaternion()
+	f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor)])
+	f.append_array([partida.tiempo, float(partida.terminada)])
+	var t := _tic / float(Engine.physics_ticks_per_second)
+	for id in _lugar_de:
+		foto.rpc_id(id, t, _datos[id].seq, f)
+
+@rpc("authority", "unreliable_ordered")
+func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
+	if modo != Modo.CLIENTE or f.size() != POR_PELEADOR * partida.peleadores.size() + POR_AUTO + 2:
+		return
+	if absf(_reloj - t) > 0.25:
+		_reloj = t
+	else:
+		_reloj += (t - _reloj) * 0.1
+	_fotos.append({"t": t, "f": f})
+	if _fotos.size() > 20:
+		_fotos.pop_front()
+	partida.tiempo = f[-2]
+	partida.terminada = f[-1] > 0.5
+	latencia = roundi(multiplayer.multiplayer_peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	var conductor := int(f[POR_PELEADOR * partida.peleadores.size() + 9])
+	partida.auto.conductor = partida.peleadores[conductor] if conductor >= 0 else null
+	for i in partida.peleadores.size():
+		_aplicar_estado(i, f, visto, conductor == i)
+
+func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) -> void:
+	var p := partida.peleadores[i]
+	var b := i * POR_PELEADOR
+	var pos := Vector3(f[b], f[b + 1], f[b + 2])
+	var volvio := not p.vivo() and f[b + 8] > 0.0
+	var bajo := p.auto != null and not maneja
+	p.vida = int(f[b + 8])
+	p.bajas = int(f[b + 10])
+	p.proteccion = f[b + 12]
+	p.reaparece = f[b + 15]
+	p.auto = partida.auto if maneja else null
+	var activo := p.vivo() and not maneja
+	if p.visible != activo:
+		p.activar(activo)
+	if i != _yo:
+		p.elegir_arma(int(f[b + 9]))
+		p.rodando = f[b + 11]
+		p.recargando = f[b + 13]
+		return
+	if volvio or bajo or not activo:
+		p.global_position = pos
+		p.velocity = Vector3(f[b + 3], f[b + 4], f[b + 5])
+		_historia.clear()
+		if volvio:
+			p.rodando = 0.0
+			p.recargando = 0.0
+			p.llenar_balas()
+		return
+	# Munición: manda el servidor, pero solo cuando no se está disparando, para que no titile.
+	if p.arma == int(f[b + 9]) and p.espera_ataque < -0.4 and p.recargando <= 0.0 and f[b + 13] <= 0.0:
+		p.balas[p.arma] = int(f[b + 14])
+	if not _historia.has(visto):
+		return
+	var error: Vector3 = pos - _historia[visto]
+	ultimo_error = error.length()
+	if ultimo_error < 0.02:
+		return
+	var ajuste := error if error.length() > TIRON else error * 0.25
+	p.global_position += ajuste
+	for s in _historia:
+		_historia[s] += ajuste
+
+func _process(delta: float) -> void:
+	if modo != Modo.CLIENTE or _fotos.is_empty():
+		return
+	_reloj += delta
+	var t := _reloj - RETRASO
+	while _fotos.size() > 2 and _fotos[1].t <= t:
+		_fotos.pop_front()
+	var a: Dictionary = _fotos[0]
+	var b: Dictionary = _fotos[mini(1, _fotos.size() - 1)]
+	var k := clampf((t - a.t) / maxf(0.001, b.t - a.t), 0.0, 1.0)
+	for i in partida.peleadores.size():
+		if i == _yo:
+			continue
+		var n := i * POR_PELEADOR
+		var p := partida.peleadores[i]
+		p.global_position = _mezclar(a.f, b.f, n, k)
+		p.velocity = Vector3(b.f[n + 3], b.f[n + 4], b.f[n + 5])
+		p.giro = lerp_angle(a.f[n + 6], b.f[n + 6], k)
+		p.inclinacion = lerpf(a.f[n + 7], b.f[n + 7], k)
+	var c := partida.peleadores.size() * POR_PELEADOR
+	var qa := Quaternion(a.f[c + 3], a.f[c + 4], a.f[c + 5], a.f[c + 6]).normalized()
+	var qb := Quaternion(b.f[c + 3], b.f[c + 4], b.f[c + 5], b.f[c + 6]).normalized()
+	partida.auto.global_transform = Transform3D(Basis(qa.slerp(qb, k)), _mezclar(a.f, b.f, c, k))
+	partida.auto.rapidez = b.f[c + 7]
+	partida.auto.rumbo = lerp_angle(a.f[c + 8], b.f[c + 8], k)
+
+func _mezclar(a: PackedFloat32Array, b: PackedFloat32Array, n: int, k: float) -> Vector3:
+	var desde := Vector3(a[n], a[n + 1], a[n + 2])
+	var hasta := Vector3(b[n], b[n + 1], b[n + 2])
+	# Un salto grande es una reaparición: no se desliza por el mapa.
+	return hasta if desde.distance_to(hasta) > 4.0 else desde.lerp(hasta, k)

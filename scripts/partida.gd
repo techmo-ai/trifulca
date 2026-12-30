@@ -3,6 +3,7 @@ extends Node3D
 # Reglas: todos contra todos, 4 peleadores, 5 minutos o 20 kills.
 const META_BAJAS := 20
 const DURACION := 300.0
+const DATOS := [["Vos", Color(0.2, 0.55, 0.85)], ["Chispa", Color(0.88, 0.45, 0.15)], ["Tuerca", Color(0.35, 0.65, 0.3)], ["Mora", Color(0.6, 0.3, 0.65)]]
 var peleadores: Array[Peleador] = []
 var local: Peleador
 var jugador: Jugador
@@ -11,6 +12,7 @@ var auto: Auto
 var efectos: Efectos
 var hud: Hud
 var prueba: Prueba
+var red: Red
 var tiempo := DURACION
 var terminada := false
 var _reinicio := 0.0
@@ -25,8 +27,11 @@ func _ready() -> void:
 	add_child(auto)
 	prueba = Prueba.new()
 	prueba.partida = self
-	var datos := [["Vos", Color(0.2, 0.55, 0.85)], ["Chispa", Color(0.88, 0.45, 0.15)], ["Tuerca", Color(0.35, 0.65, 0.3)], ["Mora", Color(0.6, 0.3, 0.65)]]
-	for d in datos:
+	red = Red.new()
+	red.name = "Red" # mismo nombre en todas las PCs para que se encuentren los mensajes
+	red.partida = self
+	add_child(red)
+	for d in DATOS:
 		var p := Peleador.new()
 		p.partida = self
 		p.nombre = d[0]
@@ -47,15 +52,48 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(prueba)
 	reiniciar()
-	_pausar_bots(true)
-	if "--prueba" in OS.get_cmdline_user_args():
+	pausar_bots(true)
+	if "--servidor" in OS.get_cmdline_user_args():
+		var error := red.crear("", true)
+		print(error if error else "Servidor abierto en el puerto UDP %d. Direcciones: %s" % [Red.PUERTO, ", ".join(direcciones())])
+		hud.cerrar_panel()
+	elif "--prueba" in OS.get_cmdline_user_args():
 		_empezar_prueba()
 
-func _pausar_bots(si: bool) -> void:
-	for b in _bots:
-		b.set_physics_process(not si and b != bot_local)
-		b.p.atacar = false
-		b.p.mover = Vector2.ZERO
+func pausar_bots(si: bool) -> void:
+	for i in _bots.size():
+		_bots[i].set_physics_process(not si and not red.es_humano(i))
+		if not red.es_humano(i):
+			peleadores[i].soltar_ordenes()
+
+func nombres_iniciales() -> void:
+	for i in peleadores.size():
+		peleadores[i].nombre = DATOS[i][0]
+	if red.dedicado:
+		peleadores[0].nombre = "Rulo"
+
+func elegir_local(i: int) -> void:
+	local = peleadores[i]
+	jugador.p = local
+
+func usar_auto(p: Peleador) -> void:
+	if p.auto:
+		p.auto.bajar()
+	elif p.vivo() and auto.conductor == null and auto.global_position.distance_to(p.global_position) < 4.0:
+		auto.subir(p)
+
+func avisar(texto: String, segundos: float) -> void:
+	hud.aviso(texto, segundos)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.aviso.rpc(texto, segundos)
+
+# Direcciones IPv4 de esta PC en la red de casa o en una red privada como Tailscale (100.x).
+func direcciones() -> PackedStringArray:
+	var lista := PackedStringArray()
+	for ip in IP.get_local_addresses():
+		if ip.begins_with("192.168.") or ip.begins_with("10.") or ip.begins_with("100."):
+			lista.append(ip)
+	return lista
 
 func reiniciar() -> void:
 	tiempo = DURACION
@@ -90,6 +128,8 @@ func anotar_baja(autor: Peleador, victima: Peleador) -> void:
 	if autor and autor != victima:
 		autor.bajas += 1
 	hud.baja(autor.nombre if autor else "", victima.nombre)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.baja.rpc(peleadores.find(autor), peleadores.find(victima))
 	if autor and autor.bajas >= META_BAJAS and not prueba.activa:
 		_terminar()
 
@@ -100,26 +140,30 @@ func _terminar() -> void:
 	for p in peleadores:
 		if p.bajas > g.bajas:
 			g = p
-	hud.aviso("Ganó %s con %d kills. Nueva ronda en 6 s" % [g.nombre, g.bajas], 6.0)
+	avisar("Ganó %s con %d kills. Nueva ronda en 6 s" % [g.nombre, g.bajas], 6.0)
 
 func _process(delta: float) -> void:
+	if red.es_cliente():
+		return
 	if terminada:
 		_reinicio -= delta
 		if _reinicio <= 0.0:
 			reiniciar()
-	elif not hud.panel_abierto() and not prueba.activa:
+	elif (red.en_linea() or not hud.panel_abierto()) and not prueba.activa:
 		tiempo -= delta
 		if tiempo <= 0.0:
 			_terminar()
 
 func _empezar_prueba() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.cerrar_panel()
-	_pausar_bots(false)
+	pausar_bots(false)
 	prueba.iniciar()
 
 func jugar() -> void:
 	hud.cerrar_panel()
-	_pausar_bots(false)
+	if not red.es_cliente():
+		pausar_bots(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _input(e: InputEvent) -> void:
@@ -127,6 +171,15 @@ func _input(e: InputEvent) -> void:
 		return
 	match e.physical_keycode:
 		KEY_F10: get_tree().quit()
+		KEY_ESCAPE:
+			if prueba.activa:
+				prueba.cancelar()
+				hud.ayuda()
+			elif hud.panel_abierto():
+				jugar()
+			else:
+				_mostrar_panel()
+				hud.ayuda()
 		KEY_F11:
 			var llena := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if llena else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -135,13 +188,21 @@ func _input(e: InputEvent) -> void:
 				var escala := get_viewport().scaling_3d_scale
 				get_viewport().scaling_3d_scale = 0.75 if escala > 0.9 else (0.5 if escala > 0.6 else 1.0)
 		KEY_F5:
-			if not prueba.activa:
+			if not prueba.activa and not red.en_linea():
 				_empezar_prueba()
 		KEY_F1:
 			if not prueba.activa:
-				_pausar_bots(true)
-				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				_mostrar_panel()
 				hud.ayuda()
+		KEY_F2:
+			if not prueba.activa:
+				_mostrar_panel()
+				hud.abrir_menu()
 		KEY_ENTER, KEY_KP_ENTER:
-			if hud.panel_abierto():
+			if hud.panel_abierto() and get_viewport().gui_get_focus_owner() == null:
 				jugar()
+
+func _mostrar_panel() -> void:
+	if not red.en_linea():
+		pausar_bots(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
