@@ -31,6 +31,7 @@ func _ready() -> void:
 	for x in [-0.65, 0.65]:
 		Util.caja(self, Vector3(0.35, 0.18, 0.06), Vector3(x, 0.8, -2.02), Color(1, 0.95, 0.7), true)
 		Util.caja(self, Vector3(0.35, 0.18, 0.06), Vector3(x, 0.8, 2.02), Color(0.9, 0.1, 0.1), true)
+	Util.unir(self)
 	for x in [-0.95, 0.95]:
 		for z in [-1.25, 1.25]:
 			_ruedas.append(Util.caja(self, Vector3(0.28, 0.62, 0.62), Vector3(x, 0.34, z), Color(0.08, 0.08, 0.09)))

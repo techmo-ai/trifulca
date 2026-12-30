@@ -68,6 +68,7 @@ func _armar_cuerpo() -> void:
 	Util.caja(_cuerpo, Vector3(0.56, 0.66, 0.32), Vector3(0, 1.1, 0), color)
 	Util.caja(_cuerpo, Vector3(0.34, 0.34, 0.34), Vector3(0, 1.62, 0), piel)
 	Util.caja(_cuerpo, Vector3(0.38, 0.1, 0.4), Vector3(0, 1.74, -0.02), color.darkened(0.45))
+	Util.unir(_cuerpo)
 	for lado in [-1, 1]:
 		var pierna := Node3D.new()
 		pierna.position = Vector3(0.15 * lado, 0.78, 0)

@@ -38,6 +38,7 @@ func _ready() -> void:
 			Vector3(-12.5, 0.6, 9), Vector3(1, 0.6, 15), Vector3(18, 0.6, 3.5), Vector3(-15, 0.6, 20),
 			Vector3(13, 0.6, 24), Vector3(0, 0.6, -24)]:
 		_bloque(Vector3(1.8, 1.2, 1.8), p, MADERA)
+	_unir_por_zonas()
 	var sol := DirectionalLight3D.new()
 	sol.rotation_degrees = Vector3(-52, 35, 0)
 	sol.light_color = Color(1, 0.93, 0.8)
@@ -67,3 +68,15 @@ func _bloque(tam: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
 
 func _rampa(pos: Vector3, lado: int) -> void:
 	_bloque(Vector3(10.4, 0.4, 5), pos, CEMENTO).rotation.z = lado * atan2(4.0, 9.4)
+
+# Cuatro zonas, una malla cada una: la zona que queda fuera de cámara no se dibuja.
+func _unir_por_zonas() -> void:
+	var zonas := {}
+	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		var c := to_local(m.global_position)
+		var zona := Vector2i(int(c.x > 0), int(c.z > 0))
+		if not zonas.has(zona):
+			zonas[zona] = [] as Array[MeshInstance3D]
+		zonas[zona].append(m)
+	for z in zonas:
+		Util.unir(self, zonas[z])

@@ -1,0 +1,65 @@
+name: Probar y publicar
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  VERSION: 4.6
+  BASE: https://github.com/godotengine/godot/releases/download/4.6-stable
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar Godot
+        run: |
+          curl -fsSL -o /tmp/g.zip "$BASE/Godot_v$VERSION-stable_linux.x86_64.zip"
+          unzip -q /tmp/g.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v* /tmp/godot/godot
+      - run: /tmp/godot/godot --headless --path . --import
+      - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/humo.gd
+  publicar:
+    if: github.event_name == 'push'
+    needs: probar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency: publicar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-4.6-windows
+      - name: Descargar Godot y plantilla de Windows
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o /tmp/g.zip "$BASE/Godot_v$VERSION-stable_linux.x86_64.zip"
+          curl -fsSL -o /tmp/t.tpz "$BASE/Godot_v$VERSION-stable_export_templates.tpz"
+          mkdir -p ~/godot
+          unzip -q /tmp/g.zip -d ~/godot
+          mv ~/godot/Godot_v* ~/godot/godot
+          D=~/.local/share/godot/export_templates/$VERSION.stable
+          mkdir -p "$D"
+          unzip -jq /tmp/t.tpz 'templates/windows_release_x86_64*' templates/version.txt -d "$D"
+      - name: Crear el ejecutable
+        run: |
+          mkdir -p build
+          ~/godot/godot --headless --path . --import
+          ~/godot/godot --headless --path . --export-release Windows build/Trifulca.exe
+          test -s build/Trifulca.exe
+          cd build && zip -q Trifulca-windows.zip Trifulca.exe
+      - name: Publicar la última versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ultima >/dev/null 2>&1 || gh release create ultima --title "Última versión" --notes "-"
+          gh release upload ultima build/Trifulca-windows.zip --clobber
+          gh release edit ultima --notes "Versión $(git rev-parse --short HEAD): $(git log -1 --format='%s (%an)')"
