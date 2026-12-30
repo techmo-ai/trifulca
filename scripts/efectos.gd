@@ -8,7 +8,7 @@ var _vida := PackedFloat32Array()
 var _i := 0
 var sangre: Sangre
 # Nubes: polvo, humo, sangre de historieta (chispas rojas) y fuego.
-const NUBES := 48
+const NUBES := 64
 var _nubes: Array[MeshInstance3D] = []
 var _datos: Array[Dictionary] = []
 var _n := 0
@@ -20,12 +20,15 @@ func _ready() -> void:
 	for n in CANTIDAD:
 		_trazas.append(Util.caja(self, Vector3(0.035, 0.035, 1), Vector3.ZERO, Color(1, 0.9, 0.5), true))
 		_impactos.append(Util.caja(self, Vector3(0.16, 0.16, 0.16), Vector3.ZERO, Color(1, 0.75, 0.3), true))
+		_trazas[n].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_impactos[n].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_trazas[n].hide()
 		_impactos[n].hide()
 	var bola := Modelo.torno([[-0.5, 0.2, 0.2], [-0.22, 0.46, 0.46], [0.22, 0.46, 0.46], [0.5, 0.2, 0.2]], 6)
 	for n in NUBES:
 		var m := MeshInstance3D.new()
 		m.mesh = bola
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.hide()
 		add_child(m)
 		_nubes.append(m)
@@ -45,6 +48,12 @@ func polvo(pos: Vector3) -> void:
 
 func estela(pos: Vector3) -> void:
 	_nube(pos, Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), 0.34, 0.45, Color(0.86, 0.83, 0.8))
+
+func llama(pos: Vector3, tam: float) -> void:
+	_nube(pos, Vector3(randf_range(-0.3, 0.3), 2.0, randf_range(-0.3, 0.3)), tam, 0.5, [Color(1, 0.85, 0.35), Color(1, 0.5, 0.12), Color(0.9, 0.25, 0.1)][_n % 3])
+
+func burbuja(pos: Vector3) -> void:
+	_nube(pos, Vector3(0, 0.5, 0), 0.3, 0.6, Color(0.7, 1, 0.4))
 
 func humo(pos: Vector3) -> void:
 	_nube(pos, Vector3(randf_range(-0.4, 0.4), 2.2, randf_range(-0.4, 0.4)), 0.6, 0.9, Color(0.3, 0.29, 0.32))

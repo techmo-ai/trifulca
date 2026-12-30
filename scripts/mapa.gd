@@ -1,90 +1,342 @@
 class_name Mapa
 extends Node3D
-# Mapa original "El Depósito": patio con contenedores, pasarelas y rampas.
-const APARICIONES: Array[Vector3] = [
-	Vector3(-24, 0.2, -24), Vector3(24, 0.2, -24), Vector3(-24, 0.2, 24), Vector3(24, 0.2, 24),
-	Vector3(0, 4.3, -14), Vector3(0, 0.2, 26), Vector3(-26, 0.2, 0), Vector3(26, 0.2, 0),
+# Herramientas para armar mapas. Cada mapa está en scripts/mapas/ y define armar().
+# Las cajas quietas se unen en una malla por zona; lo que se rompe va en "piezas".
+const T := Pieza.T
+const LISTA := [
+	["Patio", preload("res://scripts/mapas/patio.gd")],
+	["Azoteas", preload("res://scripts/mapas/azoteas.gd")],
+	["Planta química", preload("res://scripts/mapas/planta.gd")],
+	["Puerto", preload("res://scripts/mapas/puerto.gd")],
+	["Depósito", preload("res://scripts/mapas/deposito.gd")],
 ]
-const OBJETOS := [
-	[Armas.BAZOOCA, Vector3(0, 4.0, -14)], [Armas.RIFLE, Vector3(-27, 0, -8)], [Armas.ESCOPETA, Vector3(-14, 0, -20)], [Armas.ESCOPETA, Vector3(10, 0, 24)],
-	[Armas.ESPADA, Vector3(26, 0, -6)], [Armas.ESPADA, Vector3(-9, 0, 22)], [Armas.SUBFUSIL, Vector3(-10, 0, 12)], [Armas.SUBFUSIL, Vector3(13, 0, 4)],
-	[Armas.BATE, Vector3(0, 0, 9)], [Armas.BATE, Vector3(-18, 0, -5)], [Armas.BATE, Vector3(18, 0, -18)],
-	[Armas.PISTOLA, Vector3(-27, 0, 14)], [Armas.PISTOLA, Vector3(27, 0, 14)],
-	[Objetos.MUNICION, Vector3(-3, 0, -5)], [Objetos.MUNICION, Vector3(14, 0, -8)], [Objetos.MUNICION, Vector3(-20, 0, 14)], [Objetos.MUNICION, Vector3(20, 0, 16)],
-	[Objetos.BOTIQUIN, Vector3(0, 0, -14)], [Objetos.BOTIQUIN, Vector3(24, 0, 20)], [Objetos.BOTIQUIN, Vector3(-26, 0, 24)],
-]
-const CEMENTO := Color(0.42, 0.43, 0.45)
-const LADRILLO := Color(0.55, 0.33, 0.26)
-const TEAL := Color(0.16, 0.48, 0.5)
-const MOSTAZA := Color(0.82, 0.6, 0.18)
-const MADERA := Color(0.52, 0.38, 0.22)
+const LADO := 28.0 # tamaño de cada zona
+const BALDOSA := 3.0 # las caras grandes se parten para que las luces se noten
+var zona := Rect2(-32, -32, 64, 64) # x, z
+var centro := Vector3.ZERO
+var vista := Vector3(25, 9, 0) # radio, altura y altura a la que mira la cámara de la prueba F5
+var lugar_auto := Vector3(12, 0.3, 14)
+var con_auto := true
+var apariciones: Array[Vector3] = []
+var objetos: Array = []
+var piezas: Array[Dictionary] = []
+var escaleras: Array[Dictionary] = [] # pie, alto, dir (hacia la pared), caja
+var peligros: Array[Dictionary] = [] # caja, tipo
+var cielo := Color(0.93, 0.66, 0.45)
+var ambiente := Color(0.62, 0.66, 0.8)
+var fuerza_ambiente := 0.7
+var sol_color := Color(1, 0.93, 0.8)
+var sol_fuerza := 1.0
+var sol_giro := Vector3(-52, 35, 0)
+var _sol: DirectionalLight3D
+var _solido: StaticBody3D
+var _partes := {} # zona -> [puntos, normales, colores]
+var _brillo := [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
+
+static func crear(i: int) -> Mapa:
+	return LISTA[i][1].new()
+
+func armar() -> void:
+	pass
 
 func _ready() -> void:
-	_bloque(Vector3(64, 1, 64), Vector3(0, -0.5, 0), CEMENTO)
-	for s in [-1, 1]:
-		_bloque(Vector3(64, 5, 1), Vector3(0, 2.5, 32 * s), LADRILLO)
-		_bloque(Vector3(1, 5, 64), Vector3(32 * s, 2.5, 0), LADRILLO)
-		Util.caja(self, Vector3(0.25, 0.02, 44), Vector3(12 * s, 0.01, 0), MOSTAZA)
-	# Plataforma del depósito, con una rampa a cada lado
-	_bloque(Vector3(16, 0.5, 8), Vector3(0, 3.75, -14), CEMENTO)
-	for x in [-7.5, 7.5]:
-		for z in [-17.5, -10.5]:
-			_bloque(Vector3(0.6, 3.5, 0.6), Vector3(x, 1.75, z), MOSTAZA)
-	_rampa(Vector3(-12.6, 1.85, -14), 1)
-	_rampa(Vector3(12.6, 1.85, -14), -1)
-	_bloque(Vector3(3, 1.1, 0.4), Vector3(-3, 4.55, -11), MADERA)
-	_bloque(Vector3(3, 1.1, 0.4), Vector3(4, 4.55, -16), MADERA)
-	# Contenedores
-	_bloque(Vector3(9, 3, 3), Vector3(-18, 1.5, 9), TEAL)
-	_bloque(Vector3(3, 3, 9), Vector3(18, 1.5, 9), LADRILLO)
-	_bloque(Vector3(9, 3, 3), Vector3(6, 1.5, 17), MOSTAZA)
-	_bloque(Vector3(3, 3, 9), Vector3(-6, 1.5, 15), TEAL)
-	_bloque(Vector3(3, 3, 7), Vector3(-22, 1.5, -11), LADRILLO)
-	_bloque(Vector3(3, 3, 7), Vector3(22, 1.5, -11), TEAL)
-	# Cajas de madera: coberturas y escalones
-	for p in [Vector3(-3, 0.6, 2), Vector3(4, 0.6, 4), Vector3(9, 0.6, -3), Vector3(-10, 0.6, -2),
-			Vector3(-12.5, 0.6, 9), Vector3(1, 0.6, 15), Vector3(18, 0.6, 3.5), Vector3(-15, 0.6, 20),
-			Vector3(13, 0.6, 24), Vector3(0, 0.6, -24)]:
-		_bloque(Vector3(1.8, 1.2, 1.8), p, MADERA)
-	_unir_por_zonas()
-	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-52, 35, 0)
-	sol.light_color = Color(1, 0.93, 0.8)
-	sol.shadow_enabled = false
-	add_child(sol)
+	_solido = StaticBody3D.new()
+	add_child(_solido)
+	armar()
+	for k in _partes:
+		_malla(_partes[k], Util.material_unido(), true)
+	if _brillo[0].size():
+		_malla(_brillo, Rompibles._material_charco(), false)
+	_partes.clear()
+	_sol = DirectionalLight3D.new()
+	_sol.rotation_degrees = sol_giro
+	_sol.light_color = sol_color
+	_sol.light_energy = sol_fuerza
+	_sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sol.directional_shadow_max_distance = 45.0
+	_sol.shadow_opacity = 0.75
+	add_child(_sol)
 	var amb := Environment.new()
 	amb.background_mode = Environment.BG_COLOR
-	amb.background_color = Color(0.93, 0.66, 0.45)
+	amb.background_color = cielo
 	amb.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	amb.ambient_light_color = Color(0.62, 0.66, 0.8)
-	amb.ambient_light_energy = 0.7
+	amb.ambient_light_color = ambiente
+	amb.ambient_light_energy = fuerza_ambiente
 	var we := WorldEnvironment.new()
 	we.environment = amb
 	add_child(we)
 
-func _bloque(tam: Vector3, pos: Vector3, color: Color) -> StaticBody3D:
-	var cuerpo := StaticBody3D.new()
-	cuerpo.position = pos
-	var forma := CollisionShape3D.new()
-	var caja := BoxShape3D.new()
-	caja.size = tam
-	forma.shape = caja
-	cuerpo.add_child(forma)
-	Util.caja(cuerpo, tam, Vector3.ZERO, color)
-	add_child(cuerpo)
-	return cuerpo
+func sombras(si: bool) -> void:
+	_sol.shadow_enabled = si
 
-func _rampa(pos: Vector3, lado: int) -> void:
-	_bloque(Vector3(10.4, 0.4, 5), pos, CEMENTO).rotation.z = lado * atan2(4.0, 9.4)
+func _malla(p: Array, material: Material, sombra: bool) -> void:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p[0]
+	a[Mesh.ARRAY_NORMAL] = p[1]
+	a[Mesh.ARRAY_COLOR] = p[2]
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = material
+	if not sombra:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
 
-# Cuatro zonas, una malla cada una: la zona que queda fuera de cámara no se dibuja.
-func _unir_por_zonas() -> void:
-	var zonas := {}
-	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		var c := to_local(m.global_position)
-		var zona := Vector2i(int(c.x > 0), int(c.z > 0))
-		if not zonas.has(zona):
-			zonas[zona] = [] as Array[MeshInstance3D]
-		zonas[zona].append(m)
-	for z in zonas:
-		Util.unir(self, zonas[z])
+func peligro_en(p: Vector3) -> String:
+	for d in peligros:
+		if d.caja.has_point(p):
+			return d.tipo
+	return ""
+
+func escalera_en(p: Vector3) -> Dictionary:
+	for e in escaleras:
+		if e.caja.has_point(p):
+			return e
+	return {}
+
+# --- Piezas quietas ---
+
+# Dibuja una caja sin choque. brilla: no le afecta la luz (ventanas, carteles, ácido).
+func dibujo(tam: Vector3, t: Transform3D, color: Color, brilla := false) -> void:
+	var p: Array = _brillo
+	if not brilla:
+		var k := Vector2i(floori(t.origin.x / LADO), floori(t.origin.z / LADO))
+		if maxf(tam.x, tam.z) <= LADO:
+			_cara_caja(_parte(k), tam, t, color, false)
+			return
+		# Las cajas enormes se reparten entre zonas para poder descartar lo que no se ve
+		var nx := ceili(tam.x / LADO)
+		var nz := ceili(tam.z / LADO)
+		for ix in nx:
+			for iz in nz:
+				var parte := Vector3(tam.x / nx, tam.y, tam.z / nz)
+				var c := t * Vector3((ix + 0.5) * parte.x - tam.x * 0.5, 0, (iz + 0.5) * parte.z - tam.z * 0.5)
+				_cara_caja(_parte(Vector2i(floori(c.x / LADO), floori(c.z / LADO))), parte, Transform3D(t.basis, c), color, false)
+		return
+	_cara_caja(p, tam, t, color, true)
+
+func _parte(k: Vector2i) -> Array:
+	if not _partes.has(k):
+		_partes[k] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
+	return _partes[k]
+
+func _cara_caja(p: Array, tam: Vector3, t: Transform3D, color: Color, brilla: bool) -> void:
+	var m := tam * 0.5
+	for eje in 3:
+		for s in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[eje] = s
+			var u := (eje + 1) % 3
+			var v := (eje + 2) % 3
+			var nu := 1 if brilla else maxi(1, ceili(tam[u] / BALDOSA))
+			var nv := 1 if brilla else maxi(1, ceili(tam[v] / BALDOSA))
+			for iu in nu:
+				for iv in nv:
+					var q: Array[Vector3] = []
+					for e in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+						var c := Vector3.ZERO
+						c[eje] = m[eje] * s
+						c[u] = -m[u] + tam[u] * (iu + e[0]) / nu
+						c[v] = -m[v] + tam[v] * (iv + e[1]) / nv
+						q.append(t * c)
+					# Cada baldosa varía apenas de tono, y las paredes se oscurecen cerca del piso
+					var tono := color
+					if not brilla:
+						tono = color.lightened(0.025) if (iu * 7 + iv * 13 + int(absf(t.origin.x + t.origin.z))) % 3 == 0 else (color.darkened(0.02) if (iu + iv) % 2 else color)
+					for i in ([0, 2, 1, 0, 3, 2] if s > 0.0 else [0, 1, 2, 0, 2, 3]):
+						p[0].append(q[i])
+						p[1].append((t.basis * n).normalized())
+						var abajo := not brilla and eje != 1 and tam.y > 1.5 and q[i].y < t.origin.y - m.y + 0.1
+						p[2].append(tono.darkened(0.22) if abajo else tono)
+
+# Caja con choque. pos es el centro de la base.
+func bloque(pos: Vector3, tam: Vector3, color: Color, giro := 0.0) -> void:
+	bloque_t(tam, Transform3D(Basis(Vector3.UP, giro), pos + Vector3.UP * tam.y * 0.5), color)
+
+func bloque_t(tam: Vector3, t: Transform3D, color: Color, se_ve := true) -> void:
+	var f := CollisionShape3D.new()
+	f.shape = BoxShape3D.new()
+	f.shape.size = tam
+	f.transform = t
+	_solido.add_child(f)
+	if se_ve:
+		dibujo(tam, t, color)
+
+func adorno(pos: Vector3, tam: Vector3, color: Color, brilla := false, giro := Vector3.ZERO) -> void:
+	dibujo(tam, Transform3D(Basis.from_euler(giro), pos), color, brilla)
+
+# Piso con huecos rectangulares (Rect2 en x, z). y es la altura donde se pisa.
+func piso(x0: float, z0: float, x1: float, z1: float, y: float, color: Color, huecos: Array = [], grosor := 0.5) -> void:
+	var xs := [x0, x1]
+	var zs := [z0, z1]
+	for h: Rect2 in huecos:
+		xs.append_array([h.position.x, h.end.x])
+		zs.append_array([h.position.y, h.end.y])
+	xs.sort()
+	zs.sort()
+	for j in zs.size() - 1:
+		if zs[j + 1] - zs[j] < 0.01:
+			continue
+		var desde: float = x0
+		for i in xs.size():
+			var tapa := i == xs.size() - 1
+			if not tapa and xs[i + 1] - xs[i] > 0.01:
+				var c := Vector2((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5)
+				tapa = huecos.any(func(h: Rect2): return h.has_point(c))
+			if tapa:
+				if xs[i] - desde > 0.01:
+					bloque(Vector3((desde + xs[i]) * 0.5, y - grosor, (zs[j] + zs[j + 1]) * 0.5), Vector3(xs[i] - desde, grosor, zs[j + 1] - zs[j]), color)
+				if i < xs.size() - 1:
+					desde = xs[i + 1]
+
+# Pared recta de a hasta b (x, z). huecos: [desde, ancho, abajo, arriba, tipo de pieza o -1], en metros desde a.
+func muro(a: Vector2, b: Vector2, y: float, alto: float, color: Color, huecos: Array = [], grosor := 0.4) -> void:
+	var largo := a.distance_to(b)
+	var d := (b - a) / largo
+	var en_x := absf(d.x) > 0.5
+	var tramo := func(desde: float, hasta: float, y0: float, y1: float, tipo: int) -> void:
+		if hasta - desde < 0.02 or y1 - y0 < 0.02:
+			return
+		var c := a + d * (desde + hasta) * 0.5
+		var tam := Vector3(hasta - desde, y1 - y0, grosor) if en_x else Vector3(grosor, y1 - y0, hasta - desde)
+		if tipo < 0:
+			bloque(Vector3(c.x, y + y0, c.y), tam, color)
+		else:
+			if tipo == T.VIDRIO:
+				tam = Vector3(tam.x, tam.y, 0.12) if en_x else Vector3(0.12, tam.y, tam.z)
+			pieza(tipo, Vector3(c.x, y + y0, c.y), tam)
+	huecos = huecos.duplicate()
+	huecos.sort_custom(func(p, q): return p[0] < q[0])
+	var x := 0.0
+	for h in huecos:
+		tramo.call(x, h[0], 0.0, alto, -1)
+		tramo.call(h[0], h[0] + h[1], 0.0, h[2], -1)
+		tramo.call(h[0], h[0] + h[1], minf(h[3], alto), alto, -1)
+		if h[4] >= 0:
+			var partes := maxi(1, roundi(h[1] / 2.5)) # los paños largos se rompen por partes
+			for k in partes:
+				tramo.call(h[0] + h[1] * k / partes, h[0] + h[1] * (k + 1) / partes, h[2], minf(h[3], alto), h[4])
+		x = h[0] + h[1]
+	tramo.call(x, largo, 0.0, alto, -1)
+
+# Rampa cuya superficie va de a hasta b.
+func rampa(a: Vector3, b: Vector3, ancho: float, color: Color) -> void:
+	var d := b - a
+	var frente := d.normalized()
+	var lado := Vector3.UP.cross(frente).normalized()
+	var arriba := frente.cross(lado)
+	var t := Transform3D(Basis(lado, arriba, frente), (a + b) * 0.5 - arriba * 0.15)
+	bloque_t(Vector3(ancho, 0.3, d.length() + 0.12), t, color)
+	for k in int(d.length() / 0.8): # listones: se lee como escalera
+		adorno(a + d * (k + 0.5) * 0.8 / d.length() + arriba * 0.015, Vector3(ancho * 0.92, 0.04, 0.12), color.darkened(0.25), false, t.basis.get_euler())
+
+# Escalera de mano. pie: al frente de la pared; dir: hacia la pared.
+func escalera(pie: Vector3, alto: float, dir: Vector3, color := Color(0.75, 0.62, 0.25)) -> void:
+	var lado := Vector3.UP.cross(dir)
+	var pared := pie + dir * 0.4
+	for s in [-0.45, 0.45]:
+		adorno(pared + lado * s + Vector3.UP * (alto + 0.4) * 0.5, Vector3(0.09, alto + 0.4, 0.09), color)
+	for k in int(alto / 0.4) + 1:
+		adorno(pared + Vector3.UP * (0.2 + k * 0.4), lado.abs() * 0.9 + Vector3(0.06, 0.06, 0.06), color.darkened(0.1))
+	var tam := lado.abs() * 1.6 + dir.abs() * 1.3
+	escaleras.append({"pie": pie, "alto": alto, "dir": dir, "caja": AABB(pie - tam * 0.5 + Vector3.DOWN * 0.2, tam + Vector3.UP * (alto + 0.35))})
+
+func baranda(a: Vector3, b: Vector3, color := Color(0.85, 0.7, 0.2)) -> void:
+	var d := b - a
+	var giro := Vector3(0, atan2(-d.z, d.x), 0)
+	for y in [0.5, 1.0]:
+		adorno((a + b) * 0.5 + Vector3.UP * y, Vector3(d.length(), 0.07, 0.07), color, false, giro)
+	var n := maxi(1, int(d.length() / 2.5))
+	for k in n + 1:
+		adorno(a + d * k / n + Vector3.UP * 0.5, Vector3(0.08, 1.0, 0.08), color)
+
+func lampara(pos: Vector3, color: Color, alcance := 12.0, fuerza := 2.2) -> void:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = color
+	l.light_energy = fuerza
+	l.omni_range = alcance
+	l.light_specular = 0.0
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 45.0
+	l.distance_fade_length = 10.0
+	add_child(l)
+	adorno(pos + Vector3.UP * 0.18, Vector3(1.0, 0.14, 0.45), Color(0.2, 0.2, 0.22))
+	adorno(pos + Vector3.UP * 0.09, Vector3(0.86, 0.06, 0.32), color.lightened(0.5), true)
+
+func cartel(texto: String, pos: Vector3, giro: float, color: Color, tam := 180) -> void:
+	var l := Label3D.new()
+	l.text = texto
+	l.font_size = tam
+	l.pixel_size = 0.01
+	l.modulate = color
+	l.outline_size = 24
+	l.outline_modulate = color.darkened(0.75)
+	l.position = pos
+	l.rotation.y = giro
+	l.visibility_range_end = 90.0
+	add_child(l)
+
+# Edificios lejanos con ventanas encendidas: puro decorado, una sola malla.
+func ciudad(radio: float, base: float, color: Color, luz: Color) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for k in 34:
+		var g := TAU * k / 34.0
+		var lejos := radio + r.randf_range(0, 45)
+		var tam := Vector3(r.randf_range(12, 20), r.randf_range(26, 62), 12)
+		var t := Transform3D(Basis(Vector3.UP, -g + PI * 0.5), centro + Vector3(cos(g) * lejos, base + tam.y * 0.5, sin(g) * lejos))
+		dibujo(tam, t, color.darkened(r.randf() * 0.3), true)
+		for n in 9:
+			var v := Vector3((r.randi_range(0, 4) - 2) * tam.x * 0.18, tam.y * r.randf_range(-0.1, 0.46), 0)
+			for s in [-1, 1]:
+				dibujo(Vector3(1.3, 1.7, 0.1), t * Transform3D(Basis.IDENTITY, v + Vector3(0, 0, 6.05 * s)), luz.darkened(r.randf() * 0.5), true)
+
+# --- Piezas que se rompen, caen o explotan. pos: centro de la base ---
+
+func pieza(tipo: int, pos: Vector3, tam: Vector3) -> int:
+	piezas.append({"tipo": tipo, "pos": pos + Vector3.UP * tam.y * 0.5, "tam": tam})
+	return piezas.size() - 1
+
+func cajas(lista: Array, lado := 1.2) -> void:
+	for p in lista:
+		pieza(T.CAJA, p, Vector3.ONE * lado)
+
+func barriles(lista: Array) -> void:
+	for p in lista:
+		pieza(T.BARRIL, p, Vector3(0.8, 1.15, 0.8))
+
+func baldes(lista: Array) -> void:
+	for p in lista:
+		pieza(T.BALDE, p, Vector3(0.5, 0.5, 0.5))
+
+func fuegos(lista: Array) -> void:
+	for p in lista:
+		pieza(T.FUEGO, p, Vector3(0.75, 1.0, 0.75))
+
+func tanques(lista: Array) -> void:
+	for p in lista:
+		pieza(T.TANQUE, p, Vector3(1.5, 2.2, 1.5))
+
+func pesadas(lista: Array) -> void:
+	for p in lista:
+		pieza(T.PESADO, p, Vector3(1.5, 1.5, 1.5))
+
+# Carga colgada de un cable: si se rompe el cable, cae y aplasta.
+func colgado(pos: Vector3, tam: Vector3, y_techo: float) -> void:
+	var y := pos.y + tam.y
+	var c := pieza(T.CABLE, Vector3(pos.x, y, pos.z), Vector3(0.34, y_techo - y, 0.34))
+	piezas[pieza(T.PESADO, pos, tam)]["cable"] = c
+
+func arma(tipo: int, pos: Vector3) -> void:
+	objetos.append([tipo, pos])
+
+func acido(x0: float, z0: float, x1: float, z1: float, y: float, fondo: float, tipo := "acido", color := Color(0.42, 0.95, 0.16)) -> void:
+	dibujo(Vector3(x1 - x0, 0.1, z1 - z0), Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, y, (z0 + z1) * 0.5)), color, true)
+	for k in int((x1 - x0) * (z1 - z0) / 14.0): # manchas más claras: que se lea como líquido
+		var g := fmod(k * 0.618, 1.0)
+		var h := fmod(k * 0.377 + 0.2, 1.0)
+		dibujo(Vector3(1.6 + g, 0.02, 0.25), Transform3D(Basis.IDENTITY, Vector3(lerpf(x0 + 1.5, x1 - 1.5, g), y + 0.06, lerpf(z0 + 0.5, z1 - 0.5, h))), color.lightened(0.4), true)
+	peligros.append({"caja": AABB(Vector3(x0, fondo, z0), Vector3(x1 - x0, y + 0.1 - fondo, z1 - z0)), "tipo": tipo})

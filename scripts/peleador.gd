@@ -5,8 +5,8 @@ extends CharacterBody3D
 # Los que impone otro (caer, ser agarrado, morir) los decide el servidor: ver imponer().
 enum E { NORMAL, GOLPE1, GOLPE2, GOLPE3, BATAZO, PATADA, TACKLE, RODAR, GOLPEADO, CAIDO, AGARRADO, AGARRE, MUERTO, MONTADO, TAJO }
 # Causas de muerte: cada una tiene su animación.
-enum M { BALA, CABEZA, GOLPE, CORTE, EXPLOSION, ATROPELLO, CAIDA, ESCOPETA }
-const CAUSA := {"bala": M.BALA, "melee": M.GOLPE, "patada": M.GOLPE, "auto": M.ATROPELLO, "explosion": M.EXPLOSION, "misil": M.EXPLOSION, "caida": M.CAIDA}
+enum M { BALA, CABEZA, GOLPE, CORTE, EXPLOSION, ATROPELLO, CAIDA, ESCOPETA, FUEGO, ACIDO }
+const CAUSA := {"bala": M.BALA, "melee": M.GOLPE, "patada": M.GOLPE, "auto": M.ATROPELLO, "explosion": M.EXPLOSION, "misil": M.EXPLOSION, "caida": M.CAIDA, "aplastado": M.CAIDA, "fuego": M.FUEGO, "acido": M.ACIDO}
 const CAIDA_LIBRE := 3.0 # metros que se pueden caer sin lastimarse
 const DURA := {E.GOLPE1: 0.3, E.GOLPE2: 0.3, E.GOLPE3: 0.44, E.BATAZO: 0.55, E.TAJO: 0.5, E.RODAR: 0.45, E.GOLPEADO: 0.32, E.CAIDO: 1.3, E.AGARRADO: 1.2, E.AGARRE: 1.2}
 const VIDA_MAX := 100
@@ -272,13 +272,13 @@ func activar(si: bool) -> void:
 
 # --- Daño: solo decide el servidor (o la partida local) ---
 
-# tipo: "bala", "melee", "patada", "auto", "explosion", "misil", "caida". causa: animación de muerte (M). Devuelve false si no le hizo nada.
+# tipo: "bala", "melee", "patada", "auto", "explosion", "misil", "caida", "fuego", "acido", "aplastado". causa: animación de muerte (M). Devuelve false si no le hizo nada.
 func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", causa := -1) -> bool:
 	if partida.red.es_cliente() or not vivo() or proteccion > 0.0 or (estado == E.RODAR and t_estado < 0.3):
 		return false
 	if estado == E.MONTADO and tipo != "misil":
 		return false
-	if estado in [E.CAIDO, E.AGARRADO, E.AGARRE] and tipo not in ["explosion", "misil", "caida"]:
+	if estado in [E.CAIDO, E.AGARRADO, E.AGARRE] and tipo not in ["explosion", "misil", "caida", "fuego", "acido", "aplastado"]:
 		if tipo != "bala":
 			return false
 		cantidad = ceili(cantidad * 0.5)
@@ -323,7 +323,7 @@ func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 		M.CORTE: vel = h * 1.0
 		M.GOLPE: vel = h * 5.0 + Vector3.UP * 3.8
 		M.ESCOPETA: vel = h * 9.0 + Vector3.UP * 3.0
-		M.CAIDA: vel = Vector3.ZERO
+		M.CAIDA, M.FUEGO, M.ACIDO: vel = Vector3.ZERO
 		_: vel = fuerza + Vector3.UP * clampf(3.5 + empuje.y * 0.6, 3.5, 9.0)
 	imponer(E.MUERTO, vel)
 	muerte = causa
@@ -411,6 +411,9 @@ func _simular(delta: float) -> void:
 			_deslizar(Vector3.ZERO, 16.0, delta)
 			_terminar_estado()
 		_:
+			var veloz := Vector3(velocity.x, 0, velocity.z)
+			if veloz.length() > 4.0:
+				partida.rompibles.atravesar(self, veloz.normalized(), true)
 			_deslizar(Vector3.ZERO, 13.0 if is_on_floor() else 1.5, delta)
 			if t_estado >= DURA[estado]:
 				_firme = 0.7
@@ -418,7 +421,7 @@ func _simular(delta: float) -> void:
 	if global_position.y < -10.0 and not cliente:
 		proteccion = 0.0
 		vida = 0
-		_morir(Vector3.ZERO, _ultimo if _t_ultimo > 0.0 else null, M.CAIDA)
+		_morir(Vector3.ZERO, culpable(), M.CAIDA)
 
 func _terminar_estado() -> void:
 	if t_estado >= DURA[estado]:
@@ -437,6 +440,8 @@ func _deslizar(meta: Vector3, acel: float, delta: float) -> void:
 	if is_on_floor():
 		var caida := _pico - global_position.y
 		_pico = global_position.y
+		if partida.rompibles.pisar(self, caida):
+			return
 		if caida > CAIDA_LIBRE and vivo():
 			_aterrizar(caida)
 
@@ -446,9 +451,13 @@ func _aterrizar(caida: float) -> void:
 	partida.sonidos.en("golpe", global_position)
 	if partida.red.es_cliente() or estado in [E.TACKLE, E.RODAR, E.AGARRE]:
 		return
-	danar(ceili((caida - CAIDA_LIBRE) * 11.0), Vector3.ZERO, _ultimo if _t_ultimo > 0.0 else null, "caida")
+	danar(ceili((caida - CAIDA_LIBRE) * 11.0), Vector3.ZERO, culpable(), "caida")
 	if caida > 6.0 and vivo() and estado == E.NORMAL:
 		imponer(E.CAIDO, Vector3.ZERO)
+
+# Quién se lleva la kill si se cae, se quema o termina en el ácido.
+func culpable() -> Peleador:
+	return _ultimo if _t_ultimo > 0.0 else null
 
 func _techo() -> bool:
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.9, global_position + Vector3.UP * 1.85, 1)
@@ -495,6 +504,13 @@ func _normal(delta: float) -> void:
 	var rapidez := CORRER if corre else (CAMINAR * (0.55 if bloqueando() or agachado else 1.0))
 	if saltar and piso:
 		velocity.y = SALTO + GRAVEDAD * delta
+	var e := partida.mapa.escalera_en(global_position)
+	if e: # sube si va hacia la pared; si no, baja frenando
+		_pico = global_position.y
+		if dir.dot(e.dir) > 0.3:
+			velocity.y = 4.8 + GRAVEDAD * delta
+		elif not saltar:
+			velocity.y = maxf(velocity.y, -3.5 + GRAVEDAD * delta)
 	_deslizar(dir * rapidez, 70.0 if piso else 28.0, delta)
 	if not a.melee and atacar and espera_ataque <= 0.0 and recargando <= 0.0:
 		_disparar(a)
@@ -567,6 +583,7 @@ func _pegar() -> void:
 	if partida.red.es_cliente():
 		return
 	var a := Armas.LISTA[arma]
+	partida.rompibles.pegar(self, _dir, a.alcance, 14 if estado == E.GOLPE3 else a.dano)
 	for o in partida.peleadores:
 		if o == self or not o.vivo() or o.auto:
 			continue
@@ -591,7 +608,13 @@ func _llega(o: Peleador) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(pecho(), o.pecho(), 1)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+# Rompe lo que se lleve por delante, una vez por ataque. El vidrio lo atraviesa.
+func _embestir() -> void:
+	if partida.rompibles.atravesar(self, _dir, _hecho):
+		_hecho = true
+
 func _pateando(delta: float) -> void:
+	_embestir()
 	_deslizar(_dir * 10.0, 6.0, delta)
 	var o := _tocado(1.55)
 	if o and o.danar(16, _dir * 6.0 + Vector3.UP * 3.0, self, "patada"):
@@ -607,6 +630,7 @@ func _pateando(delta: float) -> void:
 		t_estado = 0.0
 
 func _tackleando(delta: float) -> void:
+	_embestir()
 	_deslizar(_dir * 12.5, 8.0, delta)
 	var o := _tocado(1.4)
 	if o and o.danar(8, _dir * 5.0, self, "patada"):
@@ -659,10 +683,14 @@ func _disparar(a: Dictionary) -> void:
 	var fines := PackedVector3Array()
 	var tocados := {} # rival -> [perdigones, en la cabeza]
 	var autos := {}
+	var piezas := {} # pieza -> [perdigones, dónde, normal]
 	for k in a.get("perdigones", 1):
 		var dir := (hacia + Vector3(randfn(0, disp), randfn(0, disp), randfn(0, disp))).normalized() if disp > 0.0 else hacia
 		var t := _trazar(desde, dir, a.alcance, ayuda)
 		fines.append(t.fin)
+		for r in t.piezas:
+			if desde.distance_to(r.position) < desde.distance_to(t.fin) + 0.05:
+				piezas[r.collider] = [piezas.get(r.collider, [0])[0] + 1, r.position, r.normal]
 		if t.victima:
 			var n: Array = tocados.get(t.victima, [0, false])
 			tocados[t.victima] = [n[0] + 1, n[1] or (t.cabeza and not a.has("perdigones"))]
@@ -683,6 +711,9 @@ func _disparar(a: Dictionary) -> void:
 			partida.acierto(self, cabeza, not o.vivo(), o)
 			if n >= 6 and o.vivo(): # escopetazo de cerca: lo tira
 				o.derribar(hacia * 7.0 + Vector3.UP * 3.5)
+	if not partida.red.es_cliente():
+		for z: Pieza in piezas:
+			partida.rompibles.golpear(z, a.dano * piezas[z][0], "bala", piezas[z][1], piezas[z][2], hacia, self)
 	for v: Auto in autos:
 		if v.conductor:
 			v.conductor.danar(a.dano * autos[v], Vector3.ZERO, self)
@@ -693,7 +724,17 @@ func _disparar(a: Dictionary) -> void:
 func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(desde, desde + hacia * alcance, 1 | 4)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	var t := {"fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto}
+	var piezas: Array[Dictionary] = []
+	for k in 4:
+		var z := r.get("collider") as Pieza
+		if z == null:
+			break
+		piezas.append(r)
+		if z.tipo != Pieza.T.VIDRIO: # la bala atraviesa el vidrio y sigue
+			break
+		q.exclude = q.exclude + [z.get_rid()]
+		r = get_world_3d().direct_space_state.intersect_ray(q)
+	var t := {"piezas": piezas, "fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto}
 	# A los rivales se les apunta donde el tirador los ve, no donde ya están en el servidor.
 	for o in partida.peleadores:
 		if o == self or not o.vivo() or o.auto:
@@ -750,7 +791,7 @@ func _process(delta: float) -> void:
 	_cuerpo.visible = not primera and not encima and (proteccion <= 0.0 or fmod(proteccion, 0.16) > 0.05)
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 12.0, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	_sombra.visible = not r.is_empty()
+	_sombra.visible = not r.is_empty() and not partida.con_sombras
 	if r:
 		_sombra.global_position = r.position + Vector3.UP * 0.03
 
@@ -892,6 +933,27 @@ func _pose_muerte(t: float) -> Dictionary:
 			return g
 		M.CAIDA: # queda estampado
 			return A.secuencia([[0.0, A.AGACHADO], [0.07, A.BOCA_ABAJO]], t)
+		M.FUEGO: # corre en el lugar agitando los brazos y se desploma
+			if t > 0.75:
+				return A.secuencia([[0.75, A.RODILLAS], [1.0, A.RODILLAS], [1.25, A.BOCA_ABAJO]], t)
+			_rapida = true
+			var q := A.TAMBALEO.duplicate()
+			q.brazo_i = Vector3(150 + 28 * sin(t * 33), 0, -26)
+			q.brazo_d = Vector3(150 + 28 * cos(t * 29), 0, 26)
+			q.pierna_i = Vector3(24 * sin(t * 26), 0, -6)
+			q.pierna_d = Vector3(-24 * sin(t * 26), 0, 6)
+			_cuerpo.rotation.y = rumbo + 0.7 * sin(t * 12)
+			if fmod(t, 0.08) < 0.02:
+				partida.efectos.llama(pecho(), 0.6)
+			return q
+		M.ACIDO: # se hunde con los brazos en alto
+			_vuela = true
+			_rapida = true
+			var q := A.SALTO.duplicate()
+			q.brazo_i = Vector3(168 + 8 * sin(t * 14), 0, -14)
+			q.brazo_d = Vector3(168 + 8 * cos(t * 12), 0, 14)
+			q["subir"] = -1.5 * smoothstep(0.1, 1.5, t)
+			return q
 	# Explosión y atropello: da vueltas en el aire
 	if t > 0.62:
 		return A.TIRADO

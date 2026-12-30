@@ -7,6 +7,12 @@ const DATOS := [["Vos", "BR"], ["Chispa", "B"], ["Tuerca", "BT"], ["Mora", "BM"]
 const OPCIONES := "user://opciones.cfg"
 var cantidad_bots := 3
 var dificultad := 0
+var mapa_elegido := -1 # -1: cambia en cada ronda
+var con_sombras := true
+var mapa: Mapa
+var numero_mapa := 0
+var rompibles: Rompibles
+var rutas: Rutas
 var peleadores: Array[Peleador] = []
 var local: Peleador
 var jugador: Jugador
@@ -26,9 +32,13 @@ var _bots: Array[Bot] = []
 
 func _ready() -> void:
 	_leer_opciones()
-	add_child(Mapa.new())
 	efectos = Efectos.new()
 	add_child(efectos)
+	rompibles = Rompibles.new()
+	rompibles.partida = self
+	add_child(rompibles)
+	rutas = Rutas.new()
+	add_child(rutas)
 	auto = Auto.new()
 	auto.partida = self
 	add_child(auto)
@@ -67,6 +77,7 @@ func _ready() -> void:
 	hud.partida = self
 	add_child(hud)
 	add_child(prueba)
+	poner_mapa(mapa_elegido if mapa_elegido >= 0 else 1)
 	repartir()
 	reiniciar()
 	pausar_bots(true)
@@ -97,19 +108,63 @@ func elegir_local(i: int) -> void:
 
 # --- Opciones ---
 
+# Las sombras cuestan: en procesadores chicos arrancan apagadas. Se cambian en el menú.
+func _pc_rapida() -> bool:
+	var cpu := OS.get_processor_name().to_lower()
+	return not ("celeron" in cpu or "pentium" in cpu or "atom" in cpu)
+
 func _leer_opciones() -> void:
+	con_sombras = _pc_rapida()
 	var c := ConfigFile.new()
 	if c.load(OPCIONES) == OK:
 		cantidad_bots = clampi(int(c.get_value("juego", "bots", 3)), 0, 3)
 		dificultad = clampi(int(c.get_value("juego", "dificultad", 0)), 0, 2)
+		mapa_elegido = clampi(int(c.get_value("juego", "mapa", -1)), -1, Mapa.LISTA.size() - 1)
+		con_sombras = bool(c.get_value("juego", "sombras", _pc_rapida()))
 		Modelo.poner_borde(bool(c.get_value("juego", "borde", true)))
 
 func guardar_opciones() -> void:
 	var c := ConfigFile.new()
 	c.set_value("juego", "bots", cantidad_bots)
 	c.set_value("juego", "dificultad", dificultad)
+	c.set_value("juego", "mapa", mapa_elegido)
+	c.set_value("juego", "sombras", con_sombras)
 	c.set_value("juego", "borde", Modelo.borde_activo)
 	c.save(OPCIONES)
+
+# --- Mapa ---
+
+func poner_mapa(i: int) -> void:
+	numero_mapa = clampi(i, 0, Mapa.LISTA.size() - 1)
+	if auto.conductor:
+		auto.bajar()
+	if mapa:
+		mapa.free()
+	mapa = Mapa.crear(numero_mapa)
+	add_child(mapa)
+	move_child(mapa, 0)
+	mapa.sombras(con_sombras)
+	rompibles.armar(mapa.piezas)
+	efectos.sangre.limpiar()
+	var sueltas: Array[RID] = []
+	for p in rompibles.piezas:
+		if p.dato("mueve") or p.tipo in [Pieza.T.CABLE, Pieza.T.TANQUE]:
+			sueltas.append(p.get_rid())
+	if not red.es_cliente():
+		rutas.armar(mapa, sueltas)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.mapa.rpc(numero_mapa)
+
+func elegir_mapa(i: int) -> void:
+	mapa_elegido = i
+	if i >= 0 and i != numero_mapa:
+		poner_mapa(i)
+		reiniciar()
+		pausar_bots(not red.en_linea())
+
+func poner_sombras(si: bool) -> void:
+	con_sombras = si
+	mapa.sombras(si)
 
 # Los lugares sin una persona los ocupa un bot, hasta la cantidad elegida.
 func repartir() -> void:
@@ -160,6 +215,7 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
 	ver_explosion(pos)
 	if red.modo == Red.Modo.SERVIDOR:
 		red.explosion.rpc(pos)
+	rompibles.explotar(pos, radio, dano, autor)
 	var lejos := auto.global_position.distance_to(pos)
 	if auto.sano() and auto.conductor == null and lejos < radio:
 		auto.danar(ceili(dano * (1.0 - lejos / radio)), autor)
@@ -233,20 +289,23 @@ func reiniciar() -> void:
 	if auto.conductor:
 		auto.bajar()
 	auto.reponer()
+	rompibles.reiniciar()
+	if red.modo == Red.Modo.SERVIDOR:
+		red.rompibles.rpc(rompibles.empaquetar(), rompibles.empaquetar_zonas())
 	objetos.reiniciar()
 	misiles.reiniciar()
 	for i in peleadores.size():
 		peleadores[i].bajas = 0
 		peleadores[i].muertes = 0
-		peleadores[i].aparecer(Mapa.APARICIONES[i])
-		var hacia := -Mapa.APARICIONES[i]
+		peleadores[i].aparecer(mapa.apariciones[i])
+		var hacia := mapa.centro - mapa.apariciones[i]
 		peleadores[i].giro = atan2(-hacia.x, -hacia.z)
 		peleadores[i].inclinacion = 0.0
 
 func mejor_aparicion(quien: Peleador) -> Vector3:
-	var mejor := Mapa.APARICIONES[0]
+	var mejor := mapa.apariciones[0]
 	var record := -1.0
-	for punto in Mapa.APARICIONES:
+	for punto in mapa.apariciones:
 		var cerca := INF
 		for o in peleadores:
 			if o != quien and o.vivo() and o.visible:
@@ -283,7 +342,10 @@ func _process(delta: float) -> void:
 	if terminada:
 		_reinicio -= delta
 		if _reinicio <= 0.0:
+			if mapa_elegido < 0:
+				poner_mapa(1 + numero_mapa % (Mapa.LISTA.size() - 1)) # el Patio queda para elegirlo a mano
 			reiniciar()
+			avisar("Mapa: " + Mapa.LISTA[numero_mapa][0], 3.0)
 	elif (red.en_linea() or not hud.panel_abierto()) and not prueba.activa:
 		tiempo -= delta
 		if tiempo <= 0.0:

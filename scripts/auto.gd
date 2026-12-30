@@ -5,7 +5,6 @@ const VEL_MAX := 24.0
 const ACELERACION := 17.0
 const VIDA_MAX := 300
 const VUELVE := 10.0
-const LUGAR := Vector3(12, 0.3, 14)
 var partida: Partida
 var conductor: Peleador = null
 var acelerar := 0.0
@@ -49,8 +48,9 @@ func sano() -> bool:
 	return vida > 0
 
 func reponer() -> void:
-	vida = VIDA_MAX
-	global_position = LUGAR
+	vida = VIDA_MAX if partida.mapa.con_auto else 0
+	_vuelve = 0.0 if partida.mapa.con_auto else INF
+	global_position = partida.mapa.lugar_auto
 	velocity = Vector3.ZERO
 	rapidez = 0.0
 	rumbo = 0.0
@@ -126,14 +126,23 @@ func _physics_process(delta: float) -> void:
 		velocity.y = caida
 	else:
 		velocity.y -= 2.0
+	var antes := rapidez
 	move_and_slide()
 	for i in get_slide_collision_count():
+		var z := get_slide_collision(i).get_collider() as Pieza
+		if z and absf(antes) > 5.0 and not z.roto:
+			var c := get_slide_collision(i)
+			if absf(c.get_normal().y) < 0.5 and (z.tipo != Pieza.T.LADRILLO or absf(antes) > 16.0):
+				partida.rompibles.golpear(z, absf(antes) * 9.0, "auto", c.get_position(), c.get_normal(), frente * signf(antes), conductor)
+				if z.roto: # lo que se rompe casi no lo frena
+					rapidez = antes * 0.85
+					continue
 		var n := get_slide_collision(i).get_normal()
 		if absf(n.y) < 0.5 and frente.dot(n) * signf(rapidez) < -0.5:
 			rapidez *= 0.35
 			break
 	if global_position.y < -10.0:
-		global_position = Vector3(0, 1, 8)
+		global_position = partida.mapa.lugar_auto
 		rapidez = 0.0
 	if conductor:
 		conductor.global_position = global_position

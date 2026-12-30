@@ -1,0 +1,112 @@
+extends SceneTree
+# Revisa cada mapa: apariciones y objetos apoyados y alcanzables, y una pelea corta de bots.
+#   godot --headless --fixed-fps 60 --path . -s tests/mapas.gd   (agregar -- --mapa=N para uno solo)
+var fallas := 0
+
+func revisar(ok: bool, que: String) -> void:
+	print("%s  %s" % ["OK   " if ok else "FALLA", que])
+	if not ok:
+		fallas += 1
+
+func _initialize() -> void:
+	var m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await physics_frame
+	m.hud.cerrar_panel()
+	m.jugador.set_physics_process(false)
+	seed(5)
+	var cuales := range(Mapa.LISTA.size())
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mapa="):
+			cuales = [int(a.trim_prefix("--mapa="))]
+	for k in cuales:
+		await _mapa(m, k)
+	print("FALLAS: %d" % fallas)
+	quit(1 if fallas else 0)
+
+func _mapa(m, k: int) -> void:
+	var nombre: String = Mapa.LISTA[k][0]
+	m.pausar_bots(true)
+	m.poner_mapa(k)
+	m.reiniciar()
+	var tics := 0
+	while not m.rutas.lista and tics < 400:
+		await physics_frame
+		tics += 1
+	revisar(m.rutas.lista, "%s: caminos listos en %d tics (%d puntos)" % [nombre, tics, m.rutas.puntos()])
+	var mal := []
+	for p in m.rompibles.piezas:
+		if p.despierta:
+			mal.append(p.id)
+	var techos := 0 # subir más que un salto, sin escalera de mano, es atravesar un techo
+	for id in m.rutas._a.get_point_ids():
+		var p: Vector3 = m.rutas._a.get_point_position(id)
+		for o in m.rutas._a.get_point_connections(id):
+			var q: Vector3 = m.rutas._a.get_point_position(o)
+			if q.y - p.y > 1.25 and not m.mapa.escaleras.any(func(e): return Vector2(p.x - e.pie.x, p.z - e.pie.z).length() < 0.1):
+				techos += 1
+	revisar(techos == 0, "%s: ningún camino atraviesa un piso (%d)" % [nombre, techos])
+	var ap: Array = m.mapa.apariciones
+	for a in ap:
+		var q := PhysicsRayQueryParameters3D.create(a + Vector3.UP * 0.5, a + Vector3.DOWN * 0.6, 1)
+		var forma := PhysicsShapeQueryParameters3D.new()
+		forma.shape = CapsuleShape3D.new()
+		forma.shape.radius = 0.38
+		forma.shape.height = 1.7
+		forma.transform.origin = a + Vector3.UP * 0.95
+		forma.collision_mask = 1
+		if m.get_world_3d().direct_space_state.intersect_ray(q).is_empty() or m.mapa.peligro_en(a) or m.get_world_3d().direct_space_state.intersect_shape(forma, 1):
+			mal.append(a)
+		for b in ap:
+			var c: PackedVector3Array = m.rutas.camino(a, b)
+			if a != b and (c.is_empty() or c[-1].distance_to(b) > 2.0):
+				mal.append([a, "->", b])
+	revisar(mal.is_empty(), "%s: apariciones libres y unidas entre sí %s" % [nombre, str(mal.slice(0, 6)) if mal else ""])
+	mal = []
+	for o in m.mapa.objetos:
+		var q := PhysicsRayQueryParameters3D.create(o[1] + Vector3.UP * 0.6, o[1] + Vector3.DOWN * 0.3, 1)
+		var c: PackedVector3Array = m.rutas.camino(ap[0], o[1])
+		var vuelta: PackedVector3Array = m.rutas.camino(o[1], ap[0])
+		if m.get_world_3d().direct_space_state.intersect_ray(q).is_empty() or c.is_empty() or c[-1].distance_to(o[1]) > 2.2 or vuelta.is_empty():
+			mal.append([Objetos.nombre(o[0]), o[1], c.size(), vuelta.size()])
+	revisar(mal.is_empty(), "%s: se llega a los %d objetos %s" % [nombre, m.mapa.objetos.size(), str(mal.slice(0, 8)) if mal else ""])
+	# Las cosas arrancan apoyadas: despertarlas a todas no tiene que mover casi nada
+	for p in m.rompibles.piezas:
+		if p.dato("mueve") and p.cable < 0:
+			p.despierta = true
+	for i in 40:
+		await physics_frame
+	mal = []
+	for p in m.rompibles.piezas:
+		if p.roto or p.global_position.distance_to(p.origen) > 0.15:
+			mal.append([Pieza.T.keys()[p.tipo], p.origen, p.global_position])
+	revisar(mal.is_empty(), "%s: %d cosas rompibles bien apoyadas %s" % [nombre, m.rompibles.piezas.size(), str(mal.slice(0, 8)) if mal else ""])
+	# Pelea de bots
+	m.rompibles.reiniciar()
+	m.prueba.activa = true
+	m.repartir()
+	m.prueba.activa = false
+	m.reiniciar()
+	m.pausar_bots(false)
+	m.bot_local.set_physics_process(true)
+	m.rompibles.rotas = 0
+	var quieto := 0
+	var antes := {}
+	var solas := 0
+	var seg := 0
+	for i in 3600: # 25 segundos, o hasta 60 si todavía no hubo dos kills
+		if i >= 1500 and m.peleadores.reduce(func(n, p): return n + p.bajas, 0) >= 2:
+			break
+		seg = i / 60 + 1
+		await physics_frame
+		if i % 60 == 0:
+			for p in m.peleadores:
+				if p.vivo() and antes.has(p) and antes[p].distance_to(p.global_position) < 0.5:
+					quieto += 1
+				antes[p] = p.global_position
+	var bajas := 0
+	for p in m.peleadores:
+		bajas += p.bajas
+		solas += p.muertes
+	solas -= bajas
+	revisar(bajas >= 2, "%s: los bots se encuentran y pelean (%d kills en %d s, %d muertes solas, %d veces quietos, %d cosas rotas)" % [nombre, bajas, seg, solas, quieto, m.rompibles.rotas])

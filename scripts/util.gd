@@ -51,16 +51,19 @@ static func sombra(padre: Node3D, tam: Vector2) -> MeshInstance3D:
 # Muchas piezas quietas entre sí pasan a costar una sola orden de dibujo.
 static var _material_unido: StandardMaterial3D
 
-static func unir(padre: Node3D, piezas: Array[MeshInstance3D] = []) -> void:
-	if piezas.is_empty():
-		for h in padre.get_children():
-			if h is MeshInstance3D and h.mesh is BoxMesh:
-				piezas.append(h)
+static func material_unido() -> StandardMaterial3D:
 	if _material_unido == null:
 		_material_unido = StandardMaterial3D.new()
 		_material_unido.vertex_color_use_as_albedo = true
 		_material_unido.vertex_color_is_srgb = true
 		_material_unido.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	return _material_unido
+
+static func unir(padre: Node3D, piezas: Array[MeshInstance3D] = []) -> void:
+	if piezas.is_empty():
+		for h in padre.get_children():
+			if h is MeshInstance3D and h.mesh is BoxMesh:
+				piezas.append(h)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var usadas: Array[MeshInstance3D] = []
@@ -76,7 +79,8 @@ static func unir(padre: Node3D, piezas: Array[MeshInstance3D] = []) -> void:
 		var datos := pieza.mesh.surface_get_arrays(0)
 		var normales: PackedVector3Array = datos[Mesh.ARRAY_NORMAL]
 		var puntos: PackedVector3Array = datos[Mesh.ARRAY_VERTEX]
-		for i in datos[Mesh.ARRAY_INDEX]:
+		var orden: Variant = datos[Mesh.ARRAY_INDEX]
+		for i in (range(puntos.size()) if orden == null else orden):
 			st.set_color(m.albedo_color)
 			st.set_normal((t.basis * normales[i]).normalized())
 			st.add_vertex(t * puntos[i])
@@ -86,7 +90,7 @@ static func unir(padre: Node3D, piezas: Array[MeshInstance3D] = []) -> void:
 	st.index()
 	var unida := MeshInstance3D.new()
 	unida.mesh = st.commit()
-	unida.material_override = _material_unido
+	unida.material_override = material_unido()
 	padre.add_child(unida)
 	for pieza in usadas:
 		pieza.queue_free()
