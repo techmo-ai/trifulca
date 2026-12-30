@@ -38,6 +38,7 @@ func _ready() -> void:
 	_mira.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
 	_mira.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_mira)
+	_botones_panel()
 	_armar_menu(fondo)
 	ayuda()
 
@@ -53,7 +54,22 @@ func _texto(zona: Control.LayoutPreset, tam: int) -> Label:
 	return l
 
 func ayuda() -> void:
-	resultado("TRIFULCA - prueba 3\n\nWASD: moverse    Shift: correr    Espacio: saltar    C: rodar\nClic izquierdo: atacar    Clic derecho: apuntar    R: recargar\n1 a 5 o rueda: cambiar arma    E: subir o bajar del auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F11: pantalla completa\nF1: esta ayuda    Esc: soltar el mouse    F10: salir\n\nEnter: jugar")
+	resultado("TRIFULCA - prueba 4\n\nWASD: moverse    Shift: correr    Espacio: saltar    C: rodar\nClic izquierdo: atacar    Clic derecho: apuntar    R: recargar\n1 a 5 o rueda: cambiar arma    E: subir o bajar del auto\n\nF2: jugar online\nF5: prueba de rendimiento (1 minuto, automática)\nF6: cambiar calidad 3D    F11: pantalla completa\nF1: esta ayuda    Esc: abrir o cerrar este menú    F10: salir\n\nEnter: jugar")
+
+# X arriba a la derecha y dos botones debajo del texto.
+func _botones_panel() -> void:
+	var x := _boton(_panel, " X ", func(): partida.jugar())
+	x.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
+	x.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 16)
+	_panel.add_child(fila)
+	fila.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	fila.offset_top = 10
+	fila.offset_bottom = 54
+	_boton(fila, "  Jugar  ", func(): partida.jugar())
+	_boton(fila, "  Salir del juego  ", func(): get_tree().quit())
 
 func _armar_menu(fondo: StyleBoxFlat) -> void:
 	_menu = PanelContainer.new()
@@ -66,6 +82,7 @@ func _armar_menu(fondo: StyleBoxFlat) -> void:
 	v.custom_minimum_size.x = 560
 	v.add_theme_constant_override("separation", 12)
 	_menu.add_child(v)
+	_boton(v, " X ", func(): partida.jugar()).size_flags_horizontal = Control.SIZE_SHRINK_END
 	_mensaje = Label.new()
 	_mensaje.add_theme_font_size_override("font_size", 20)
 	_mensaje.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -76,6 +93,7 @@ func _armar_menu(fondo: StyleBoxFlat) -> void:
 	_boton(v, "Unirse a la dirección", _unirse)
 	_salir = _boton(v, "Salir de la partida online", func(): partida.red.salir("Saliste de la partida."))
 	_boton(v, "Volver al juego", func(): partida.jugar())
+	_boton(v, "Salir del juego", func(): get_tree().quit())
 	var c := ConfigFile.new()
 	if c.load("user://online.cfg") == OK:
 		_nombre.text = str(c.get_value("online", "nombre", ""))

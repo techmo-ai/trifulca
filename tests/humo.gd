@@ -7,6 +7,12 @@ func revisar(ok: bool, que: String) -> void:
 	if not ok:
 		fallas += 1
 
+func tecla(k: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = true
+	root.push_input(e, true)
+
 func cuadros(n: int) -> void:
 	for i in n:
 		await physics_frame
@@ -29,6 +35,20 @@ func _correr() -> void:
 	var yo = m.peleadores[0]
 	var otro = m.peleadores[1]
 	revisar(yo.is_on_floor(), "el jugador se apoya en el piso")
+	var x: Button = m.hud._panel.get_child(0)
+	for apretado in [true, false]:
+		var clic := InputEventMouseButton.new()
+		clic.button_index = MOUSE_BUTTON_LEFT
+		clic.pressed = apretado
+		clic.position = x.get_global_rect().get_center()
+		clic.global_position = clic.position
+		root.push_input(clic, true)
+	revisar(not m.hud.panel_abierto(), "la X cierra el menú")
+	tecla(KEY_ESCAPE)
+	revisar(m.hud.panel_abierto() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Esc abre el menú y suelta el mouse")
+	m._empezar_prueba()
+	tecla(KEY_ESCAPE)
+	revisar(not m.prueba.activa and m.hud.panel_abierto(), "Esc cancela la prueba de rendimiento")
 	m.hud.cerrar_panel()
 	m.jugador.set_physics_process(false)
 	# Disparo

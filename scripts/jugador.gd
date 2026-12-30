@@ -29,7 +29,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			p.elegir_arma(posmod(p.arma + 1, Armas.LISTA.size()))
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
-			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: p.elegir_arma(e.physical_keycode - KEY_1)
 			KEY_R: p.pide_recargar = true
 			KEY_C, KEY_CTRL: p.rodar = p.auto == null

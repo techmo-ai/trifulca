@@ -155,6 +155,7 @@ func _process(delta: float) -> void:
 			_terminar()
 
 func _empezar_prueba() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.cerrar_panel()
 	pausar_bots(false)
 	prueba.iniciar()
@@ -170,6 +171,15 @@ func _input(e: InputEvent) -> void:
 		return
 	match e.physical_keycode:
 		KEY_F10: get_tree().quit()
+		KEY_ESCAPE:
+			if prueba.activa:
+				prueba.cancelar()
+				hud.ayuda()
+			elif hud.panel_abierto():
+				jugar()
+			else:
+				_mostrar_panel()
+				hud.ayuda()
 		KEY_F11:
 			var llena := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if llena else DisplayServer.WINDOW_MODE_FULLSCREEN)
