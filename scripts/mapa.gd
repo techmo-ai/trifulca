@@ -9,9 +9,10 @@ const LISTA := [
 	["Planta química", preload("res://scripts/mapas/planta.gd")],
 	["Puerto", preload("res://scripts/mapas/puerto.gd")],
 	["Depósito", preload("res://scripts/mapas/deposito.gd")],
+	["Base militar", preload("res://scripts/mapas/base.gd")],
 ]
-const LADO := 28.0 # tamaño de cada zona
-const BALDOSA := 3.0 # las caras grandes se parten para que las luces se noten
+var lado_zona := 28.0 # tamaño de cada zona
+var baldosa := 3.0 # las caras grandes se parten para que las luces se noten
 var zona := Rect2(-32, -32, 64, 64) # x, z
 var centro := Vector3.ZERO
 var vista := Vector3(25, 9, 0) # radio, altura y altura a la que mira la cámara de la prueba F5
@@ -19,6 +20,7 @@ var lugar_auto := Vector3(12, 0.3, 14)
 var con_auto := true
 var vehiculos: Array = [] # [clase de Auto.Clase, posición, giro]; el auto de lugar_auto se agrega solo
 var cupula := {} # centro y radio del límite para volar
+var recorridos: Array = [] # puntos por los que se salta de uno a otro: los revisa tests/mapas.gd
 var lejos := 120.0 # hasta dónde dibuja la cámara
 var apariciones: Array[Vector3] = []
 var objetos: Array = []
@@ -105,18 +107,18 @@ func escalera_en(p: Vector3) -> Dictionary:
 func dibujo(tam: Vector3, t: Transform3D, color: Color, brilla := false) -> void:
 	var p: Array = _brillo
 	if not brilla:
-		var k := Vector2i(floori(t.origin.x / LADO), floori(t.origin.z / LADO))
-		if maxf(tam.x, tam.z) <= LADO:
+		var k := Vector2i(floori(t.origin.x / lado_zona), floori(t.origin.z / lado_zona))
+		if maxf(tam.x, tam.z) <= lado_zona:
 			_cara_caja(_parte(k), tam, t, color, false)
 			return
 		# Las cajas enormes se reparten entre zonas para poder descartar lo que no se ve
-		var nx := ceili(tam.x / LADO)
-		var nz := ceili(tam.z / LADO)
+		var nx := ceili(tam.x / lado_zona)
+		var nz := ceili(tam.z / lado_zona)
 		for ix in nx:
 			for iz in nz:
 				var parte := Vector3(tam.x / nx, tam.y, tam.z / nz)
 				var c := t * Vector3((ix + 0.5) * parte.x - tam.x * 0.5, 0, (iz + 0.5) * parte.z - tam.z * 0.5)
-				_cara_caja(_parte(Vector2i(floori(c.x / LADO), floori(c.z / LADO))), parte, Transform3D(t.basis, c), color, false)
+				_cara_caja(_parte(Vector2i(floori(c.x / lado_zona), floori(c.z / lado_zona))), parte, Transform3D(t.basis, c), color, false)
 		return
 	_cara_caja(p, tam, t, color, true)
 
@@ -133,8 +135,8 @@ func _cara_caja(p: Array, tam: Vector3, t: Transform3D, color: Color, brilla: bo
 			n[eje] = s
 			var u := (eje + 1) % 3
 			var v := (eje + 2) % 3
-			var nu := 1 if brilla else maxi(1, ceili(tam[u] / BALDOSA))
-			var nv := 1 if brilla else maxi(1, ceili(tam[v] / BALDOSA))
+			var nu := 1 if brilla else maxi(1, ceili(tam[u] / baldosa))
+			var nv := 1 if brilla else maxi(1, ceili(tam[v] / baldosa))
 			for iu in nu:
 				for iv in nv:
 					var q: Array[Vector3] = []
@@ -246,6 +248,14 @@ func escalera(pie: Vector3, alto: float, dir: Vector3, color := Color(0.75, 0.62
 	var tam := lado.abs() * 1.6 + dir.abs() * 1.3
 	escaleras.append({"pie": pie, "alto": alto, "dir": dir, "caja": AABB(pie - tam * 0.5 + Vector3.DOWN * 0.2, tam + Vector3.UP * (alto + 0.35))})
 
+# Recorrido de saltos: el primer punto ya existe, y en los demás pone una tarima sobre un poste.
+# Entre bordes, hasta 3 m de hueco y 2 m de subida. base: dónde apoyan los postes.
+func saltos(puntos: Array, color: Color, base := 0.0, lado := 2.4) -> void:
+	recorridos.append(puntos)
+	for p: Vector3 in puntos.slice(1):
+		bloque(Vector3(p.x, base, p.z), Vector3(0.6, p.y - 0.4 - base, 0.6), color.darkened(0.35))
+		bloque(Vector3(p.x, p.y - 0.4, p.z), Vector3(lado, 0.4, lado), color)
+
 func baranda(a: Vector3, b: Vector3, color := Color(0.85, 0.7, 0.2)) -> void:
 	var d := b - a
 	var giro := Vector3(0, atan2(-d.z, d.x), 0)
@@ -281,6 +291,60 @@ func cartel(texto: String, pos: Vector3, giro: float, color: Color, tam := 180) 
 	l.rotation.y = giro
 	l.visibility_range_end = 90.0
 	add_child(l)
+
+# Cúpula para volar: una red que se ve desde lejos, y una pared al ras del piso para los que van a pie.
+func poner_cupula(c: Vector3, radio: float) -> void:
+	cupula = {"centro": c, "radio": radio}
+	var ras := sqrt(radio * radio - c.y * c.y)
+	for k in 48:
+		var g := TAU * k / 48.0
+		bloque_t(Vector3(2, 16, TAU * ras / 48.0 + 1.0), Transform3D(Basis(Vector3.UP, -g), Vector3(c.x + cos(g) * (ras + 0.5), 7, c.z + sin(g) * (ras + 0.5))), Color.WHITE, false)
+	# Esfera de triángulos: se parte un octaedro
+	var caras: Array = []
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			caras.append([Vector3.UP, Vector3(x, 0, 0), Vector3(0, 0, z)])
+			caras.append([Vector3.DOWN, Vector3(x, 0, 0), Vector3(0, 0, z)])
+	for n in 4:
+		var mas: Array = []
+		for t in caras:
+			var a: Vector3 = (t[0] + t[1]).normalized()
+			var b: Vector3 = (t[1] + t[2]).normalized()
+			var d: Vector3 = (t[2] + t[0]).normalized()
+			mas.append_array([[t[0], a, d], [a, t[1], b], [d, b, t[2]], [a, b, d]])
+		caras = mas
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hechas := {}
+	for i in caras.size():
+		var t: Array = caras[i]
+		if maxf(t[0].y, maxf(t[1].y, t[2].y)) * radio + c.y < 0.0:
+			continue
+		if i * 7 % 9 == 0: # algunos paños apenas teñidos
+			st.set_color(Color(0.75, 0.95, 1.0, 0.13))
+			for p: Vector3 in t:
+				st.add_vertex(c + p * radio)
+		st.set_color(Color(0.86, 0.98, 1.0, 0.8))
+		for k in 3:
+			var a: Vector3 = t[k]
+			var b: Vector3 = t[(k + 1) % 3]
+			var clave := (a + b).snapped(Vector3.ONE * 0.001)
+			if hechas.has(clave):
+				continue
+			hechas[clave] = true
+			var l := a.cross(b).normalized() * 0.16
+			for p in [a * radio - l, a * radio + l, b * radio + l, a * radio - l, b * radio + l, b * radio - l]:
+				st.add_vertex(c + p)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
 
 # Edificios lejanos con ventanas encendidas: puro decorado, una sola malla.
 func ciudad(radio: float, base: float, color: Color, luz: Color) -> void:

@@ -89,6 +89,8 @@ func armar() -> void:
 		adorno(Vector3(-40, y, 8), Vector3(5.6, 0.2, 5.6), METAL.darkened(0.3))
 	bloque(Vector3(-40, 16.6, 8), Vector3(3.6, 0.8, 3.6), OCRE.darkened(0.5))
 
+	saltos([Vector3(-31, 9, 0), Vector3(-34.5, 10.8, 3), Vector3(-33.5, 12.6, 7), Vector3(-34.6, 14.6, 11)], OCRE, 9.0)
+	recorridos.append([Vector3(-34.6, 14.6, 11), Vector3(-38.2, 16.6, 8)])
 	# B: imprenta, al centro. Adentro a 1 m, terraza a 5 m
 	_torre(-10, -32, 16, 8, 1, LADRILLO)
 	piso(-10, -32, 16, 8, 5, GRIS.darkened(0.1), [Rect2(-5, -9, 5, 5), Rect2(6, -21, 5, 5), Rect2(-6, -28, 5, 4), Rect2(3.4, 2.4, 6.6, 3.2)])

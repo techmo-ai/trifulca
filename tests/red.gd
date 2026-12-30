@@ -98,7 +98,7 @@ func _servidor() -> void:
 			break
 	var movida := R.piezas.filter(func(p): return p.tipo == Pieza.T.CAJA)[8] as Pieza
 	R.empujar(movida, Vector3(4, 0, 0))
-	limite = 16.0
+	limite = 26.0
 	var bici := m.autos.filter(func(a): return a is Bici)[0] as Bici
 	var manejo := false
 	var pedaleo := false
@@ -112,6 +112,14 @@ func _servidor() -> void:
 			salto = true
 			ana.global_position = Vector3(26, 12, 0)
 			ana.paracaidas = true
+		if ana.agachado and pedaleo and m.numero_mapa == 0 and ana.auto == null and salto: # Ana avisa que está lista
+			m.elegir_mapa(5)
+			m.pausar_bots(true)
+			for b in m.find_children("*", "", false, false):
+				if b is Bot:
+					b.process_mode = Node.PROCESS_MODE_DISABLED
+			await physics_frame
+			ana.aparecer(Vector3(-19, 0.1, 21))
 		await espera(0.05)
 		limite -= 0.05
 	revisar(manejo, "Ana maneja el auto")
@@ -275,6 +283,35 @@ func _cliente() -> void:
 		yo.pide_soltar = true
 		await espera(0.5)
 		revisar(tenia == Armas.PUNOS or yo.arma != tenia, "G tira el arma en el servidor (%d -> %d)" % [tenia, yo.arma])
+		await espera(0.3)
+		yo.agachar = true
+		limite = 4.0
+		while m.numero_mapa != 5 and limite > 0.0:
+			await espera(0.02)
+			limite -= 0.02
+		yo.agachar = false
+		revisar(m.numero_mapa == 5 and m.autos.size() == 7, "pasa a la base militar con sus %d vehículos" % m.autos.size())
+		await espera(1.0)
+		yo.pide_auto = true
+		await espera(0.4)
+		revisar(yo.auto is Helicoptero and not yo.visible, "sube al helicóptero")
+		if yo.auto == null:
+			m.red.salir()
+			return
+		var heli := yo.auto as Helicoptero
+		yo.freno = true
+		yo.giro = 0.0
+		var brinco := 0.0
+		var estaba := heli.global_position
+		for i in 200:
+			await physics_frame
+			brinco = maxf(brinco, heli.global_position.distance_to(estaba))
+			estaba = heli.global_position
+		revisar(heli.global_position.y > 8.0 and brinco < 1.0, "vuela en línea (altura %.1f, paso máximo %.2f m)" % [heli.global_position.y, brinco])
+		yo.freno = false
+		yo.pide_auto = true
+		await espera(0.5)
+		revisar(yo.paracaidas and yo.visible and heli.cayendo, "salta en paracaídas y ve caer el helicóptero")
 	else:
 		var x := otro.global_position.x
 		var movido := 0.0

@@ -85,6 +85,7 @@ func armar() -> void:
 	baranda(Vector3(-34, 4.5, -22.05), Vector3(-10, 4.5, -22.05), NARANJA)
 	baranda(Vector3(-6, 4.5, -22.05), Vector3(18, 4.5, -22.05), NARANJA)
 	escalera(Vector3(-36, 0, -21.4), 4.5, Vector3.FORWARD)
+	saltos([Vector3(-24, 4.5, -23.2), Vector3(-23, 5.9, -18.8), Vector3(-21.5, 7.2, -14.4), Vector3(-16.4, 7.2, -13.6), Vector3(-14, 7.4, -9), Vector3(-9, 7.4, -7.5)], NARANJA)
 	# Centro: cinta y cargas colgadas
 	bloque(Vector3(-2, 0, -3), Vector3(16, 0.9, 1.8), Color(0.22, 0.23, 0.26))
 	for k in 13:

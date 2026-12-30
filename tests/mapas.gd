@@ -24,9 +24,53 @@ func _initialize() -> void:
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)
 
+# Recorre los saltos como una persona: corre, salta en el borde y sigue apretando para adelante.
+func _saltar(m, nombre: String) -> void:
+	var mal := []
+	var n := 0
+	var quienes: Array = m.peleadores.filter(func(p): return p.activo)
+	var todos := []
+	for r in m.mapa.recorridos:
+		for i in r.size() - 1:
+			todos.append([r[i], r[i + 1]])
+	n = todos.size()
+	while todos: # varios a la vez, en tramos separados para que no se choquen
+		var tanda := {}
+		for p in quienes:
+			var libres := todos.filter(func(t): return tanda.values().all(func(u): return ((t[0] + t[1]) * 0.5).distance_to((u[0] + u[1]) * 0.5) > 12.0))
+			if libres:
+				tanda[p] = libres.back()
+				todos.erase(tanda[p])
+				p.aparecer(tanda[p][0] + Vector3.UP * 0.1)
+				p.proteccion = 99.0
+			else: # que no quede en el camino
+				p.aparecer(m.mapa.apariciones[quienes.find(p)] + Vector3.UP * 0.1)
+		for i in 20:
+			await physics_frame
+		for i in 150:
+			for p in tanda:
+				var d: Vector3 = tanda[p][1] - p.global_position
+				var llego: bool = Vector2(d.x, d.z).length() < 0.9 and absf(d.y) < 0.3
+				p.giro = atan2(-d.x, -d.z)
+				p.mover = Vector2.ZERO if llego else Vector2(0, 1)
+				p.correr = not llego
+				var paso := Vector3(d.x, 0, d.z).normalized() * 0.45
+				var q := PhysicsRayQueryParameters3D.create(p.global_position + paso + Vector3.UP * 0.5, p.global_position + paso + Vector3.DOWN * 0.6, 1)
+				p.saltar = p.is_on_floor() and not llego and (p.is_on_wall() or m.get_world_3d().direct_space_state.intersect_ray(q).is_empty())
+			await physics_frame
+		for p in tanda:
+			var d: Vector3 = tanda[p][1] - p.global_position
+			if Vector2(d.x, d.z).length() > 1.8 or absf(d.y) > 0.4:
+				mal.append([tanda[p], p.global_position])
+			p.soltar_ordenes()
+	revisar(mal.is_empty() and n > 0, "%s: %d saltos posibles para llegar a lugares altos %s" % [nombre, n, str(mal) if mal else ""])
+
 func _mapa(m, k: int) -> void:
 	var nombre: String = Mapa.LISTA[k][0]
 	m.pausar_bots(true)
+	m.bot_local.set_physics_process(false) # la pelea del mapa anterior lo deja prendido y con teclas apretadas
+	for p in m.peleadores:
+		p.soltar_ordenes()
 	m.poner_mapa(k)
 	m.reiniciar()
 	var tics := 0
@@ -92,6 +136,7 @@ func _mapa(m, k: int) -> void:
 		if p.roto or p.global_position.distance_to(p.origen) > 0.15:
 			mal.append([Pieza.T.keys()[p.tipo], p.origen, p.global_position])
 	revisar(mal.is_empty(), "%s: %d cosas rompibles bien apoyadas %s" % [nombre, m.rompibles.piezas.size(), str(mal.slice(0, 8)) if mal else ""])
+	await _saltar(m, nombre)
 	# Pelea de bots
 	m.rompibles.reiniciar()
 	m.prueba.activa = true

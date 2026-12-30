@@ -283,6 +283,28 @@ func _vehiculos(m, yo, otro) -> void:
 	await cuadros(30)
 	revisar(yo.auto == null and yo.vida < 100 and yo.vida > 70, "chocar fuerte lo tira y le duele un poco (vida %d)" % yo.vida)
 	yo.mover = Vector2.ZERO
+	# Un bazucazo a un helicóptero en vuelo
+	m.mapa.vehiculos = [[Auto.Clase.HELICOPTERO, Vector3(24, 0.1, 20), 0.0]]
+	m._armar_vehiculos()
+	var blanco: Helicoptero = m.autos[1]
+	otro.aparecer(Vector3(24, 0.1, 26))
+	yo.aparecer(Vector3(24, 0.1, -5))
+	await cuadros(3)
+	blanco.global_position = Vector3(24, 14, 18)
+	blanco.subir(otro)
+	yo.proteccion = 9.0
+	yo.recibir_arma(Armas.BAZOOCA, 1, 2, true)
+	yo.elegir_slot(Armas.LISTA[Armas.BAZOOCA].slot)
+	await cuadros(30)
+	var hv: Vector3 = blanco.global_position + Vector3.UP - yo.ojo()
+	yo.giro = atan2(-hv.x, -hv.z)
+	yo.inclinacion = atan2(hv.y, Vector2(hv.x, hv.z).length())
+	yo.punto_mira = blanco.global_position + Vector3.UP
+	yo.atacar = true
+	await cuadros(2)
+	yo.atacar = false
+	await cuadros(70)
+	revisar(blanco.vida < 420 and otro.vida == 100, "la bazooca le pega al helicóptero en el aire (%d)" % blanco.vida)
 	# Helicóptero
 	m.mapa.vehiculos = [[Auto.Clase.HELICOPTERO, Vector3(24, 0.1, 20), 0.0]]
 	m._armar_vehiculos()

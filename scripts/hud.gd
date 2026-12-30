@@ -532,6 +532,8 @@ func _process(delta: float) -> void:
 			_estado.text += "   |   altura %d m\nEspacio: subir   Ctrl: bajar   Clic: minigun   E: saltar" % p.auto.global_position.y
 			if (p.auto as Helicoptero).cayendo:
 				aviso("¡SE CAE! E: saltar en paracaídas")
+			elif (p.auto as Helicoptero).en_limite():
+				aviso("Hasta acá llega la cúpula")
 			elif p.auto.vida < p.auto.VIDA_MAX * 0.25:
 				aviso("¡Se prende fuego!")
 		elif p.auto.pinchadas():
