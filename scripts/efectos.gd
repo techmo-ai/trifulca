@@ -40,6 +40,9 @@ func _nube(pos: Vector3, vel: Vector3, tam: float, dura: float, color: Color) ->
 func polvo(pos: Vector3) -> void:
 	_nube(pos + Vector3.UP * 0.08, Vector3(randf_range(-0.4, 0.4), 0.7, randf_range(-0.4, 0.4)), 0.24, 0.4, Color(0.8, 0.74, 0.68))
 
+func estela(pos: Vector3) -> void:
+	_nube(pos, Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), 0.34, 0.45, Color(0.86, 0.83, 0.8))
+
 func humo(pos: Vector3) -> void:
 	_nube(pos, Vector3(randf_range(-0.4, 0.4), 2.2, randf_range(-0.4, 0.4)), 0.6, 0.9, Color(0.3, 0.29, 0.32))
 

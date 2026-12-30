@@ -25,6 +25,9 @@ const GANCHO_1 := {"alto": 1.0, "torso": Vector3(14, 42, 0), "cabeza": Vector3(1
 const BATE_0 := {"alto": 0.9, "torso": Vector3(-6, -58, 0), "cabeza": Vector3(4, 52, 0), "pierna_i": Vector3(34, 0, -5), "rodilla_i": Vector3(-38, 0, 0), "pierna_d": Vector3(-18, 0, 8), "rodilla_d": Vector3(-30, 0, 0), "brazo_i": Vector3(70, 40, 0), "codo_i": Vector3(60, 0, 0), "brazo_d": Vector3(66, 0, 40), "codo_d": Vector3(100, 0, 0)}
 const BATE_1 := {"alto": 0.86, "torso": Vector3(-16, 62, 0), "cabeza": Vector3(6, -52, 0), "pierna_i": Vector3(44, 0, -5), "rodilla_i": Vector3(-52, 0, 0), "pierna_d": Vector3(-28, 0, 8), "rodilla_d": Vector3(-16, 0, 0), "brazo_i": Vector3(40, 0, -20), "codo_i": Vector3(60, 0, 0), "brazo_d": Vector3(74, 40, -10), "codo_d": Vector3(14, 0, 0)}
 
+const TAJO_0 := {"alto": 0.98, "torso": Vector3(14, -26, 0), "cabeza": Vector3(-6, 22, 0), "pierna_i": Vector3(30, 0, -5), "rodilla_i": Vector3(-34, 0, 0), "pierna_d": Vector3(-18, 0, 8), "rodilla_d": Vector3(-24, 0, 0), "brazo_i": Vector3(56, 0, -16), "codo_i": Vector3(60, 0, 0), "brazo_d": Vector3(158, 0, 14), "codo_d": Vector3(52, 0, 0)}
+const TAJO_1 := {"alto": 0.8, "torso": Vector3(-30, 34, 0), "cabeza": Vector3(16, -28, 0), "pierna_i": Vector3(54, 0, -5), "rodilla_i": Vector3(-66, 0, 0), "pierna_d": Vector3(-30, 0, 8), "rodilla_d": Vector3(-20, 0, 0), "brazo_i": Vector3(-20, 0, -30), "codo_i": Vector3(40, 0, 0), "brazo_d": Vector3(66, 16, 0), "codo_d": Vector3(10, 0, 0)}
+
 static func mezclar(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var r := {}
 	for n in a:

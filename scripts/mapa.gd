@@ -6,7 +6,8 @@ const APARICIONES: Array[Vector3] = [
 	Vector3(0, 4.3, -14), Vector3(0, 0.2, 26), Vector3(-26, 0.2, 0), Vector3(26, 0.2, 0),
 ]
 const OBJETOS := [
-	[Armas.RIFLE, Vector3(0, 4.0, -14)], [Armas.SUBFUSIL, Vector3(-10, 0, 12)], [Armas.SUBFUSIL, Vector3(13, 0, 4)],
+	[Armas.BAZOOCA, Vector3(0, 4.0, -14)], [Armas.RIFLE, Vector3(-27, 0, -8)], [Armas.ESCOPETA, Vector3(-14, 0, -20)], [Armas.ESCOPETA, Vector3(10, 0, 24)],
+	[Armas.ESPADA, Vector3(26, 0, -6)], [Armas.ESPADA, Vector3(-9, 0, 22)], [Armas.SUBFUSIL, Vector3(-10, 0, 12)], [Armas.SUBFUSIL, Vector3(13, 0, 4)],
 	[Armas.BATE, Vector3(0, 0, 9)], [Armas.BATE, Vector3(-18, 0, -5)], [Armas.BATE, Vector3(18, 0, -18)],
 	[Armas.PISTOLA, Vector3(-27, 0, 14)], [Armas.PISTOLA, Vector3(27, 0, 14)],
 	[Objetos.BOTIQUIN, Vector3(0, 0, -14)], [Objetos.BOTIQUIN, Vector3(24, 0, 20)], [Objetos.BOTIQUIN, Vector3(-26, 0, 24)],

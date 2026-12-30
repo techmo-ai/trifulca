@@ -74,7 +74,17 @@ func _servidor() -> void:
 		await espera(0.02)
 		limite -= 0.02
 	revisar(ana.estado == Peleador.E.AGARRE and beto.estado == Peleador.E.AGARRADO, "Ana tacklea a Beto")
-	await espera(1.5)
+	await espera(2.2)
+	ana.aparecer(Vector3(1.5, 0.1, 11))
+	beto.aparecer(Vector3(1.5, 0.1, 2))
+	beto.proteccion = 0.0
+	ana.recibir_arma(Armas.BAZOOCA, 1, 2, true)
+	limite = 8.0
+	while ana.bajas < 2 and limite > 0.0:
+		await espera(0.02)
+		limite -= 0.02
+	revisar(ana.bajas == 2 and not beto.vivo(), "el misil de Ana elimina a Beto")
+	await espera(0.5)
 	m.auto.global_position = ana.global_position + Vector3(2.5, 0.5, 0)
 	limite = 12.0
 	var manejo := false
@@ -168,6 +178,26 @@ func _cliente() -> void:
 		revisar(otro.estado == Peleador.E.AGARRADO, "ve a Beto agarrado")
 		await espera(1.6)
 		revisar(yo.estado == Peleador.E.NORMAL, "se levanta")
+		limite = 5.0
+		while yo.slots[4] != Armas.BAZOOCA and limite > 0.0:
+			await espera(0.02)
+			limite -= 0.02
+		yo.elegir_slot(4)
+		yo.giro = 0.0
+		yo.inclinacion = -0.05
+		yo.apuntar = true
+		await espera(0.6)
+		yo.atacar = true
+		await espera(0.1)
+		yo.atacar = false
+		yo.apuntar = false
+		var vio := false
+		limite = 5.0
+		while yo.bajas < 2 and limite > 0.0:
+			vio = vio or (m.misiles._dibujos[0].visible and otro.estado == Peleador.E.MONTADO)
+			await espera(0.02)
+			limite -= 0.02
+		revisar(vio, "ve el misil llevándose a Beto")
 		m.red.ultimo_error = 0.0
 		await espera(0.5)
 		yo.pide_auto = true
@@ -209,6 +239,24 @@ func _cliente() -> void:
 		while yo.slots[3] < 0 and yo.estado != Peleador.E.NORMAL and limite > 0.0:
 			await espera(0.02)
 			limite -= 0.02
+		limite = 10.0
+		while yo.estado != Peleador.E.MONTADO and limite > 0.0:
+			await espera(0.02)
+			limite -= 0.02
+		revisar(yo.estado == Peleador.E.MONTADO, "se lo lleva el misil de Ana")
+		var alto := yo.global_position.y
+		var salto := 0.0
+		var previa := yo.global_position
+		while yo.vivo() and yo.estado == Peleador.E.MONTADO and limite > -4.0:
+			yo.inclinacion = 0.9
+			yo.giro = 0.0
+			await process_frame
+			salto = maxf(salto, yo.global_position.distance_to(previa))
+			previa = yo.global_position
+			alto = maxf(alto, yo.global_position.y)
+			limite -= 1.0 / 60.0
+		revisar(alto > 2.0, "lo dirige hacia arriba (%.1f m)" % alto)
+		revisar(salto < 1.5, "viaja sin saltos (máximo %.2f m)" % salto)
 		revisar(not m.objetos.lista.is_empty(), "ve los objetos del piso (%d)" % m.objetos.lista.size())
 	m.red.salir()
 	revisar(m.red.modo == Red.Modo.LOCAL and m.local == m.peleadores[0], "vuelve al juego local")

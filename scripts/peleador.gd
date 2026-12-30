@@ -3,8 +3,8 @@ extends CharacterBody3D
 # Personaje. Jugador, bot o red solo rellenan las "órdenes"; paso() hace el resto.
 # Los estados que uno mismo empieza (golpe, patada, tackle) se predicen en el cliente.
 # Los que impone otro (caer, ser agarrado, morir) los decide el servidor: ver imponer().
-enum E { NORMAL, GOLPE1, GOLPE2, GOLPE3, BATAZO, PATADA, TACKLE, RODAR, GOLPEADO, CAIDO, AGARRADO, AGARRE, MUERTO }
-const DURA := {E.GOLPE1: 0.3, E.GOLPE2: 0.3, E.GOLPE3: 0.44, E.BATAZO: 0.5, E.RODAR: 0.45, E.GOLPEADO: 0.32, E.CAIDO: 1.3, E.AGARRADO: 1.2, E.AGARRE: 1.2}
+enum E { NORMAL, GOLPE1, GOLPE2, GOLPE3, BATAZO, PATADA, TACKLE, RODAR, GOLPEADO, CAIDO, AGARRADO, AGARRE, MUERTO, MONTADO, TAJO }
+const DURA := {E.GOLPE1: 0.3, E.GOLPE2: 0.3, E.GOLPE3: 0.44, E.BATAZO: 0.5, E.TAJO: 0.44, E.RODAR: 0.45, E.GOLPEADO: 0.32, E.CAIDO: 1.3, E.AGARRADO: 1.2, E.AGARRE: 1.2}
 const VIDA_MAX := 100
 const CAMINAR := 5.0
 const CORRER := 9.0
@@ -112,7 +112,7 @@ func bloqueando() -> bool:
 	return apuntar and estado == E.NORMAL and Armas.LISTA[arma].melee and auto == null
 
 func derribable() -> bool:
-	return vivo() and auto == null and _firme <= 0.0 and proteccion <= 0.0 and estado not in [E.CAIDO, E.AGARRADO, E.AGARRE] and not (estado == E.RODAR and t_estado < 0.3)
+	return vivo() and auto == null and _firme <= 0.0 and proteccion <= 0.0 and estado not in [E.CAIDO, E.AGARRADO, E.AGARRE, E.MONTADO] and not (estado == E.RODAR and t_estado < 0.3)
 
 # --- Armas ---
 
@@ -222,11 +222,13 @@ func activar(si: bool) -> void:
 
 # --- Daño: solo decide el servidor (o la partida local) ---
 
-# tipo: "bala", "melee", "patada", "auto", "explosion". Devuelve false si no le hizo nada.
+# tipo: "bala", "melee", "patada", "auto", "explosion", "misil". Devuelve false si no le hizo nada.
 func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala") -> bool:
 	if partida.red.es_cliente() or not vivo() or proteccion > 0.0 or (estado == E.RODAR and t_estado < 0.3):
 		return false
-	if estado in [E.CAIDO, E.AGARRADO, E.AGARRE] and tipo != "explosion":
+	if estado == E.MONTADO and tipo != "misil":
+		return false
+	if estado in [E.CAIDO, E.AGARRADO, E.AGARRE] and tipo not in ["explosion", "misil"]:
 		if tipo != "bala":
 			return false
 		cantidad = ceili(cantidad * 0.5)
@@ -324,8 +326,9 @@ func _simular(delta: float) -> void:
 			reservas[arma] -= pone
 	match estado:
 		E.NORMAL: _normal(delta)
-		E.GOLPE1, E.GOLPE2, E.GOLPE3, E.BATAZO: _golpeando(delta)
+		E.GOLPE1, E.GOLPE2, E.GOLPE3, E.BATAZO, E.TAJO: _golpeando(delta)
 		E.PATADA: _pateando(delta)
+		E.MONTADO: pass # lo mueve el misil: ver misiles.gd
 		E.TACKLE: _tackleando(delta)
 		E.RODAR:
 			_deslizar(_dir * lerpf(11.5, 7.0, t_estado / DURA[E.RODAR]), 90.0, delta)
@@ -383,7 +386,7 @@ func _normal(delta: float) -> void:
 			velocity = _dir * 11.0 + Vector3.UP * clampf(velocity.y, 1.5, 2.5)
 			return
 		if piso:
-			_empezar_golpe(E.GOLPE1 if arma == Armas.PUNOS else E.BATAZO)
+			_empezar_golpe(E.GOLPE1 if arma == Armas.PUNOS else (E.TAJO if arma == Armas.ESPADA else E.BATAZO))
 			return
 	var rapidez := CORRER if corre else (CAMINAR * (0.55 if bloqueando() else 1.0))
 	if saltar and piso:
@@ -442,7 +445,7 @@ func _empezar_golpe(e: E) -> void:
 	_empezar(e)
 
 func _golpeando(delta: float) -> void:
-	var toque := 0.18 if estado == E.BATAZO else 0.12
+	var toque := 0.18 if estado == E.BATAZO else (0.15 if estado == E.TAJO else 0.12)
 	if t_estado < toque + 0.02:
 		_deslizar(_dir * _avance, 400.0, delta)
 	else:
@@ -533,52 +536,86 @@ func _disparar(a: Dictionary) -> void:
 	balas[arma] -= 1
 	espera_ataque = a.cadencia
 	_t_tiro = 0.0
-	var persona := partida.es_persona(self)
 	var desde := pecho()
 	var hacia := (punto_mira - desde).normalized()
 	var origen := desde + Basis(Vector3.UP, giro) * Vector3(0.18, 0.12, -0.75)
 	var disp: float = a.dispersion
-	var ayuda := 0.18 if persona else 0.0 # metros que se le perdonan a la puntería
+	var ayuda := 0.18 if partida.es_persona(self) else 0.0 # metros que se le perdonan a la puntería
 	if en_mira():
 		var vista := Basis.from_euler(Vector3(inclinacion, giro, 0))
 		desde = ojo()
 		hacia = vista * Vector3.FORWARD
 		if primera:
-			# El trazo nace lejos del ojo, para no tapar la mira.
-			origen = desde + vista * (Vector3(0, -0.4, -9.0) if a.get("telescopica", false) else Vector3(0, -0.16, -3.0))
-		disp = 0.0
+			origen = desde + vista * Vector3(0, -0.16, -3.0) # lejos del ojo, para no tapar la mira
+		disp = a.get("dispersion_mira", 0.0)
 		ayuda = 0.07
-	if disp > 0.0:
-		hacia = (hacia + Vector3(randfn(0, disp), randfn(0, disp), randfn(0, disp))).normalized()
-	var q := PhysicsRayQueryParameters3D.create(desde, desde + hacia * a.alcance, 1 | 4)
+	if a.has("misil"):
+		_lanzar_misil(a, desde, hacia, disp)
+		return
+	var fines := PackedVector3Array()
+	var tocados := {} # rival -> [perdigones, en la cabeza]
+	var autos := {}
+	for k in a.get("perdigones", 1):
+		var dir := (hacia + Vector3(randfn(0, disp), randfn(0, disp), randfn(0, disp))).normalized() if disp > 0.0 else hacia
+		var t := _trazar(desde, dir, a.alcance, ayuda)
+		fines.append(t.fin)
+		if t.victima:
+			var n: Array = tocados.get(t.victima, [0, false])
+			tocados[t.victima] = [n[0] + 1, n[1] or (t.cabeza and not a.has("perdigones"))]
+		elif t.auto:
+			autos[t.auto] = autos.get(t.auto, 0) + 1
+	if desde.distance_to(fines[0]) < desde.distance_to(origen) + 1.0:
+		origen = desde.lerp(fines[0], 0.6)
+	for fin in fines:
+		partida.efectos.disparo(origen, fin)
+	partida.sonidos.en(a.sonido, origen)
+	partida.red.difundir_ataque(self, origen, fines)
+	for o: Peleador in tocados:
+		var n: int = tocados[o][0]
+		var cabeza: bool = tocados[o][1]
+		if o.danar(roundi(a.dano * n * (1.6 if cabeza else 1.0)), hacia * a.empuje * n, self):
+			partida.acierto(self, cabeza, not o.vivo())
+			if n >= 6 and o.vivo(): # escopetazo de cerca: lo tira
+				o.derribar(hacia * 7.0 + Vector3.UP * 3.5)
+	for v: Auto in autos:
+		if v.conductor:
+			v.conductor.danar(a.dano * autos[v], Vector3.ZERO, self)
+		else:
+			v.danar(a.dano * autos[v], self)
+
+# Hasta dónde llega una bala y a quién toca.
+func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(desde, desde + hacia * alcance, 1 | 4)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
-	var fin: Vector3 = r.position if r else q.to
+	var t := {"fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto}
 	# A los rivales se les apunta donde el tirador los ve, no donde ya están en el servidor.
-	var victima: Peleador = null
-	var cabeza := false
 	for o in partida.peleadores:
 		if o == self or not o.vivo() or o.auto:
 			continue
 		var pie := partida.red.posicion_vista(self, o)
 		var alto := 0.4 if o.en_piso() else 1.55
-		var c := Geometry3D.get_closest_points_between_segments(desde, fin, pie + Vector3.UP * 0.3, pie + Vector3.UP * alto)
+		var c := Geometry3D.get_closest_points_between_segments(desde, t.fin, pie + Vector3.UP * 0.3, pie + Vector3.UP * alto)
 		if c[0].distance_to(c[1]) < 0.36 + ayuda:
-			victima = o
-			fin = c[0]
-			cabeza = persona and en_mira() and c[0].y - pie.y > 1.45 and not o.en_piso()
-	if desde.distance_to(fin) < desde.distance_to(origen) + 1.0:
-		origen = desde.lerp(fin, 0.6)
-	partida.efectos.disparo(origen, fin)
-	partida.sonidos.en(a.sonido, origen)
-	partida.red.difundir_ataque(self, origen, fin)
-	if victima:
-		if victima.danar(roundi(a.dano * (1.6 if cabeza else 1.0)), hacia * a.empuje, self):
-			partida.acierto(self, cabeza, not victima.vivo())
-	elif r and r.collider is Auto:
-		if r.collider.conductor:
-			r.collider.conductor.danar(a.dano, Vector3.ZERO, self)
-		else:
-			r.collider.danar(a.dano, self)
+			t.victima = o
+			t.fin = c[0]
+			t.cabeza = en_mira() and partida.es_persona(self) and c[0].y - pie.y > 1.45 and not o.en_piso()
+	return t
+
+func _lanzar_misil(a: Dictionary, desde: Vector3, hacia: Vector3, disp: float) -> void:
+	var vista := Basis.looking_at(hacia, Vector3.RIGHT if absf(hacia.y) > 0.98 else Vector3.UP)
+	var boca := desde + vista * Vector3(0.18, 0.1, -0.9)
+	var meta: Vector3 = _trazar(desde, hacia, a.alcance, 0.0).fin
+	# Con una pared pegada, el misil sale desde el cuerpo y no del otro lado.
+	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, boca, 1 | 4)).is_empty() or desde.distance_to(meta) < 2.0:
+		boca = desde
+	var dir := (meta - boca).normalized() if boca.distance_to(meta) > 0.5 else hacia
+	dir = (dir + Vector3(randfn(0, disp), randfn(0, disp * 0.6), randfn(0, disp))).normalized()
+	if not partida.red.es_cliente():
+		partida.misiles.lanzar(self, boca, dir)
+	partida.efectos.humo(desde - hacia * 0.8)
+	partida.sonidos.en(a.sonido, boca)
+	partida.red.difundir_ataque(self, boca, PackedVector3Array())
+	recargar()
 
 # --- Lo que se ve ---
 
@@ -589,7 +626,7 @@ func _process(delta: float) -> void:
 		_dolor = 1.0
 		partida.efectos.salpicar(pecho())
 	_vida_vista = vida
-	if externo and estado != _estado_visto and estado in [E.GOLPE1, E.GOLPE2, E.GOLPE3, E.BATAZO, E.PATADA, E.TACKLE]:
+	if externo and estado != _estado_visto and estado in [E.GOLPE1, E.GOLPE2, E.GOLPE3, E.BATAZO, E.TAJO, E.PATADA, E.TACKLE]:
 		if partida.red.es_cliente():
 			partida.sonidos.en("aire", pecho())
 	_estado_visto = estado
@@ -627,6 +664,14 @@ func _animar(delta: float) -> void:
 		E.GOLPE2: p = A.secuencia([[0.0, A.PINA_D], [0.1, A.PINA_I], [0.18, A.PINA_I], [0.3, A.GUARDIA]], t)
 		E.GOLPE3: p = A.secuencia([[0.0, A.GUARDIA], [0.07, A.GANCHO_0], [0.15, A.GANCHO_1], [0.28, A.GANCHO_1], [0.44, A.GUARDIA]], t)
 		E.BATAZO: p = A.secuencia([[0.0, A.GUARDIA_BATE], [0.1, A.BATE_0], [0.2, A.BATE_1], [0.34, A.BATE_1], [0.5, A.GUARDIA_BATE]], t)
+		E.TAJO: p = A.secuencia([[0.0, A.GUARDIA_BATE], [0.08, A.TAJO_0], [0.17, A.TAJO_1], [0.3, A.TAJO_1], [0.44, A.GUARDIA_BATE]], t)
+		E.MONTADO: # doblado sobre la punta del misil, pataleando
+			p = A.DOBLADO.duplicate()
+			p.brazo_i = Vector3(100 + 26 * sin(t * 31), 0, -34)
+			p.brazo_d = Vector3(100 + 26 * cos(t * 27), 0, 34)
+			p.pierna_i = Vector3(66 + 14 * sin(t * 25), 0, -10)
+			p.pierna_d = Vector3(56 + 14 * cos(t * 29), 0, 10)
+			pegar_piso = false
 		E.PATADA:
 			p = A.secuencia([[0.0, A.SALTO], [0.08, A.PATADA]], t)
 			pegar_piso = false
@@ -674,7 +719,7 @@ func _animar(delta: float) -> void:
 				p = A.caminar(_fase)
 				ritmo = 40.0
 			else:
-				p = A.ARMADO if con_arma else (A.GUARDIA_BATE if arma == Armas.BATE else A.GUARDIA)
+				p = A.ARMADO if con_arma else (A.GUARDIA_BATE if a.slot == 2 else A.GUARDIA)
 			if con_arma and baja_arma == 0.0:
 				p = p.duplicate()
 				var golpe := maxf(0.0, 1.0 - _t_tiro / 0.1) * 5.0
@@ -687,12 +732,12 @@ func _animar(delta: float) -> void:
 	_cuerpo.posar(_pose)
 	if not (_dormido_en_aire() and estado == E.MUERTO):
 		_cuerpo.apoyar(pegar_piso)
-	if arma == Armas.BATE and _cuerpo.arma: # al pegar, el bate se extiende hacia el rival
-		_cuerpo.arma.rotation.x = -1.4 * smoothstep(0.1, 0.18, t) * (1.0 - smoothstep(0.32, 0.45, t)) if estado == E.BATAZO else 0.0
+	if a.slot == 2 and _cuerpo.arma: # al pegar, el arma se extiende hacia el rival
+		_cuerpo.arma.rotation.x = -1.4 * smoothstep(0.1, 0.18, t) * (1.0 - smoothstep(0.32, 0.45, t)) if estado in [E.BATAZO, E.TAJO] else 0.0
 	if con_arma:
 		_cuerpo.arma.visible = estado in [E.NORMAL, E.GOLPEADO, E.PATADA, E.TACKLE]
 		if _cuerpo.arma.visible:
-			if baja_arma > 0.0:
+			if baja_arma > 0.0 and not a.has("misil"): # la bazooca va siempre al hombro
 				_cuerpo.apuntar(a.pos + Vector3(0.02, -0.12, 0.1), a.apoyo, Vector3(-0.5, 0.7, 0))
 			else:
 				_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)

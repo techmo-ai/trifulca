@@ -49,6 +49,8 @@ def main():
     guardar("subfusil", mezclar(ruido(0.14, 0.02, 8000, 1.5), ruido(0.14, 0.04, 1300, 1.3), tono(0.09, 380, 110, 0.03, 0.7)), 0.7, 1.8)
     guardar("rifle", mezclar(ruido(0.5, 0.03, 9000, 1.8), ruido(0.5, 0.15, 700, 2.4), tono(0.3, 240, 45, 0.09, 1.2)), 0.95, 2.4)
     guardar("explosion", mezclar(ruido(1.1, 0.05, 6000, 1.6), ruido(1.1, 0.35, 420, 3.2), tono(0.8, 120, 28, 0.25, 1.6)), 0.98, 2.2)
+    guardar("escopeta", mezclar(ruido(0.6, 0.05, 5000, 2.0), ruido(0.6, 0.18, 600, 2.8), tono(0.3, 200, 40, 0.1, 1.4)), 0.95, 2.6)
+    guardar("bazooca", mezclar(ruido(0.7, 0.3, 2600, 1.6, 0.02), ruido(0.7, 0.12, 500, 2.4), tono(0.35, 170, 45, 0.12, 1.2)), 0.9, 1.8)
     guardar("acierto", mezclar(tono(0.06, 1900, 1500, 0.5, 30), ruido(0.02, 0.6, 7000, 60)), 0.6)
     guardar("aire", ruido(0.2, 0.07, 1800, 1.0, 0.05), 0.4)
     guardar("golpe", mezclar(ruido(0.16, 0.015, 3500, 1.2), ruido(0.16, 0.05, 500, 1.6), tono(0.16, 190, 55, 0.05, 1.3)), 0.9, 1.8)

@@ -3,6 +3,7 @@ extends Node3D
 # Armas y botiquines en el piso. El servidor manda la lista cuando cambia.
 const BOTIQUIN := 100
 const VUELVE := 12.0
+const VUELVE_BAZOOCA := 30.0
 const DURA_SUELTO := 20.0
 const MAX := 24
 var partida: Partida
@@ -51,7 +52,7 @@ func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3
 
 func _quitar(o: Dictionary) -> void:
 	if o.lugar >= 0:
-		_espera[o.lugar] = VUELVE
+		_espera[o.lugar] = VUELVE_BAZOOCA if o.tipo == Armas.BAZOOCA else VUELVE
 	lista.erase(o)
 	cambio()
 
@@ -142,7 +143,7 @@ func _dibujar() -> void:
 	for o in lista:
 		quedan[o.id] = true
 		if not _vistas.has(o.id):
-			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else Armas.LISTA[o.tipo].modelo)
+			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else Armas.LISTA[o.tipo].modelo, false)
 			n.scale = Vector3.ONE * 1.25
 			n.position = o.pos + Vector3.UP * 0.6
 			n.set_meta("desde", o.desde)

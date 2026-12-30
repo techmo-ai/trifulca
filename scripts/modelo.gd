@@ -112,10 +112,9 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 			caja(n, Vector3(0.045, 0.1, 0.085), Vector3(0, -0.12, -0.2), goma, Vector3(26, 0, 0), borde)
 			poner(n, torno([[0.0, 0.035, 0.05], [0.3, 0.036, 0.085, 0.03]], 8), Vector3(0, 0.07, 0.06), madera, Vector3(90, 0, 0), borde)
 			caja(n, Vector3(0.065, 0.17, 0.025), Vector3(0, 0.04, 0.37), goma)
-			tubo(n, 0.03, 0.026, -0.2, 0.03, 0.18, goma, 8, borde)
-			tubo(n, 0.024, 0.024, -0.205, -0.2, 0.18, Color(0.3, 0.75, 0.8))
-			for z in [-0.14, -0.03]:
-				caja(n, Vector3(0.02, 0.04, 0.03), Vector3(0, 0.145, z), metal)
+			for x in [-0.016, 0.016]:
+				caja(n, Vector3(0.01, 0.042, 0.03), Vector3(x, 0.153, -0.02), goma)
+			caja(n, Vector3(0.009, 0.056, 0.012), Vector3(0, 0.139, -0.72), Color(1, 0.55, 0.1))
 		"espada":
 			poner(n, torno([[0.0, 0.012, 0.045], [0.5, 0.012, 0.062, 0.012], [0.66, 0.01, 0.05, 0.02], [0.8, 0.003, 0.008, 0.05]], 4), Vector3(0, 0, -0.13), claro.lightened(0.25), Vector3(-90, 0, 0), borde)
 			caja(n, Vector3(0.05, 0.19, 0.035), Vector3(0, 0, -0.12), Color(0.85, 0.62, 0.2), Vector3.ZERO, borde)
@@ -134,7 +133,9 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 				tubo(n, 0.054, 0.054, z - 0.008, z + 0.008, 0.052, Color(0.4, 0.22, 0.1))
 			for k in 4:
 				tubo(n, 0.014, 0.014, -0.02, 0.05, 0.0, Color(0.8, 0.22, 0.18), 6).position = Vector3(0.055, 0.1 , -0.05 - k * 0.04)
-			caja(n, Vector3(0.014, 0.03, 0.014), Vector3(0, 0.155, -0.72), Color(0.95, 0.6, 0.15))
+			caja(n, Vector3(0.012, 0.03, 0.014), Vector3(0, 0.152, -0.72), Color(1, 0.55, 0.1))
+			for x in [-0.018, 0.018]:
+				caja(n, Vector3(0.011, 0.04, 0.03), Vector3(x, 0.152, -0.05), goma)
 		"bazooca":
 			caja(n, Vector3(0.05, 0.16, 0.07), Vector3(0, -0.02, 0.02), goma, Vector3(-12, 0, 0), borde)
 			caja(n, Vector3(0.05, 0.15, 0.06), Vector3(0, -0.01, -0.3), goma, Vector3(8, 0, 0), borde)
@@ -143,8 +144,12 @@ static func arma(tipo: String, borde := 0.0) -> Node3D:
 			tubo(n, 0.084, 0.13, 0.43, 0.6, 0.15, metal, 10, borde)
 			for z in [-0.4, 0.3]:
 				tubo(n, 0.09, 0.09, z - 0.025, z + 0.025, 0.15, Color(0.95, 0.8, 0.25), 10)
-			caja(n, Vector3(0.03, 0.12, 0.1), Vector3(-0.09, 0.25, -0.18), metal, Vector3.ZERO, borde)
-			caja(n, Vector3(0.036, 0.06, 0.02), Vector3(-0.09, 0.27, -0.235), Color(0.3, 0.8, 0.85))
+			caja(n, Vector3(0.03, 0.07, 0.08), Vector3(-0.09, 0.225, -0.2), metal, Vector3.ZERO, borde)
+			for x in [-0.118, -0.062]: # marco de la mira, al costado del tubo
+				caja(n, Vector3(0.007, 0.066, 0.012), Vector3(x, 0.29, -0.235), goma)
+			for y in [0.26, 0.32]:
+				caja(n, Vector3(0.063, 0.007, 0.012), Vector3(-0.09, y, -0.235), goma)
+			caja(n, Vector3(0.008, 0.1, 0.012), Vector3(-0.09, 0.24, -0.5), Color(1, 0.55, 0.1))
 		"misil":
 			poner(n, torno([[-0.28, 0.05, 0.05], [0.0, 0.07, 0.07], [0.12, 0.07, 0.07], [0.27, 0.015, 0.015]], 8), Vector3.ZERO, Color(0.85, 0.24, 0.2), Vector3(-90, 0, 0), borde)
 			tubo(n, 0.074, 0.074, -0.06, -0.01, 0.0, Color(0.96, 0.93, 0.85))
@@ -184,6 +189,13 @@ static func material_unido() -> StandardMaterial3D:
 		poner_borde(borde_activo)
 	return _unido
 
+static var _liso: StandardMaterial3D
+static func material_liso() -> StandardMaterial3D:
+	if _liso == null:
+		_liso = material_unido().duplicate()
+		_liso.next_pass = null
+	return _liso
+
 # El borde negro dibuja cada modelo dos veces: se puede apagar en PCs lentas.
 static func poner_borde(si: bool) -> void:
 	borde_activo = si
@@ -204,7 +216,7 @@ static func sumar(st: SurfaceTool, pieza: MeshInstance3D, t: Transform3D, hueso 
 			st.set_weights(PackedFloat32Array([1, 0, 0, 0]))
 		st.add_vertex(t * puntos[i])
 
-static func arma_unida(tipo: String) -> MeshInstance3D:
+static func arma_unida(tipo: String, borde := true) -> MeshInstance3D:
 	if not _armas.has(tipo):
 		var n := arma(tipo) if tipo != "botiquin" else _botiquin()
 		var st := SurfaceTool.new()
@@ -221,7 +233,7 @@ static func arma_unida(tipo: String) -> MeshInstance3D:
 		n.free()
 	var m := MeshInstance3D.new()
 	m.mesh = _armas[tipo]
-	m.material_override = material_unido()
+	m.material_override = material_unido() if borde else material_liso()
 	return m
 
 # Arma con los dos antebrazos del personaje, para la vista en primera persona. Una sola malla.
@@ -234,7 +246,7 @@ static func arma_en_mano(tipo: String, estilo: String, apoyo: Vector3) -> Mesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := arma(tipo)
 	for p in n.get_children():
-		if p is MeshInstance3D and p.position.z < 0.1: # sin culata: taparía la mira
+		if p is MeshInstance3D and (tipo == "bazooca" or (p.transform * p.mesh.get_aabb()).end.z < 0.2): # sin culata: taparía la mira
 			sumar(st, p, p.transform)
 	n.free()
 	var c := Cuerpo.new(estilo)

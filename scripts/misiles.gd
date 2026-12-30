@@ -1,0 +1,147 @@
+class_name Misiles
+extends Node3D
+# Misiles de la bazooca. El servidor los mueve; los clientes solo los dibujan.
+# Si le pega de lleno a alguien, se lo lleva puesto y esa persona lo dirige con la vista.
+const RAPIDO := 27.0
+const LLEVADO := 10.0
+const DURA_LLEVADO := 3.0
+const DURA_LIBRE := 4.0
+const GIRO := 4.5 # radianes por segundo que puede doblar quien va arriba
+const RADIO := 5.5
+const DANO := 95
+const DANO_AUTO := 220
+const MAX := 8
+var partida: Partida
+var lista: Array[Dictionary] = [] # id, pos, dir, autor, pasajero, t
+var _dibujos: Array[MeshInstance3D] = []
+var _id := 0
+var _estela := 0.0
+
+func _ready() -> void:
+	for i in MAX:
+		var m := Modelo.arma_unida("misil")
+		m.hide()
+		add_child(m)
+		_dibujos.append(m)
+
+func reiniciar() -> void:
+	lista.clear()
+
+func lanzar(autor: Peleador, pos: Vector3, dir: Vector3) -> void:
+	if lista.size() >= MAX:
+		return
+	_id = (_id + 1) % 10000
+	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0})
+
+func _physics_process(delta: float) -> void:
+	if partida.red.es_cliente():
+		return
+	for m in lista.duplicate():
+		m.t += delta
+		if m.pasajero:
+			_llevar(m, delta)
+		else:
+			_volar(m, delta)
+
+func _volar(m: Dictionary, delta: float) -> void:
+	# Se bambolea un poco: la bazooca no es un arma de precisión.
+	var dir: Vector3 = (m.dir + Vector3(sin(m.t * 17.0 + m.id), cos(m.t * 13.0 + m.id) * 0.6, cos(m.t * 15.0 + m.id * 2.0)) * 0.018).normalized()
+	var fin: Vector3 = m.pos + dir * RAPIDO * delta
+	var r := _choque(m.pos, fin)
+	if r:
+		fin = r.position
+	var tocado: Peleador = null
+	for o in partida.peleadores:
+		if o == m.autor or not o.vivo() or o.auto or (o.estado == Peleador.E.RODAR and o.t_estado < 0.3):
+			continue
+		var alto := 0.4 if o.en_piso() else 1.55
+		var c := Geometry3D.get_closest_points_between_segments(m.pos, fin, o.global_position + Vector3.UP * 0.3, o.global_position + Vector3.UP * alto)
+		if c[0].distance_to(c[1]) < 0.55:
+			tocado = o
+			fin = c[0]
+	m.pos = fin
+	if tocado:
+		if tocado.derribable():
+			_enganchar(m, tocado)
+		else: # en el piso, protegido o ya en otro misil
+			tocado.danar(999, m.dir * 6.0 + Vector3.UP * 6.0, m.autor, "misil")
+			_explotar(m)
+	elif r:
+		_explotar(m, r.collider as Auto)
+	elif m.t > DURA_LIBRE:
+		_explotar(m)
+
+func _enganchar(m: Dictionary, o: Peleador) -> void:
+	m.pasajero = o
+	m.t = 0.0
+	m.pos = Vector3(m.pos.x, maxf(m.pos.y, o.global_position.y + 1.0), m.pos.z)
+	o.imponer(Peleador.E.MONTADO, m.dir * LLEVADO)
+	partida.golpe(o.pecho(), true)
+	partida.acierto(m.autor, false, false)
+
+func _llevar(m: Dictionary, delta: float) -> void:
+	var o: Peleador = m.pasajero
+	if not o.vivo() or o.estado != Peleador.E.MONTADO: # se fue de la partida
+		_explotar(m)
+		return
+	if m.t > 0.35:
+		var meta := Basis.from_euler(Vector3(o.inclinacion, o.giro, 0)) * Vector3.FORWARD
+		var ang: float = m.dir.angle_to(meta)
+		if ang > 3.0:
+			m.dir = m.dir.rotated(Vector3.UP, GIRO * delta)
+		elif ang > 0.001:
+			m.dir = m.dir.slerp(meta, minf(1.0, GIRO * delta / ang)).normalized()
+	var paso: Vector3 = m.dir * LLEVADO * delta
+	var r := _choque(m.pos, m.pos + paso + m.dir * 0.7)
+	m.pos += paso
+	o.global_position = m.pos + m.dir * 0.4 + Vector3.DOWN * 0.95
+	o.velocity = m.dir * LLEVADO
+	o.rumbo = atan2(m.dir.x, m.dir.z)
+	var choca: bool = not r.is_empty() or m.t > DURA_LLEVADO
+	for x in partida.peleadores:
+		if x != o and x.vivo() and x.auto == null and x.pecho().distance_to(m.pos) < 1.2:
+			choca = true
+			x.danar(999, m.dir * 6.0 + Vector3.UP * 6.0, o, "misil") # impacto directo: mata
+	if choca:
+		_explotar(m, r.get("collider") as Auto)
+
+func _choque(desde: Vector3, hasta: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(desde, hasta, 1 | 4))
+
+func _explotar(m: Dictionary, contra: Auto = null) -> void:
+	lista.erase(m)
+	var culpable: Peleador = m.autor
+	var o: Peleador = m.pasajero
+	if o and o.vivo() and o.estado == Peleador.E.MONTADO:
+		culpable = o # las eliminaciones de la explosión son de quien dirigía
+		o.danar(999, -m.dir * 5.0 + Vector3.UP * 7.0, m.autor, "misil")
+		partida.acierto(m.autor, false, true)
+	if contra:
+		contra.danar(DANO_AUTO, culpable)
+	partida.explotar(m.pos, RADIO, DANO, culpable)
+
+# --- Red y dibujo ---
+
+func empaquetar() -> PackedFloat32Array:
+	var f := PackedFloat32Array()
+	for m in lista:
+		f.append_array([m.id, m.pos.x, m.pos.y, m.pos.z, m.dir.x, m.dir.y, m.dir.z])
+	return f
+
+func _process(delta: float) -> void:
+	if not partida.red.es_cliente():
+		ver(lista, delta)
+
+func ver(misiles: Array[Dictionary], delta: float) -> void:
+	_estela -= delta
+	var humea := _estela <= 0.0
+	if humea:
+		_estela = 0.05
+	for i in MAX:
+		var d := _dibujos[i]
+		d.visible = i < misiles.size()
+		if d.visible:
+			var dir: Vector3 = misiles[i].dir
+			d.global_transform = Transform3D(Basis.looking_at(dir, Vector3.RIGHT if absf(dir.y) > 0.98 else Vector3.UP), misiles[i].pos)
+			if humea:
+				partida.efectos.estela(d.global_position - dir * 0.4)

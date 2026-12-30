@@ -4,11 +4,12 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 3
+const PROTOCOLO := 4
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 21
 const POR_AUTO := 11
+const POR_MISIL := 7
 const TIRON := 2.5 # error en metros a partir del cual se corrige de golpe
 enum Modo { LOCAL, SERVIDOR, CLIENTE }
 
@@ -223,7 +224,7 @@ func baja(autor: int, victima: int) -> void:
 
 # --- Efectos: el que ataca ya los vio en su pantalla ---
 
-func difundir_ataque(p: Peleador, desde: Vector3, hasta: Vector3) -> void:
+func difundir_ataque(p: Peleador, desde: Vector3, hasta: PackedVector3Array) -> void:
 	if modo != Modo.SERVIDOR:
 		return
 	var i := partida.peleadores.find(p)
@@ -232,9 +233,10 @@ func difundir_ataque(p: Peleador, desde: Vector3, hasta: Vector3) -> void:
 			ataque.rpc_id(id, i, desde, hasta)
 
 @rpc("authority", "unreliable")
-func ataque(i: int, desde: Vector3, hasta: Vector3) -> void:
+func ataque(i: int, desde: Vector3, hasta: PackedVector3Array) -> void:
 	var p := partida.peleadores[i]
-	partida.efectos.disparo(desde, hasta)
+	for fin in hasta:
+		partida.efectos.disparo(desde, fin)
 	p._t_tiro = 0.0
 	var a := Armas.LISTA[p.arma]
 	partida.sonidos.en("pistola" if a.melee else a.sonido, desde)
@@ -401,13 +403,15 @@ func _mandar_foto() -> void:
 	var q := a.global_basis.get_rotation_quaternion()
 	f.append_array([x.x, x.y, x.z, q.x, q.y, q.z, q.w, a.rapidez, a.rumbo, partida.peleadores.find(a.conductor), a.vida])
 	f.append_array([partida.tiempo, float(partida.terminada)])
+	f.append_array(partida.misiles.empaquetar())
 	var t := _tic / float(Engine.physics_ticks_per_second)
 	for id in _lugar_de:
 		foto.rpc_id(id, t, _datos[id].seq, f)
 
 @rpc("authority", "unreliable_ordered")
 func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
-	if modo != Modo.CLIENTE or f.size() != POR_PELEADOR * partida.peleadores.size() + POR_AUTO + 2:
+	var fijo := POR_PELEADOR * partida.peleadores.size() + POR_AUTO + 2 # después vienen los misiles
+	if modo != Modo.CLIENTE or f.size() < fijo or (f.size() - fijo) % POR_MISIL != 0:
 		return
 	if absf(_reloj - t) > 0.25:
 		_reloj = t
@@ -416,8 +420,8 @@ func foto(t: float, visto: int, f: PackedFloat32Array) -> void:
 	_fotos.append({"t": t, "f": f})
 	if _fotos.size() > 20:
 		_fotos.pop_front()
-	partida.tiempo = f[-2]
-	partida.terminada = f[-1] > 0.5
+	partida.tiempo = f[fijo - 2]
+	partida.terminada = f[fijo - 1] > 0.5
 	latencia = roundi(multiplayer.multiplayer_peer.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	var conductor := int(f[POR_PELEADOR * partida.peleadores.size() + 9])
 	partida.auto.conductor = partida.peleadores[conductor] if conductor >= 0 else null
@@ -464,6 +468,10 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: bool) ->
 			p.velocity = vel
 			p.rumbo = f[b + 20]
 			p.recargando = 0.0
+	if p.estado == Peleador.E.MONTADO: # lo mueve el misil del servidor: ver _process
+		p.velocity = vel
+		_historia.clear()
+		return
 	if volvio or bajo or maneja:
 		p.global_position = pos
 		p.velocity = vel
@@ -519,10 +527,13 @@ func _process(delta: float) -> void:
 	var b: Dictionary = _fotos[mini(1, _fotos.size() - 1)]
 	var k := clampf((t - a.t) / maxf(0.001, b.t - a.t), 0.0, 1.0)
 	for i in partida.peleadores.size():
-		if i == _yo:
-			continue
 		var n := i * POR_PELEADOR
 		var p := partida.peleadores[i]
+		if i == _yo:
+			if p.estado == Peleador.E.MONTADO:
+				p.global_position = _mezclar(a.f, b.f, n, k)
+				p.rumbo = lerp_angle(a.f[n + 20], b.f[n + 20], k)
+			continue
 		p.global_position = _mezclar(a.f, b.f, n, k)
 		p.velocity = Vector3(b.f[n + 3], b.f[n + 4], b.f[n + 5])
 		p.giro = lerp_angle(a.f[n + 6], b.f[n + 6], k)
@@ -534,6 +545,15 @@ func _process(delta: float) -> void:
 	partida.auto.global_transform = Transform3D(Basis(qa.slerp(qb, k)), _mezclar(a.f, b.f, c, k))
 	partida.auto.rapidez = b.f[c + 7]
 	partida.auto.rumbo = lerp_angle(a.f[c + 8], b.f[c + 8], k)
+	var misiles: Array[Dictionary] = []
+	var fijo := c + POR_AUTO + 2
+	for n in range(fijo, b.f.size(), POR_MISIL):
+		var pos := Vector3(b.f[n + 1], b.f[n + 2], b.f[n + 3])
+		for v in range(fijo, a.f.size(), POR_MISIL):
+			if a.f[v] == b.f[n]:
+				pos = Vector3(a.f[v + 1], a.f[v + 2], a.f[v + 3]).lerp(pos, k)
+		misiles.append({"pos": pos, "dir": Vector3(b.f[n + 4], b.f[n + 5], b.f[n + 6])})
+	partida.misiles.ver(misiles, delta)
 
 func _mezclar(a: PackedFloat32Array, b: PackedFloat32Array, n: int, k: float) -> Vector3:
 	var desde := Vector3(a[n], a[n + 1], a[n + 2])

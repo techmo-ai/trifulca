@@ -114,6 +114,13 @@ func _process(delta: float) -> void:
 			centro += Vector3.UP * 0.6
 		if p.estado == Peleador.E.MUERTO:
 			meta = 5.5
+		elif p.estado == Peleador.E.MONTADO:
+			meta = 5.5
+			hombro = 0.0
+			if p.t_estado < 0.35: # la vista gira hacia donde va el misil y después manda el mouse
+				var d := p.velocity.normalized()
+				p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 12.0 * delta))
+				p.inclinacion = lerpf(p.inclinacion, asin(clampf(d.y, -1.0, 1.0)), minf(1.0, 12.0 * delta))
 	mirada = Basis.from_euler(Vector3(p.inclinacion, p.giro, 0))
 	camara.fov = lerpf(camara.fov, 78.0 if Vector2(p.velocity.x, p.velocity.z).length() > 7.0 else 72.0, minf(1.0, 14.0 * delta))
 	_dist = lerpf(_dist, meta, minf(1.0, 12.0 * delta))
@@ -133,22 +140,19 @@ func _apuntar(delta: float) -> void:
 	_mira = move_toward(_mira, float(p.en_mira()), delta / 0.12)
 	p.primera = _mira > 0.45
 	var a := Armas.LISTA[p.arma]
-	var telescopica: bool = p.primera and _mira > 0.9 and a.get("telescopica", false) and p.recargando <= 0.0
-	p.partida.hud.telescopica(telescopica)
-	_vista.visible = p.primera and not telescopica and not a.melee
+	_vista.visible = p.primera and not a.melee
 	if _mira <= 0.0:
 		return
 	var k := smoothstep(0.0, 1.0, _mira)
 	camara.global_position = camara.global_position.lerp(p.ojo(), k)
 	if a.melee:
 		return
-	var zoom: float = a.fov if telescopica or not a.get("telescopica", false) else 55.0
-	camara.fov = lerpf(camara.fov, zoom, k)
+	camara.fov = lerpf(camara.fov, a.fov, k)
 	_vista.mesh = Modelo.arma_en_mano(a.modelo, p.estilo, a.apoyo)
 	var tiro := maxf(0.0, 1.0 - p._t_tiro / 0.12)
 	var v := Vector2(p.velocity.x, p.velocity.z).length()
 	_paso += delta * v * 1.9
 	var baja := smoothstep(0.0, 0.2, p.recargando) * 0.2 + (1.0 - k) * 0.25
-	var pos := Vector3(sin(_paso) * 0.0015 * v / 5.0, -a.mira - baja + absf(cos(_paso)) * 0.0015 * v / 5.0, -a.ojo + tiro * 0.05)
+	var pos := Vector3(-a.get("mira_x", 0.0) + sin(_paso) * 0.0015 * v / 5.0, -a.mira - baja + absf(cos(_paso)) * 0.0015 * v / 5.0, -a.ojo + tiro * 0.05)
 	# A mitad de tamaño y a mitad de distancia se ve igual, y el arma no atraviesa las paredes.
 	_vista.transform = Transform3D(Basis.from_euler(Vector3(tiro * 0.03 - baja * 1.5, 0, baja * 1.5)) * Basis.from_scale(Vector3.ONE * 0.5), pos * 0.5)

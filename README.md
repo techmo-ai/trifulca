@@ -3,7 +3,7 @@
 Juego original de combate 3D en tercera persona: rápido, para 2 a 4 jugadores y pensado para PCs modestas. Hecho con **Godot 4.6** (renderizador Compatibility).
 
 ## Estado
-Un mapa, 4 personajes, pelea cuerpo a cuerpo (combo, patada voladora, tackle, bloqueo), 5 armas en 4 slots, un auto y online básico para hasta 4 jugadores. En el menú se elige la cantidad de bots (0 a 3) y su dificultad.
+Un mapa, 4 personajes, pelea cuerpo a cuerpo (combo, patada voladora, tackle, bloqueo), 8 armas en 4 slots (incluye una bazooca con misil dirigible), un auto y online básico para hasta 4 jugadores. En el menú se elige la cantidad de bots (0 a 3) y su dificultad.
 
 ## Abrirlo
 1. Descargar Godot 4.6 desde godotengine.org (gratis, no se instala).

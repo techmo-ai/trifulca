@@ -83,7 +83,7 @@ func _correr() -> void:
 	m.reiniciar()
 	m.peleadores[2].aparecer(Vector3(-27, 0.1, 27))
 	m.peleadores[3].aparecer(Vector3(27, 0.1, -27))
-	for capa in [m.hud._rojo, m.hud._lente, m.hud._marca]:
+	for capa in [m.hud._rojo, m.hud._marca]:
 		revisar(capa.size.x > 100.0, "la capa de pantalla ocupa toda la ventana")
 	# Disparo
 	await poner(yo, otro, 4.0)
@@ -117,7 +117,7 @@ func _correr() -> void:
 		yo.apuntar = true
 		await cuadros(20)
 		revisar(yo.primera and m.jugador.camara.global_position.distance_to(yo.ojo()) < 0.05, "al apuntar, la cámara va al ojo (%s)" % Armas.LISTA[caso[0]].nombre)
-		revisar(m.hud._lente.visible == (caso[0] == Armas.RIFLE), "la mira telescópica es solo del rifle")
+		revisar(m.jugador._vista.visible and m.jugador.camara.fov > 45.0, "se ve el arma con su mira, sin lente (fov %d)" % m.jugador.camara.fov)
 		await foto("mira_%d" % caso[0])
 		yo.atacar = true
 		await cuadros(1)
@@ -129,6 +129,81 @@ func _correr() -> void:
 		await cuadros(15)
 		revisar(not yo.primera and not m.jugador._vista.visible, "al soltar, vuelve a tercera persona")
 	yo.inclinacion = 0.0
+	# Escopeta: de cerca destroza, de lejos apenas toca
+	var dano_cerca := 0
+	for lejos in [2.5, 22.0]:
+		await poner(yo, otro, lejos)
+		yo.recibir_arma(Armas.ESCOPETA, 5, 10, true)
+		yo.inclinacion = -0.1 if lejos < 5 else -0.03
+		yo.apuntar = true
+		await cuadros(12)
+		yo.atacar = true
+		await cuadros(1)
+		yo.atacar = false
+		if lejos < 5:
+			dano_cerca = 100 - otro.vida
+			await cuadros(2)
+			await foto("escopeta")
+			revisar(dano_cerca >= 36 and otro.estado == Peleador.E.CAIDO, "la escopeta de cerca hace mucho daño y tira (%d)" % dano_cerca)
+		else:
+			revisar(100 - otro.vida < dano_cerca * 0.7, "de lejos hace bastante menos (%d)" % (100 - otro.vida))
+	# Espada
+	await poner(yo, otro, 1.8)
+	yo.recibir_arma(Armas.ESPADA, 0, 0)
+	yo.elegir_slot(2)
+	yo.atacar = true
+	await cuadros(14)
+	yo.atacar = false
+	await foto("espada")
+	revisar(otro.vida == 68, "la espada hace más daño que el bate (vida %d)" % otro.vida)
+	# Bazooca: se lo lleva, lo dirige y explota
+	await poner(yo, otro, 8.0)
+	yo.recibir_arma(Armas.BAZOOCA, 1, 2, true)
+	yo.inclinacion = -0.05
+	yo.apuntar = true
+	await cuadros(12)
+	var antes: int = yo.bajas
+	yo.atacar = true
+	await cuadros(1)
+	yo.atacar = false
+	yo.apuntar = false
+	tics = 0
+	while otro.estado != Peleador.E.MONTADO and tics < 60:
+		await cuadros(1)
+		tics += 1
+	revisar(otro.estado == Peleador.E.MONTADO and tics < 30, "el misil llega rápido y se lo lleva (%.2f s)" % (tics / 60.0))
+	otro.inclinacion = 0.7
+	otro.giro = PI / 2
+	await cuadros(50)
+	await foto("montado")
+	revisar(otro.global_position.y > 1.5 and otro.global_position.x < 0.0, "el que va arriba lo dirige (%s)" % otro.global_position)
+	tics = 0
+	while otro.vivo() and tics < 200:
+		await cuadros(1)
+		tics += 1
+	revisar(not otro.vivo() and yo.bajas == antes + 1 and m.misiles.lista.is_empty(), "al explotar muere y la kill es de quien disparó")
+	revisar(yo.balas[Armas.BAZOOCA] == 1 and yo.reservas[Armas.BAZOOCA] == 1, "la bazooca se recarga sola: quedan 2 misiles")
+	# Venganza: el que va arriba vuelve contra quien le disparó
+	await poner(yo, otro, 8.0)
+	antes = otro.bajas
+	yo.vida = 50
+	m.misiles.lanzar(yo, yo.pecho() + Vector3.FORWARD, Vector3.FORWARD)
+	tics = 0
+	while otro.vivo() and tics < 300:
+		var hacia: Vector3 = yo.pecho() - otro.pecho()
+		otro.giro = atan2(-hacia.x, -hacia.z)
+		# primero sube, para pasar por arriba de las cajas
+		otro.inclinacion = 0.6 if tics < 60 else atan2(hacia.y, Vector2(hacia.x, hacia.z).length())
+		await cuadros(1)
+		tics += 1
+	await foto("venganza")
+	revisar(not yo.vivo() and otro.bajas == antes + 1, "venganza: se lleva puesto al que le disparó y la kill es suya")
+	await cuadros(130)
+	# El misil también golpea al auto vacío
+	m.misiles.lanzar(yo, m.auto.global_position + Vector3(0, 0.7, 6), Vector3.FORWARD)
+	await cuadros(30)
+	revisar(m.auto.vida < 100, "el misil casi destruye el auto (vida %d)" % m.auto.vida)
+	m.auto.reponer()
 	# Combo: tres golpes desde lejos, el tercero tira
 	await poner(yo, otro, 3.0)
 	yo.elegir_slot(1)
