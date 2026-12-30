@@ -3,7 +3,7 @@
 Juego original de combate 3D en tercera persona: rápido, para 2 a 10 peleadores entre personas y bots, sueltos o por equipos, y pensado para PCs modestas. Hecho con **Godot 4.6** (renderizador Compatibility).
 
 ## Estado
-Seis mapas con partes que se rompen (Base militar, Azoteas, Planta química, Puerto, Depósito y Patio), 12 personajes, pelea cuerpo a cuerpo con combos por arma, bordes que se trepan, 14 armas en 3 slots, autos con ruedas que se pinchan, bicicletas, helicópteros con paracaídas y online básico. Hasta 10 peleadores entre personas y bots, sueltos o en equipos azul y rojo.
+Seis mapas con partes que se rompen (Base militar, Azoteas, Planta química, Puerto, Depósito y Patio), 12 personajes, pelea cuerpo a cuerpo con combos por arma, bordes que se trepan, 11 armas en 3 slots, autos con ruedas que se pinchan, bicicletas, helicópteros con paracaídas y online básico. Hasta 10 peleadores entre personas y bots, sueltos o en equipos azul y rojo.
 
 ## Abrirlo
 1. Descargar Godot 4.6 desde godotengine.org (gratis, no se instala).
