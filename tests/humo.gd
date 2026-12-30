@@ -833,6 +833,21 @@ func _agua(m, yo, otro) -> void:
 	m.reiniciar()
 	m.pausar_bots(true)
 
+func _codigos(m) -> void:
+	for ip in ["181.45.7.230", "8.8.8.8", "1.0.0.1", "223.255.255.254"]:
+		var c := Puerta.codigo(ip)
+		revisar(c.length() == 9 and Puerta.direccion(c) == ip and Puerta.direccion(" " + c.to_lower().replace("-", " ")) == ip, "el código %s lleva a la dirección" % c)
+	var bien := Puerta.codigo("181.45.7.230").replace("-", "")
+	var pasan := 0
+	for k in 8: # una letra mal escrita se nota
+		for l in Puerta.LETRAS:
+			if l != bien[k] and Puerta.direccion(bien.left(k) + l + bien.substr(k + 1)) != "":
+				pasan += 1
+	revisar(pasan <= 6, "un código con una letra mal no sirve (se escapan %d de 248)" % pasan)
+	revisar(Puerta.direccion("192.168.0.5") == "" and Puerta.direccion("localhost") == "", "una dirección común no se toma por código")
+	revisar(not ["10.0.0.1", "192.168.1.1", "100.70.1.1", "172.20.0.1", ""].any(Puerta.es_publica) and Puerta.es_publica("181.45.7.230"), "distingue una conexión compartida")
+	revisar(m.red.unirse("ABCD-EFGX", "x") != "", "avisa si el código está mal")
+
 func _initialize() -> void:
 	_correr()
 
@@ -1383,6 +1398,7 @@ func _correr() -> void:
 	m.auto._vuelve = -41.0 # con alguien al lado espera más
 	await cuadros(2)
 	revisar(not m.auto._roto and m.auto.vida == 300, "el auto vuelve entero")
+	_codigos(m)
 	await _pelea(m, yo, otro)
 	await _vehiculos(m, yo, otro)
 	await _novedades(m, yo, otro)
