@@ -60,10 +60,25 @@ const MUSICAS := {
 	"espacio": preload("res://sonidos/musica_espacio.wav"),
 	"palacio": preload("res://sonidos/musica_palacio.wav"),
 	"final": preload("res://sonidos/musica_final.wav"),
+	# Menú y partida común
+	"menu": preload("res://sonidos/musica_menu.wav"),
+	"patio": preload("res://sonidos/musica_patio.wav"),
+	"azoteas": preload("res://sonidos/musica_azoteas.wav"),
+	"planta": preload("res://sonidos/musica_planta.wav"),
+	"puerto": preload("res://sonidos/musica_puerto.wav"),
+	"deposito": preload("res://sonidos/musica_deposito.wav"),
+	"base": preload("res://sonidos/musica_base.wav"),
+	"salar": preload("res://sonidos/musica_salar.wav"),
+	"islas": preload("res://sonidos/musica_islas.wav"),
 }
 const MUSICA_DB := -13.0
+const MUSICA_MENU_DB := -15.0
+const MUSICA_MAPA_DB := -21.0 # bajita: acá los pasos y los tiros importan más
+const DE_MAPA := ["patio", "azoteas", "planta", "puerto", "deposito", "base", "salar", "islas"] # en el orden de Mapa.LISTA
 static var con_musica := true
 var suena := "" # la música que corresponde, aunque esté apagada
+var _pedida := "" # la que pide la campaña
+var _por_donde := {} # por dónde iba cada tema: al cerrar el menú sigue, no empieza de nuevo
 var _musica: AudioStreamPlayer
 var partida: Partida
 var veces := {} # cuántas veces sonó cada uno (lo usan las pruebas)
@@ -89,8 +104,17 @@ func _ready() -> void:
 	_helice = _bucle(preload("res://sonidos/helice.wav"))
 
 func musica(cual: String) -> void:
+	_pedida = cual
+
+# En la campaña manda el guion. Si no, el menú abierto o el mapa en el que se está jugando.
+func _elegir_musica() -> void:
+	var cual := _pedida
+	if not partida.campana.activa:
+		cual = "menu" if partida.hud.panel_abierto() else (DE_MAPA[partida.numero_mapa] if partida.numero_mapa < DE_MAPA.size() else "")
 	if cual == suena or partida.red.dedicado:
 		return
+	if _musica and suena in DE_MAPA + ["menu"]:
+		_por_donde[suena] = _musica.get_playback_position()
 	suena = cual
 	_tocar()
 
@@ -109,9 +133,9 @@ func _tocar() -> void:
 	son.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	son.loop_end = roundi(son.get_length() * son.mix_rate)
 	_musica.stream = son
-	_musica.volume_db = MUSICA_DB
+	_musica.volume_db = MUSICA_MENU_DB if suena == "menu" else (MUSICA_MAPA_DB if suena in DE_MAPA else MUSICA_DB)
 	add_child(_musica)
-	_musica.play()
+	_musica.play(_por_donde.get(suena, 0.0))
 
 func _bucle(son: AudioStreamWAV) -> AudioStreamPlayer3D:
 	var v := _voz(self)
@@ -180,6 +204,7 @@ func poner_volumen(i: int) -> void:
 		AudioServer.set_bus_volume_db(0, linear_to_db(v))
 
 func _process(_delta: float) -> void:
+	_elegir_musica()
 	# Se mira el estado, no el golpe: así suena igual en local y online.
 	var p := partida.local
 	if p == _quien:
