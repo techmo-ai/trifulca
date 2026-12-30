@@ -6,6 +6,7 @@ var _trazas: Array[MeshInstance3D] = []
 var _impactos: Array[MeshInstance3D] = []
 var _vida := PackedFloat32Array()
 var _i := 0
+var sangre: Sangre
 # Nubes: polvo, humo, sangre de historieta (chispas rojas) y fuego.
 const NUBES := 48
 var _nubes: Array[MeshInstance3D] = []
@@ -13,6 +14,8 @@ var _datos: Array[Dictionary] = []
 var _n := 0
 
 func _ready() -> void:
+	sangre = Sangre.new()
+	add_child(sangre)
 	_vida.resize(CANTIDAD)
 	for n in CANTIDAD:
 		_trazas.append(Util.caja(self, Vector3(0.035, 0.035, 1), Vector3.ZERO, Color(1, 0.9, 0.5), true))
@@ -45,10 +48,6 @@ func estela(pos: Vector3) -> void:
 
 func humo(pos: Vector3) -> void:
 	_nube(pos, Vector3(randf_range(-0.4, 0.4), 2.2, randf_range(-0.4, 0.4)), 0.6, 0.9, Color(0.3, 0.29, 0.32))
-
-func salpicar(pos: Vector3) -> void:
-	for k in 4:
-		_nube(pos, Vector3(randf_range(-3, 3), randf_range(0.5, 4), randf_range(-3, 3)), 0.13, 0.3, Color(0.85, 0.16, 0.14))
 
 func golpazo(pos: Vector3, fuerte: bool) -> void:
 	for k in 8 if fuerte else 5:

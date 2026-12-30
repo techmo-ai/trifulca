@@ -4,7 +4,11 @@ extends CharacterBody3D
 # Los estados que uno mismo empieza (golpe, patada, tackle) se predicen en el cliente.
 # Los que impone otro (caer, ser agarrado, morir) los decide el servidor: ver imponer().
 enum E { NORMAL, GOLPE1, GOLPE2, GOLPE3, BATAZO, PATADA, TACKLE, RODAR, GOLPEADO, CAIDO, AGARRADO, AGARRE, MUERTO, MONTADO, TAJO }
-const DURA := {E.GOLPE1: 0.3, E.GOLPE2: 0.3, E.GOLPE3: 0.44, E.BATAZO: 0.5, E.TAJO: 0.44, E.RODAR: 0.45, E.GOLPEADO: 0.32, E.CAIDO: 1.3, E.AGARRADO: 1.2, E.AGARRE: 1.2}
+# Causas de muerte: cada una tiene su animación.
+enum M { BALA, CABEZA, GOLPE, CORTE, EXPLOSION, ATROPELLO, CAIDA, ESCOPETA }
+const CAUSA := {"bala": M.BALA, "melee": M.GOLPE, "patada": M.GOLPE, "auto": M.ATROPELLO, "explosion": M.EXPLOSION, "misil": M.EXPLOSION, "caida": M.CAIDA}
+const CAIDA_LIBRE := 3.0 # metros que se pueden caer sin lastimarse
+const DURA := {E.GOLPE1: 0.3, E.GOLPE2: 0.3, E.GOLPE3: 0.44, E.BATAZO: 0.55, E.TAJO: 0.5, E.RODAR: 0.45, E.GOLPEADO: 0.32, E.CAIDO: 1.3, E.AGARRADO: 1.2, E.AGARRE: 1.2}
 const VIDA_MAX := 100
 const CAMINAR := 5.0
 const CORRER := 9.0
@@ -26,12 +30,15 @@ var rodar := false # C: tackle si corre, rodada si no
 var atacar := false
 var apuntar := false # con armas melee: bloquear
 var freno := false
+var agachar := false
+var pide_soltar := false # G: tira el arma que tiene en la mano
 var pide_recargar := false
 var pide_auto := false # E: agarrar arma o usar el auto
 var giro := 0.0
 var inclinacion := 0.0
 var punto_mira := Vector3.ZERO
 # Estado
+var encima := false # la cámara está pegada al cuerpo
 var primera := false # el jugador local está mirando desde sus ojos
 var externo := false # lo mueve la red, no su propio _physics_process
 var vida := VIDA_MAX
@@ -41,7 +48,7 @@ var estado := E.NORMAL
 var t_estado := 0.0
 var impuestos := 0 # cuántas veces otro le cambió el estado
 var rumbo := 0.0 # hacia dónde mira el cuerpo
-var slots: Array[int] = [-1, Armas.PUNOS, -1, -1, -1] # arma de cada slot, del 1 al 4
+var slots: Array[int] = [-1, Armas.PUNOS, -1, -1] # arma de cada slot, del 1 al 3
 var slot := 1
 var arma := Armas.PUNOS
 var balas: Array[int] = []
@@ -52,6 +59,13 @@ var espera_rodar := 0.0
 var reaparece := 0.0
 var proteccion := 0.0
 var auto: Auto = null
+var agachado := false
+var muerte := 0 # causa (M), más 10 si lo mataron por la espalda
+var marcado := 0.0 # segundos que el jugador local lo ve a través de las paredes
+var _postura := 0.0 # 0 parado, 1 agachado
+var _pico := 0.0 # punto más alto de la caída actual
+var _ultimo: Peleador = null # quién lo golpeó último: se lleva la kill si se cae
+var _t_ultimo := 0.0
 var _firme := 0.0 # tiempo sin que lo puedan volver a tirar
 var _empuje := Vector3.ZERO
 var _dir := Vector3.FORWARD
@@ -68,6 +82,13 @@ var _vida_vista := VIDA_MAX
 var _estado_visto := E.NORMAL
 var _dolor := 0.0
 var _destello: StandardMaterial3D
+var _estela: MeshInstance3D
+var _t_vista := 0.0
+var _tapado := false
+var _goteo := 0.0
+var _vuela := false # la pose de muerte no se apoya en el piso
+var _rapida := false
+static var _silueta: StandardMaterial3D
 
 func _ready() -> void:
 	collision_layer = 2
@@ -89,6 +110,11 @@ func _ready() -> void:
 	_destello.albedo_color = Color(1, 0.25, 0.2, 0.55)
 	_destello.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_destello.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_estela = MeshInstance3D.new()
+	_estela.mesh = _malla_estela()
+	_estela.material_override = _material_estela()
+	_estela.hide()
+	add_child(_estela)
 	_sombra = Util.sombra(self, Vector2(1.3, 1.3))
 	_sombra.top_level = true
 
@@ -96,10 +122,14 @@ func vivo() -> bool:
 	return activo and vida > 0
 
 func pecho() -> Vector3:
-	return global_position + Vector3(0, 0.5 if en_piso() else 1.2, 0)
+	return global_position + Vector3(0, 0.5 if en_piso() else (0.75 if agachado else 1.2), 0)
 
 func ojo() -> Vector3:
-	return global_position + Vector3(0, 1.62, 0)
+	return global_position + Vector3(0, 1.62 - 0.62 * _postura, 0)
+
+# Altura hasta donde le pueden pegar.
+func alto() -> float:
+	return 0.4 if en_piso() else (0.95 if agachado else 1.55)
 
 # Apunta con la mira del arma: tiro exacto desde el ojo.
 func en_mira() -> bool:
@@ -117,7 +147,7 @@ func derribable() -> bool:
 # --- Armas ---
 
 func elegir_slot(n: int) -> void:
-	if n < 1 or n > 4 or slots[n] < 0:
+	if n < 1 or n > 3 or slots[n] < 0:
 		return
 	slot = n
 	if arma != slots[n]:
@@ -127,11 +157,25 @@ func elegir_slot(n: int) -> void:
 			espera_ataque = maxf(espera_ataque, 0.15)
 
 func slot_vecino(paso_: int) -> void:
-	for i in range(1, 5):
-		var n := posmod(slot - 1 + paso_ * i, 4) + 1
+	for i in range(1, 4):
+		var n := posmod(slot - 1 + paso_ * i, 3) + 1
 		if slots[n] >= 0:
 			elegir_slot(n)
 			return
+
+# El slot está vacío: en el 1, eso es pelear a piñas.
+func libre(s: int) -> bool:
+	return slots[s] <= Armas.PUNOS
+
+func sin_balas() -> bool:
+	return not Armas.LISTA[arma].melee and balas[arma] <= 0 and reservas[arma] <= 0
+
+# La mejor arma con balas; si no queda ninguna, el slot de melee.
+func slot_con_balas() -> int:
+	for s in [3, 2]:
+		if slots[s] >= 0 and balas[slots[s]] + reservas[slots[s]] > 0:
+			return s
+	return 1
 
 func revisar_slot() -> void:
 	if slots[slot] < 0:
@@ -144,15 +188,15 @@ func recibir_arma(n: int, cargadas: int, reserva: int, a_la_mano := false) -> vo
 	slots[s] = n
 	balas[n] = cargadas
 	reservas[n] = reserva
-	if slot == 1 or a_la_mano:
+	if arma == Armas.PUNOS or a_la_mano:
 		slot = s
 	revisar_slot()
 
 func soltar_arma(hacia: Vector3) -> void:
-	if slot == 1 or partida.red.es_cliente():
+	if arma == Armas.PUNOS or partida.red.es_cliente():
 		return
-	partida.objetos.soltar(arma, balas[arma], reservas[arma], global_position, hacia)
-	slots[slot] = -1
+	partida.objetos.soltar(arma, balas[arma], reservas[arma], global_position, hacia, self)
+	slots[slot] = Armas.PUNOS if slot == 1 else -1
 	revisar_slot()
 
 func recargar() -> void:
@@ -173,8 +217,10 @@ func aparecer(pos: Vector3) -> void:
 	recargando = 0.0
 	espera_ataque = 0.0
 	espera_rodar = 0.0
-	slots.assign([-1, Armas.PUNOS, -1, Armas.PISTOLA, -1])
-	slot = 3
+	_pico = pos.y
+	_ultimo = null
+	slots.assign([-1, Armas.PUNOS, Armas.PISTOLA, -1])
+	slot = 2
 	llenar_balas()
 	revisar_slot()
 	volver_a_pararse()
@@ -184,6 +230,8 @@ func volver_a_pararse() -> void:
 	estado = E.NORMAL
 	t_estado = 0.0
 	_firme = 0.0
+	marcado = 0.0
+	agachado = false
 	collision_layer = 2
 	_vida_vista = vida
 
@@ -207,6 +255,7 @@ func soltar_ordenes() -> void:
 	atacar = false
 	apuntar = false
 	freno = false
+	agachar = false
 	_soltar_toques()
 
 func _soltar_toques() -> void:
@@ -214,6 +263,7 @@ func _soltar_toques() -> void:
 	rodar = false
 	pide_recargar = false
 	pide_auto = false
+	pide_soltar = false
 
 func activar(si: bool) -> void:
 	visible = si
@@ -222,13 +272,13 @@ func activar(si: bool) -> void:
 
 # --- Daño: solo decide el servidor (o la partida local) ---
 
-# tipo: "bala", "melee", "patada", "auto", "explosion", "misil". Devuelve false si no le hizo nada.
-func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala") -> bool:
+# tipo: "bala", "melee", "patada", "auto", "explosion", "misil", "caida". causa: animación de muerte (M). Devuelve false si no le hizo nada.
+func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", causa := -1) -> bool:
 	if partida.red.es_cliente() or not vivo() or proteccion > 0.0 or (estado == E.RODAR and t_estado < 0.3):
 		return false
 	if estado == E.MONTADO and tipo != "misil":
 		return false
-	if estado in [E.CAIDO, E.AGARRADO, E.AGARRE] and tipo not in ["explosion", "misil"]:
+	if estado in [E.CAIDO, E.AGARRADO, E.AGARRE] and tipo not in ["explosion", "misil", "caida"]:
 		if tipo != "bala":
 			return false
 		cantidad = ceili(cantidad * 0.5)
@@ -237,6 +287,8 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala") -> b
 		cantidad = ceili(cantidad * 0.15)
 		empuje *= 0.3
 	if autor and autor != self:
+		_ultimo = autor
+		_t_ultimo = 4.0
 		cantidad = maxi(1, roundi(cantidad * partida.factor_dano(autor, self)))
 	if auto:
 		var a := auto
@@ -248,19 +300,36 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala") -> b
 	vida = maxi(0, vida - cantidad)
 	partida.dolor(self, autor)
 	if vida == 0:
-		_morir(empuje, autor)
+		_morir(empuje, autor, causa if causa >= 0 else CAUSA[tipo])
 	elif auto == null:
 		_empuje += empuje
 	return true
 
-func _morir(empuje: Vector3, autor: Peleador) -> void:
+func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 	muertes += 1
 	reaparece = ESPERA_REAPARECER
 	if auto:
 		auto.bajar()
+	partida.objetos.soltar(Objetos.MUNICION, 0, 0, global_position, -empuje, self)
 	soltar_arma(empuje)
-	var lanza := Vector3(empuje.x, 0, empuje.z).limit_length(9.0) * 1.1
-	imponer(E.MUERTO, lanza + Vector3.UP * clampf(3.5 + empuje.y * 0.6, 3.5, 9.0))
+	var h := Vector3(empuje.x, 0, empuje.z)
+	var fuerza := h.limit_length(9.0) * 1.1
+	h = h.normalized()
+	var de_atras := h.dot(Basis(Vector3.UP, rumbo) * Vector3.FORWARD) > 0.3
+	var vel := Vector3.ZERO
+	match causa:
+		M.BALA: vel = h * 3.0 + Vector3.UP * 1.2
+		M.CABEZA: vel = h * 1.4 + Vector3.UP * 0.6
+		M.CORTE: vel = h * 1.0
+		M.GOLPE: vel = h * 5.0 + Vector3.UP * 3.8
+		M.ESCOPETA: vel = h * 9.0 + Vector3.UP * 3.0
+		M.CAIDA: vel = Vector3.ZERO
+		_: vel = fuerza + Vector3.UP * clampf(3.5 + empuje.y * 0.6, 3.5, 9.0)
+	imponer(E.MUERTO, vel)
+	muerte = causa
+	if de_atras and causa in [M.BALA, M.CABEZA, M.CORTE]: # por la espalda: cae de cara
+		muerte += 10
+		rumbo += PI
 	collision_layer = 0
 	partida.anotar_baja(autor, self)
 
@@ -300,6 +369,8 @@ func _simular(delta: float) -> void:
 	_firme -= delta
 	t_estado += delta
 	_t_tiro += delta
+	_t_ultimo -= delta
+	_cambiar_postura(delta)
 	if estado == E.MUERTO:
 		if cliente:
 			return
@@ -310,7 +381,10 @@ func _simular(delta: float) -> void:
 		return
 	if pide_auto and not cliente and estado == E.NORMAL:
 		partida.usar(self)
+	if pide_soltar and not cliente and estado == E.NORMAL and auto == null:
+		soltar_arma(Basis(Vector3.UP, giro) * Vector3.FORWARD)
 	if auto:
+		_pico = global_position.y
 		if not cliente:
 			auto.acelerar = clampf(mover.y, -1, 1)
 			auto.doblar = clampf(mover.x, -1, 1)
@@ -344,7 +418,7 @@ func _simular(delta: float) -> void:
 	if global_position.y < -10.0 and not cliente:
 		proteccion = 0.0
 		vida = 0
-		_morir(Vector3.ZERO, null)
+		_morir(Vector3.ZERO, _ultimo if _t_ultimo > 0.0 else null, M.CAIDA)
 
 func _terminar_estado() -> void:
 	if t_estado >= DURA[estado]:
@@ -359,6 +433,35 @@ func _deslizar(meta: Vector3, acel: float, delta: float) -> void:
 		_empuje = Vector3.ZERO
 	velocity = Vector3(plano.x, velocity.y - GRAVEDAD * delta, plano.z)
 	move_and_slide()
+	_pico = maxf(_pico, global_position.y)
+	if is_on_floor():
+		var caida := _pico - global_position.y
+		_pico = global_position.y
+		if caida > CAIDA_LIBRE and vivo():
+			_aterrizar(caida)
+
+# El tackle y la rodada absorben cualquier caída. Si te caes o te tiran, duele según la altura.
+func _aterrizar(caida: float) -> void:
+	partida.efectos.polvo(global_position)
+	partida.sonidos.en("golpe", global_position)
+	if partida.red.es_cliente() or estado in [E.TACKLE, E.RODAR, E.AGARRE]:
+		return
+	danar(ceili((caida - CAIDA_LIBRE) * 11.0), Vector3.ZERO, _ultimo if _t_ultimo > 0.0 else null, "caida")
+	if caida > 6.0 and vivo() and estado == E.NORMAL:
+		imponer(E.CAIDO, Vector3.ZERO)
+
+func _techo() -> bool:
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.9, global_position + Vector3.UP * 1.85, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func _cambiar_postura(delta: float) -> void:
+	agachado = (agachar and estado == E.NORMAL and auto == null and (agachado or is_on_floor())) or (agachado and vivo() and auto == null and _techo())
+	_postura = move_toward(_postura, float(agachado), delta / 0.15)
+	var c: CapsuleShape3D = _forma.shape
+	var mide := 1.15 if agachado else 1.8
+	if not is_equal_approx(c.height, mide):
+		c.height = mide
+		_forma.position.y = c.height * 0.5
 
 func _hacia_ordenes() -> Vector3:
 	return (Basis(Vector3.UP, giro) * Vector3(mover.x, 0, -mover.y)).limit_length(1.0)
@@ -367,9 +470,10 @@ func _normal(delta: float) -> void:
 	var a := Armas.LISTA[arma]
 	var dir := _hacia_ordenes()
 	var piso := is_on_floor()
-	var corre := correr and not apuntar and dir.length() > 0.1
+	var corre := correr and not apuntar and not agachado and dir.length() > 0.1
 	var veloz := Vector2(velocity.x, velocity.z).length()
-	if rodar and piso and espera_rodar <= 0.0:
+	# En el aire también se puede lanzar el tackle, si recién empieza a caer.
+	if rodar and espera_rodar <= 0.0 and (piso or (corre and veloz > 6.5 and velocity.y > -7.0)):
 		_dir = dir.normalized() if dir.length() > 0.1 else Basis(Vector3.UP, giro) * Vector3.FORWARD
 		if corre and veloz > 6.5:
 			_empezar(E.TACKLE)
@@ -388,7 +492,7 @@ func _normal(delta: float) -> void:
 		if piso:
 			_empezar_golpe(E.GOLPE1 if arma == Armas.PUNOS else (E.TAJO if arma == Armas.ESPADA else E.BATAZO))
 			return
-	var rapidez := CORRER if corre else (CAMINAR * (0.55 if bloqueando() else 1.0))
+	var rapidez := CORRER if corre else (CAMINAR * (0.55 if bloqueando() or agachado else 1.0))
 	if saltar and piso:
 		velocity.y = SALTO + GRAVEDAD * delta
 	_deslizar(dir * rapidez, 70.0 if piso else 28.0, delta)
@@ -445,7 +549,7 @@ func _empezar_golpe(e: E) -> void:
 	_empezar(e)
 
 func _golpeando(delta: float) -> void:
-	var toque := 0.18 if estado == E.BATAZO else (0.15 if estado == E.TAJO else 0.12)
+	var toque := 0.2 if estado == E.BATAZO else (0.18 if estado == E.TAJO else 0.12)
 	if t_estado < toque + 0.02:
 		_deslizar(_dir * _avance, 400.0, delta)
 	else:
@@ -474,7 +578,7 @@ func _pegar() -> void:
 			continue
 		var tapado := o.bloqueando() and _dir.dot(Basis(Vector3.UP, o.giro) * Vector3.FORWARD) < 0.0
 		var fuerte := estado in [E.GOLPE3, E.BATAZO]
-		if o.danar(14 if estado == E.GOLPE3 else a.dano, _dir * (4.0 if fuerte else 1.5), self, "melee"):
+		if o.danar(14 if estado == E.GOLPE3 else a.dano, _dir * (4.0 if fuerte else 1.5), self, "melee", M.CORTE if estado == E.TAJO else -1):
 			if not tapado:
 				partida.golpe(o.pecho(), fuerte)
 				if o.vivo() and o.derribable():
@@ -570,11 +674,13 @@ func _disparar(a: Dictionary) -> void:
 		partida.efectos.disparo(origen, fin)
 	partida.sonidos.en(a.sonido, origen)
 	partida.red.difundir_ataque(self, origen, fines)
+	if balas[arma] == 0:
+		recargar()
 	for o: Peleador in tocados:
 		var n: int = tocados[o][0]
 		var cabeza: bool = tocados[o][1]
-		if o.danar(roundi(a.dano * n * (1.6 if cabeza else 1.0)), hacia * a.empuje * n, self):
-			partida.acierto(self, cabeza, not o.vivo())
+		if o.danar(roundi(a.dano * n * (Armas.CABEZA if cabeza else 1.0)), hacia * a.empuje * n, self, "bala", M.CABEZA if cabeza else (M.ESCOPETA if n >= 4 else M.BALA)):
+			partida.acierto(self, cabeza, not o.vivo(), o)
 			if n >= 6 and o.vivo(): # escopetazo de cerca: lo tira
 				o.derribar(hacia * 7.0 + Vector3.UP * 3.5)
 	for v: Auto in autos:
@@ -593,12 +699,11 @@ func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Di
 		if o == self or not o.vivo() or o.auto:
 			continue
 		var pie := partida.red.posicion_vista(self, o)
-		var alto := 0.4 if o.en_piso() else 1.55
-		var c := Geometry3D.get_closest_points_between_segments(desde, t.fin, pie + Vector3.UP * 0.3, pie + Vector3.UP * alto)
+		var c := Geometry3D.get_closest_points_between_segments(desde, t.fin, pie + Vector3.UP * 0.3, pie + Vector3.UP * o.alto())
 		if c[0].distance_to(c[1]) < 0.36 + ayuda:
 			t.victima = o
 			t.fin = c[0]
-			t.cabeza = en_mira() and partida.es_persona(self) and c[0].y - pie.y > 1.45 and not o.en_piso()
+			t.cabeza = partida.es_persona(self) and c[0].y - pie.y > o.alto() - 0.1 and not o.en_piso()
 	return t
 
 func _lanzar_misil(a: Dictionary, desde: Vector3, hacia: Vector3, disp: float) -> void:
@@ -624,14 +729,17 @@ func _process(delta: float) -> void:
 		return
 	if vida < _vida_vista:
 		_dolor = 1.0
-		partida.efectos.salpicar(pecho())
+		var hacia_atras := Basis(Vector3.UP, rumbo) * (Vector3.FORWARD if muerte >= 10 and estado == E.MUERTO else Vector3.BACK)
+		var desde := pecho() + Vector3.UP * (0.4 if estado == E.MUERTO and muerte % 10 == M.CABEZA else 0.0)
+		partida.efectos.sangre.chorro(desde, hacia_atras, clampi((_vida_vista - vida) / 2, 4, 26))
 	_vida_vista = vida
 	if externo and estado != _estado_visto and estado in [E.GOLPE1, E.GOLPE2, E.GOLPE3, E.BATAZO, E.TAJO, E.PATADA, E.TACKLE]:
 		if partida.red.es_cliente():
 			partida.sonidos.en("aire", pecho())
 	_estado_visto = estado
 	_dolor = move_toward(_dolor, 0.0, delta * 5.0)
-	_cuerpo.malla.material_overlay = _destello if _dolor > 0.55 else null
+	_cuerpo.malla.material_overlay = _destello if _dolor > 0.55 else (_silueta_mat() if _tras_pared(delta) else null)
+	_gotear(delta)
 	if arma != _arma_vista or estado == E.MUERTO:
 		var ve := "" if estado == E.MUERTO else str(Armas.LISTA[arma].get("modelo", ""))
 		if arma != _arma_vista or _cuerpo.arma:
@@ -639,7 +747,7 @@ func _process(delta: float) -> void:
 		_arma_vista = arma if estado != E.MUERTO else -1
 	_animar(delta)
 	# Parpadeo mientras dura la protección al reaparecer
-	_cuerpo.visible = not primera and (proteccion <= 0.0 or fmod(proteccion, 0.16) > 0.05)
+	_cuerpo.visible = not primera and not encima and (proteccion <= 0.0 or fmod(proteccion, 0.16) > 0.05)
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 12.0, 1)
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	_sombra.visible = not r.is_empty()
@@ -663,8 +771,12 @@ func _animar(delta: float) -> void:
 		E.GOLPE1: p = A.secuencia([[0.0, A.GUARDIA], [0.1, A.PINA_D], [0.18, A.PINA_D], [0.3, A.GUARDIA]], t)
 		E.GOLPE2: p = A.secuencia([[0.0, A.PINA_D], [0.1, A.PINA_I], [0.18, A.PINA_I], [0.3, A.GUARDIA]], t)
 		E.GOLPE3: p = A.secuencia([[0.0, A.GUARDIA], [0.07, A.GANCHO_0], [0.15, A.GANCHO_1], [0.28, A.GANCHO_1], [0.44, A.GUARDIA]], t)
-		E.BATAZO: p = A.secuencia([[0.0, A.GUARDIA_BATE], [0.1, A.BATE_0], [0.2, A.BATE_1], [0.34, A.BATE_1], [0.5, A.GUARDIA_BATE]], t)
-		E.TAJO: p = A.secuencia([[0.0, A.GUARDIA_BATE], [0.08, A.TAJO_0], [0.17, A.TAJO_1], [0.3, A.TAJO_1], [0.44, A.GUARDIA_BATE]], t)
+		E.BATAZO:
+			p = A.secuencia([[0.0, A.GUARDIA_BATE], [0.09, A.BATE_0], [0.13, A.BATE_0], [0.23, A.BATE_1], [0.38, A.BATE_1], [0.55, A.GUARDIA_BATE]], t)
+			ritmo = 45.0
+		E.TAJO:
+			p = A.secuencia([[0.0, A.GUARDIA_BATE], [0.08, A.TAJO_0], [0.12, A.TAJO_0], [0.21, A.TAJO_1], [0.34, A.TAJO_1], [0.5, A.GUARDIA_BATE]], t)
+			ritmo = 45.0
 		E.MONTADO: # doblado sobre la punta del misil, pataleando
 			p = A.DOBLADO.duplicate()
 			p.brazo_i = Vector3(100 + 26 * sin(t * 31), 0, -34)
@@ -691,17 +803,22 @@ func _animar(delta: float) -> void:
 			p = A.secuencia([[0.0, A.ABRAZO], [0.28, A.ABRAZO], [0.42, A.BOCA_ABAJO], [0.78, A.BOCA_ABAJO], [1.0, A.AGACHADO], [1.2, A.GUARDIA]], t)
 			pegar_piso = t > 0.4
 		E.MUERTO:
-			p = A.VOLANDO.duplicate()
-			p.cadera = Vector3(lerpf(40.0, 448.0, minf(1.0, t / 0.55)), 0, 0)
-			ritmo = 1000.0
-			pegar_piso = false
-			if t > 0.55:
-				p = A.TIRADO
-				pegar_piso = true
+			p = _pose_muerte(t)
+			ritmo = 1000.0 if _rapida else 26.0
+			pegar_piso = not _vuela
 		_:
 			if not piso:
 				p = A.SALTO
 				pegar_piso = false
+			elif agachado:
+				p = A.AGACHADO.duplicate()
+				_fase += delta * v * 2.6
+				var paso_ := sin(_fase) * minf(1.0, v / 2.0) * 16.0
+				p.pierna_d += Vector3(paso_, 0, 0)
+				p.pierna_i -= Vector3(paso_, 0, 0)
+				if bloqueando():
+					for h in ["brazo_i", "codo_i", "brazo_d", "codo_d"]:
+						p[h] = A.BLOQUEO[h]
 			elif bloqueando():
 				p = A.BLOQUEO
 			elif v > 6.3:
@@ -719,7 +836,7 @@ func _animar(delta: float) -> void:
 				p = A.caminar(_fase)
 				ritmo = 40.0
 			else:
-				p = A.ARMADO if con_arma else (A.GUARDIA_BATE if a.slot == 2 else A.GUARDIA)
+				p = A.ARMADO if con_arma else (A.GUARDIA_BATE if arma != Armas.PUNOS else A.GUARDIA)
 			if con_arma and baja_arma == 0.0:
 				p = p.duplicate()
 				var golpe := maxf(0.0, 1.0 - _t_tiro / 0.1) * 5.0
@@ -732,8 +849,9 @@ func _animar(delta: float) -> void:
 	_cuerpo.posar(_pose)
 	if not (_dormido_en_aire() and estado == E.MUERTO):
 		_cuerpo.apoyar(pegar_piso)
-	if a.slot == 2 and _cuerpo.arma: # al pegar, el arma se extiende hacia el rival
-		_cuerpo.arma.rotation.x = -1.4 * smoothstep(0.1, 0.18, t) * (1.0 - smoothstep(0.32, 0.45, t)) if estado in [E.BATAZO, E.TAJO] else 0.0
+	_ver_estela(t)
+	if a.melee and _cuerpo.arma: # al pegar, el arma se extiende hacia el rival
+		_cuerpo.arma.rotation.x = -1.4 * smoothstep(0.08, 0.14, t) * (1.0 - smoothstep(0.38, 0.5, t)) if estado in [E.BATAZO, E.TAJO] else 0.0
 	if con_arma:
 		_cuerpo.arma.visible = estado in [E.NORMAL, E.GOLPEADO, E.PATADA, E.TACKLE]
 		if _cuerpo.arma.visible:
@@ -742,6 +860,136 @@ func _animar(delta: float) -> void:
 			else:
 				_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	_cuerpo.copiar_huesos()
+
+# Cada causa de muerte cae distinto.
+func _pose_muerte(t: float) -> Dictionary:
+	const A := preload("res://scripts/animaciones.gd")
+	_vuela = false
+	_rapida = false
+	var de_cara := muerte >= 10
+	var final := A.BOCA_ABAJO if de_cara else A.TIRADO
+	match muerte % 10:
+		M.BALA: # retrocede, se le aflojan las piernas y cae
+			if de_cara:
+				return A.secuencia([[0.0, A.PECHAZO], [0.18, A.PECHAZO], [0.4, A.RODILLAS], [0.7, final]], t)
+			return A.secuencia([[0.0, A.TAMBALEO], [0.16, A.TAMBALEO], [0.34, A.SENTADO], [0.6, final]], t)
+		M.CABEZA: # la cabeza salta hacia atrás y cae duro, como un tronco
+			if de_cara:
+				return A.secuencia([[0.0, A.PECHAZO], [0.12, A.TIESO_CARA], [0.42, final]], t)
+			return A.secuencia([[0.0, A.CABEZAZO], [0.12, A.CABEZAZO], [0.45, A.TIESO]], t)
+		M.CORTE: # se agarra la panza, queda de rodillas y se desploma
+			return A.secuencia([[0.0, A.HERIDO], [0.3, A.HERIDO], [0.45, A.RODILLAS], [0.85, A.RODILLAS], [1.15, A.BOCA_ABAJO]], t)
+		M.GOLPE: # gira en el aire como un trompo
+			_cuerpo.rotation.y = rumbo + TAU * smoothstep(0.0, 0.5, t)
+			var g := A.secuencia([[0.0, A.VOLANDO], [0.3, A.VOLANDO], [0.5, A.TIRADO]], t)
+			if t < 0.32:
+				_vuela = true
+			return g
+		M.ESCOPETA: # sale despedido hacia atrás, sin girar
+			var g := A.secuencia([[0.0, A.DOBLADO], [0.32, A.DOBLADO], [0.45, A.TIRADO]], t)
+			if t < 0.3:
+				_vuela = true
+			return g
+		M.CAIDA: # queda estampado
+			return A.secuencia([[0.0, A.AGACHADO], [0.07, A.BOCA_ABAJO]], t)
+	# Explosión y atropello: da vueltas en el aire
+	if t > 0.62:
+		return A.TIRADO
+	var p := A.VOLANDO.duplicate()
+	var vueltas := 808.0 if muerte % 10 == M.EXPLOSION else 448.0
+	p.cadera = Vector3(lerpf(40.0, vueltas, t / 0.62), 0, 0)
+	p.brazo_i = Vector3(100 + 50 * sin(t * 24), 0, -35)
+	p.brazo_d = Vector3(100 + 50 * cos(t * 21), 0, 35)
+	_vuela = true
+	_rapida = true
+	return p
+
+# Abanico semitransparente que barre delante del cuerpo cuando pega con bate o espada.
+static func _malla_estela() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 12:
+		for v in [[i, 0.75], [i, 2.1], [i + 1, 2.1], [i, 0.75], [i + 1, 2.1], [i + 1, 0.75]]:
+			var g: float = v[0] / 12.0 * 1.9
+			st.set_color(Color(1, 1, 1, (1.0 - v[0] / 12.0) * (0.85 if v[1] > 1.0 else 0.1)))
+			st.add_vertex(Vector3(sin(g) * v[1], 0, -cos(g) * v[1]))
+	return st.commit()
+
+static var _mat_estela: StandardMaterial3D
+static func _material_estela() -> StandardMaterial3D:
+	if _mat_estela == null:
+		_mat_estela = StandardMaterial3D.new()
+		_mat_estela.vertex_color_use_as_albedo = true
+		_mat_estela.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_estela.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_estela.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _mat_estela
+
+func _ver_estela(t: float) -> void:
+	_estela.visible = estado in [E.BATAZO, E.TAJO] and t > 0.11 and t < 0.32
+	if not _estela.visible:
+		return
+	var k := smoothstep(0.11, 0.24, t)
+	_estela.position.y = 1.25
+	# El bate barre de derecha a izquierda; la espada, en diagonal de arriba hacia abajo.
+	var plano := Basis.from_euler(Vector3(0, rumbo, 0)) * Basis(Vector3.BACK, -0.95 if estado == E.TAJO else -0.12)
+	_estela.basis = plano * Basis(Vector3.UP, lerpf(-1.3, 1.1, k)) * Basis.from_scale(Vector3.ONE * (1.0 - 0.6 * smoothstep(0.26, 0.32, t)))
+
+# --- Rival marcado: su silueta se ve a través de las paredes ---
+
+static func _silueta_mat() -> StandardMaterial3D:
+	if _silueta == null:
+		_silueta = StandardMaterial3D.new()
+		_silueta.albedo_color = Color(1, 0.2, 0.12, 0.16)
+		_silueta.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_silueta.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_silueta.no_depth_test = true
+		_silueta.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+		_silueta.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+		_silueta.stencil_reference = 1
+		_silueta.render_priority = 10
+		var linea := StandardMaterial3D.new()
+		linea.albedo_color = Color(1, 0.25, 0.12)
+		linea.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		linea.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		linea.no_depth_test = true
+		linea.cull_mode = BaseMaterial3D.CULL_DISABLED
+		linea.grow = true
+		linea.grow_amount = 0.035
+		linea.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+		linea.stencil_flags = BaseMaterial3D.STENCIL_FLAG_READ
+		linea.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_NOT_EQUAL
+		linea.stencil_reference = 1
+		linea.render_priority = 11
+		_silueta.next_pass = linea
+	return _silueta
+
+func _tras_pared(delta: float) -> bool:
+	marcado -= delta
+	if marcado <= 0.0 or not vivo():
+		return false
+	_t_vista -= delta
+	if _t_vista <= 0.0:
+		_t_vista = 0.1
+		var ojo_ := partida.jugador.camara.global_position
+		_tapado = true
+		for punto in [pecho(), global_position + Vector3.UP * alto()]:
+			if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo_, punto, 1)).is_empty():
+				_tapado = false
+	return _tapado
+
+# Malherido, deja un rastro de sangre. Muerto, un charco.
+func _gotear(delta: float) -> void:
+	_goteo -= delta
+	if _goteo > 0.0 or vida >= 35 or proteccion > 0.0 or auto:
+		return
+	if estado == E.MUERTO:
+		_goteo = 0.35
+		if t_estado > 0.7 and t_estado < 1.7:
+			partida.efectos.sangre.charco(global_position, 0.5 + t_estado * 0.5)
+	elif Vector2(velocity.x, velocity.z).length() > 1.0:
+		_goteo = 0.45
+		partida.efectos.sangre.charco(global_position, 0.18)
 
 func _dormido_en_aire() -> bool:
 	return t_estado < 0.05

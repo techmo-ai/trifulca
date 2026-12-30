@@ -12,7 +12,7 @@
 
 ## Reglas del juego
 - Prioridad: fluidez y combate dinámico. Piso de 30 FPS en la notebook Celeron, ideal 60.
-- Presupuesto: hasta 60 órdenes de dibujo 3D en la vista general (`tests/dibujos.gd`). Hoy son 43 con el borde negro.
+- Presupuesto: hasta 60 órdenes de dibujo 3D en la vista general (`tests/dibujos.gd`). Hoy son 49 con el borde negro.
 - Medir antes y después de optimizar, y escribir ambos números en el pull request.
 - Geometría quieta: unirla por zonas con `Util.unir`, para dibujar poco y descartar lo que no se ve.
 - Trabajo pesado (IA, búsquedas): repartirlo en el tiempo, no hacerlo en cada cuadro.
@@ -27,13 +27,14 @@
 | Archivo en `scripts/` | Qué contiene |
 |---|---|
 | `arranque.gd` | Actualización automática al abrir |
-| `armas.gd` | Daño, cadencia, alcance y slot de cada arma |
+| `armas.gd` | Daño, cadencia, alcance y slot de cada arma (1 melee, 2 pistola, 3 arma grande) |
+| `sangre.gd` | Gotas y manchas, en dos MultiMesh |
 | `objetos.gd` | Armas y botiquines en el piso |
 | `misiles.gd` | Misiles de la bazooca: vuelo, enganche y explosión |
 | `modelo.gd` | Formas de personajes y armas, piezas unidas y borde negro |
 | `cuerpo.gd` | Esqueleto y aspecto de los 4 personajes |
 | `animaciones.gd` | Poses y ciclos de caminar y correr |
-| `peleador.gd` | Movimiento, vida, slots y estados de pelea |
+| `peleador.gd` | Movimiento, vida, slots, caídas, estados de pelea y causas de muerte (`M`) |
 | `jugador.gd` | Teclado, mouse y cámara |
 | `bot.gd` | Bots y niveles de dificultad |
 | `auto.gd` | Auto |
