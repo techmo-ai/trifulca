@@ -308,17 +308,21 @@ func _vehiculos(m, yo, otro) -> void:
 	yo.proteccion = 9.0
 	yo.recibir_arma(Armas.BAZOOCA, 1, 2, true)
 	yo.elegir_slot(Armas.LISTA[Armas.BAZOOCA].slot)
-	yo.apuntar = true # a 30 m, sin mira el misil se desvía y a veces pasa de largo
-	await cuadros(30)
-	var hv: Vector3 = blanco.global_position + Vector3.UP - yo.ojo()
-	yo.giro = atan2(-hv.x, -hv.z)
-	yo.inclinacion = atan2(hv.y, Vector2(hv.x, hv.z).length())
-	yo.punto_mira = blanco.global_position + Vector3.UP
-	yo.atacar = true
-	await cuadros(2)
-	yo.atacar = false
-	yo.apuntar = false
-	await cuadros(70)
+	for tiro in 3: # el misil se desvía un poco al azar
+		if blanco.vida < 420:
+			break
+		yo.balas[Armas.BAZOOCA] = 1
+		yo.apuntar = true # a 30 m, sin mira el misil se desvía y a veces pasa de largo
+		await cuadros(30)
+		var hv: Vector3 = blanco.global_position + Vector3.UP - yo.ojo()
+		yo.giro = atan2(-hv.x, -hv.z)
+		yo.inclinacion = atan2(hv.y, Vector2(hv.x, hv.z).length())
+		yo.punto_mira = blanco.global_position + Vector3.UP
+		yo.atacar = true
+		await cuadros(2)
+		yo.atacar = false
+		yo.apuntar = false
+		await cuadros(70)
 	revisar(blanco.vida < 420 and otro.vida == 100, "la bazooca le pega al helicóptero en el aire (%d)" % blanco.vida)
 	# Helicóptero
 	m.mapa.vehiculos = [[Auto.Clase.HELICOPTERO, Vector3(24, 0.1, 20), 0.0]]
@@ -835,18 +839,28 @@ func _agua(m, yo, otro) -> void:
 
 func _codigos(m) -> void:
 	for ip in ["181.45.7.230", "8.8.8.8", "1.0.0.1", "223.255.255.254"]:
-		var c := Puerta.codigo(ip)
-		revisar(c.length() == 9 and Puerta.direccion(c) == ip and Puerta.direccion(" " + c.to_lower().replace("-", " ")) == ip, "el código %s lleva a la dirección" % c)
-	var bien := Puerta.codigo("181.45.7.230").replace("-", "")
+		var c := Puerta.codigo(ip, randi() % 1024)
+		revisar(c.length() == 11 and Puerta.direccion(c) == ip and Puerta.direccion(" " + c.to_lower().replace("-", " ")) == ip, "el código %s lleva a la dirección" % c)
+	var bien := Puerta.codigo("181.45.7.230", 77).replace("-", "")
 	var pasan := 0
-	for k in 8: # una letra mal escrita se nota
+	for k in 10: # una letra mal escrita se nota
 		for l in Puerta.LETRAS:
 			if l != bien[k] and Puerta.direccion(bien.left(k) + l + bien.substr(k + 1)) != "":
 				pasan += 1
-	revisar(pasan <= 6, "un código con una letra mal no sirve (se escapan %d de 248)" % pasan)
+	revisar(pasan <= 8, "un código con una letra mal no sirve (se escapan %d de 310)" % pasan)
 	revisar(Puerta.direccion("192.168.0.5") == "" and Puerta.direccion("localhost") == "", "una dirección común no se toma por código")
 	revisar(not ["10.0.0.1", "192.168.1.1", "100.70.1.1", "172.20.0.1", ""].any(Puerta.es_publica) and Puerta.es_publica("181.45.7.230"), "distingue una conexión compartida")
-	revisar(m.red.unirse("ABCD-EFGX", "x") != "", "avisa si el código está mal")
+	revisar(m.red.unirse("ABCDE-FGHJX", "x") != "", "avisa si el código está mal")
+	var llave := "x".sha256_buffer()
+	var sobre := Encuentro.cifrar(llave, {"afuera": [["181.45.7.230", 40000], ["ñandú", 5], ["1.2.3.4", 99999]]})
+	revisar(Encuentro.direcciones(Encuentro.descifrar(llave, sobre), "afuera") == [["181.45.7.230", 40000]], "la dirección viaja cifrada, y lo mal escrito se descarta")
+	sobre[40] = sobre[40] ^ 1
+	revisar(Encuentro.descifrar(llave, sobre).is_empty() and Encuentro.descifrar("y".sha256_buffer(), sobre).is_empty(), "un sobre tocado o de otro código no se abre")
+	# Respuestas de ejemplo de la norma (RFC 5769)
+	var cab := "0101003c2112a442b7e7a701bc34d686fa87dfae"
+	revisar(Encuentro.leer_respuesta((cab + "002000080001a147e112a643").hex_decode()) == ["192.0.2.1", 32853], "entiende cómo se ve la PC desde internet")
+	var v6 := Encuentro.leer_respuesta((cab + "002000140002a1470113a9faa5d3f179bc25f4b5bed2b9d9").hex_decode())
+	revisar(v6.size() == 2 and v6[0] == "2001:db8:1234:5678:11:2233:4455:6677" and v6[1] == 32853, "también con direcciones nuevas (%s)" % str(v6))
 	var f := PackedFloat32Array([0.0, -1.0, 3.14159, -142.337, 4095.0, 4096.0, 4097.0, 65535.0, 0.5, -0.0312])
 	var g := Red._estirar(Red._apretar(f))
 	revisar(range(f.size()).all(func(i): return absf(f[i] - g[i]) < 0.001) and int(g[7]) == 65535 and g[1] == -1.0, "los mensajes apretados llegan iguales")

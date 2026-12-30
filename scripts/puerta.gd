@@ -1,16 +1,11 @@
 class_name Puerta
 extends Node
-# Para jugar desde casas distintas: le pide al router (UPnP) que deje pasar el puerto del juego y arma un
-# código corto con la dirección de internet de esta PC. El router puede tardar: todo va en otro hilo.
-signal lista(estado: Estado, codigo: String)
+# Ayuda a Encuentro: le pide al router (UPnP) que deje pasar el puerto del juego. Si no quiere, no importa.
+# El router puede tardar: todo va en otro hilo. También arma y lee los códigos de las partidas.
+signal lista(estado: Estado, ip: String)
 enum Estado { ABIERTA, SIN_ROUTER, NEGADA, COMPARTIDA }
 const LETRAS := "0123456789ABCDEFGHJKMNPQRSTVWXYZ" # sin I, L, O ni U, que se confunden
 const DURA := 43200 # el router la cierra solo a las 12 horas, por si el juego se corta
-const EXPLICA := {
-	Estado.SIN_ROUTER: "El router no contestó, o tiene apagada la opción UPnP.",
-	Estado.NEGADA: "El router no quiso abrir el paso.",
-	Estado.COMPARTIDA: "Parece que tu compañía de internet comparte la conexión entre varios clientes y no deja entrar a nadie. Prueba que la partida la cree otro del grupo.",
-}
 var _hilos: Array[Thread] = []
 var _turno := Mutex.new() # al router se le habla de a un pedido por vez
 var _abierta: UPNP # solo se toca con el turno tomado
@@ -81,9 +76,9 @@ static func _pedir(u: UPNP, puerto: int, dura: int) -> bool:
 
 func _termino(estado: Estado, ip: String, pedido: int) -> void:
 	if pedido == _pedido:
-		lista.emit(estado, codigo(ip) if estado == Estado.ABIERTA else "")
+		lista.emit(estado, ip)
 
-# --- Código: los 4 números de la dirección y uno de control, en 8 letras ---
+# --- Código: los 4 números de la dirección, uno al azar y uno de control, en 10 letras ---
 
 static func es_publica(ip: String) -> bool:
 	if not ip.is_valid_ip_address() or ip.contains(":"):
@@ -96,23 +91,29 @@ static func es_publica(ip: String) -> bool:
 static func _control(v: int) -> int:
 	return ((v * 31 + 7) % 251) & 255
 
-static func codigo(ip: String) -> String:
+static func codigo(ip: String, azar: int) -> String:
 	if not ip.is_valid_ip_address() or ip.contains(":"):
 		return ""
 	var v := 0
 	for n in ip.split("."):
 		v = v * 256 + int(n)
+	v = v * 1024 + (azar & 1023)
 	v = v * 256 + _control(v)
 	var t := ""
-	for k in 8:
+	for k in 10:
 		t = LETRAS[v & 31] + t
 		v >>= 5
-	return t.left(4) + "-" + t.right(4)
+	return t.left(5) + "-" + t.right(5)
+
+# Como lo escribe el juego, aunque lo hayan copiado con espacios, en minúsculas o con letras parecidas.
+static func prolijo(t: String) -> String:
+	t = t.to_upper().replace("-", "").replace(" ", "").strip_edges().replace("O", "0").replace("I", "1").replace("L", "1")
+	return t.left(5) + "-" + t.substr(5)
 
 # Dirección que guarda un código, o "" si no es un código o está mal escrito.
 static func direccion(t: String) -> String:
-	t = t.to_upper().replace("-", "").replace(" ", "").replace("O", "0").replace("I", "1").replace("L", "1")
-	if t.length() != 8:
+	t = prolijo(t).replace("-", "")
+	if t.length() != 10:
 		return ""
 	var v := 0
 	for l in t:
@@ -122,5 +123,5 @@ static func direccion(t: String) -> String:
 		v = v * 32 + i
 	if _control(v >> 8) != v & 255:
 		return ""
-	v >>= 8
+	v >>= 18
 	return "%d.%d.%d.%d" % [v >> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255]
