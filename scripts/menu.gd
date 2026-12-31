@@ -6,7 +6,7 @@ const VERDE := Color(0.22, 0.66, 0.3)
 const SECCIONES := {"campana": "Campaña", "partida": "Partida", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
 const AMIGOS := 6 # cuántas partidas de otros recuerda
 const TECLAS := [["W A S D", "Moverse"], ["Shift", "Correr (disparando se camina lento)"], ["Espacio", "Saltar y trepar bordes"], ["Ctrl", "Agacharse"],
-	["C", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira, o bloquear golpes"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
+	["C", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira (ruedita o Z: zoom), o bloquear"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
 	["1  2  3", "Golpes, pistola, arma grande"], ["R", "Recargar"], ["G / Q", "Tirar el arma / gancho (si ya lo ganaste)"], ["E", "Agarrar un arma, subir o bajar de un vehículo"], ["Ruedita (clic)", "Al manejar, volver a mirar adelante"],
 	["Bici", "Espacio: saltar. Ctrl: willy. Clic: disparar"], ["Helicóptero", "Espacio: subir. Ctrl: bajar. Clic: minigun"], ["F6 / F7", "Calidad / volumen"], ["F11 / Esc", "Pantalla completa / este menú"]]
 var partida: Partida

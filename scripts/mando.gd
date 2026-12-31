@@ -175,6 +175,9 @@ func _boton(b: int) -> void:
 			partida.campana.pedir_salto()
 		return
 	var p := partida.local
+	if p.en_mira() and b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		partida.jugador.acercar(1 if b == JOY_BUTTON_DPAD_UP else -1)
+		return
 	match b:
 		JOY_BUTTON_A:
 			p.saltar = not p.adentro()
@@ -205,8 +208,7 @@ func mirar(p: Peleador, delta: float) -> bool:
 	var fuerza := v.length()
 	var suave := v * fuerza # despacio cerca del centro, para afinar la puntería
 	_acelera = move_toward(_acelera, 1.0 if fuerza > 0.92 else 0.0, delta * 3.0) # a fondo un rato, da vuelta más rápido
-	var zoom: float = Armas.LISTA[p.arma].fov / 85.0 if p.en_mira() else 1.0
-	var k: float = GIRO * LENTITUD[velocidad] * zoom
+	var k: float = GIRO * LENTITUD[velocidad] * partida.jugador.lentitud()
 	if ayuda:
 		k *= _ayudar(p, delta, fuerza > 0.0)
 	p.giro -= suave.x * k * (1.0 + 0.45 * _acelera) * delta
@@ -270,7 +272,7 @@ func t(texto: String) -> String:
 
 func lista() -> Array:
 	var b := botones()
-	return [["Palanca izquierda", "Moverse. Apretándola (L3): correr"], ["Palanca derecha", "Mirar. Apretándola (R3): agacharse"], [b.RT, "Pegar o disparar"], [b.LT, "Apuntar con mira, o bloquear golpes"],
+	return [["Palanca izquierda", "Moverse. Apretándola (L3): correr"], ["Palanca derecha", "Mirar. Apretándola (R3): agacharse"], [b.RT, "Pegar o disparar"], [b.LT, "Apuntar con mira (cruceta arriba y abajo: zoom), o bloquear"],
 		[b.A, "Saltar y trepar bordes"], [b.B, "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], [b.X, "Recargar"], [b.Y, "Agarrar un arma, subir o bajar de un vehículo"],
 		[b.RB + " / " + b.LB, "Cambiar de arma / gancho (si ya lo ganaste)"], ["Cruceta", "Izquierda: golpes. Arriba: pistola. Derecha: arma grande. Abajo: tirarla"],
 		["Al manejar", "%s: acelerar. %s: frenar y atrás. %s: disparar. R3: mirar adelante" % [b.RT, b.LT, b.RB]], ["Motos y bici", "%s: saltar (moto GP: frenar). %s: willy" % [b.A, b.B]],
