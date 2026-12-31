@@ -135,14 +135,15 @@ func _physics_process(delta: float) -> void:
 		_anduvo = minf(_anduvo, 0.0) - delta
 	_corre = _corre and _anduvo > -0.25 and p.auto == null and not p.agachar
 	var vuela := p.pilotea()
-	if p.al_volante() and not vuela and not p.artilla():
+	var robot := p.auto as Gigante
+	if p.al_volante() and not vuela and not p.artilla() and not robot:
 		p.apuntar = false
 		p.atacar = libre and (p.auto is Pesada or p.auto is Cohete) and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p)) # trabaja, o acelera a fondo
 		return
 	p.correr = _corre or j.corre or (p.volando and Input.is_physical_key_pressed(KEY_SHIFT))
 	p.atacar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p))
 	p.apuntar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or j.apunta(p))
-	if not vuela and not p.artilla():
+	if not vuela and not p.artilla() and not robot:
 		_cuidar_balas()
 	var desde := camara.global_position
 	var frente := Basis.from_euler(Vector3(p.inclinacion, p.giro, 0)) * Vector3.FORWARD
@@ -153,6 +154,8 @@ func _physics_process(delta: float) -> void:
 		var sin: Array[RID] = [p.auto.get_rid()]
 		for o in p.auto.ocupantes():
 			sin.append(o.get_rid())
+		if robot:
+			sin.append_array(robot.cuerpos())
 		q.exclude = sin
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	p.punto_mira = r.position if r else q.to
@@ -204,6 +207,10 @@ func _process(delta: float) -> void:
 		centro = p.auto.global_position + Vector3.UP * 4.4
 		meta = 11.0
 		hombro = 0.0
+	elif p.auto is Gigante: # desde arriba del hombro
+		centro = p.auto.global_position + Vector3.UP * 52.0
+		meta = 24.0
+		hombro = 15.0
 	elif p.auto is Cohete:
 		centro = p.auto.global_position + Vector3.UP * 1.7
 		meta = 5.4 + p.auto.rapidez * 0.04

@@ -13,6 +13,7 @@ const TRONCO := Color(0.42, 0.28, 0.18)
 const CALLES := [-72.0, -24.0, 24.0, 72.0]
 const ANCHO := 12.0
 var _r := RandomNumberGenerator.new()
+var altura := 1.0 # cuánto miden las torres: ver ciudad_robot.gd
 
 func armar() -> void:
 	_r.seed = 21
@@ -88,6 +89,7 @@ func _farol(p: Vector3) -> void:
 
 # Un edificio: cuerpo liso, una faja de ventanas por piso, y la terraza con su borde y sus tanques.
 func _torre(p: Vector3, tam: Vector3, color: Color, estilo := 0) -> void:
+	tam.y *= altura
 	bloque(p, tam, color)
 	bloque(p, Vector3(tam.x + 0.5, 0.9, tam.z + 0.5), color.darkened(0.35))
 	var pisos := int((tam.y - 4.0) / 3.6)

@@ -126,6 +126,9 @@ func _physics_process(delta: float) -> void:
 	if p.auto and not p.pasajero():
 		chofer.manejar(delta)
 		return
+	if p.partida.robot():
+		_contra_robot(p.partida.robot(), delta)
+		return
 	if chofer.buscar(delta):
 		return
 	if _objetivo == null or not _objetivo.vivo():
@@ -167,6 +170,33 @@ func _physics_process(delta: float) -> void:
 	p.correr = plano > 7.0 and not p.atacar
 	_destrabar(delta)
 	_cuidar_borde()
+
+# Todos contra el robot: le dan vueltas a tiro, salen de abajo y le apuntan a lo que se rompe.
+func _contra_robot(g: Gigante, delta: float) -> void:
+	p.correr = true
+	if _esquivar():
+		return
+	if _meta:
+		_caminar_a(_meta.pos, delta)
+		return
+	p.elegir_slot(3 if p.slots[3] >= 0 and p.balas[p.slots[3]] + p.reservas[p.slots[3]] > 0 else 2)
+	var d := g.global_position - p.global_position
+	d.y = 0.0
+	if d.length() > 46.0 or d.length() < 20.0:
+		_caminar_a(g.global_position - d.normalized() * 32.0, delta)
+	else:
+		p.mover = Vector2(_lado * 0.8, 0)
+		p.correr = false
+	var q := g.blanco(p.pecho())
+	d = q - p.pecho()
+	if d.length() > 75.0:
+		return
+	var hacia := atan2(-d.x, -d.z)
+	p.mover = p.mover.rotated(hacia - p.giro)
+	p.giro = hacia
+	p.inclinacion = atan2(d.y, Vector2(d.x, d.z).length())
+	p.punto_mira = q + _punteria * d.length()
+	p.atacar = fmod(_ciclo, 1.8) < 1.1
 
 # Vecino: se queda agachado hasta que lo mandan a un lugar.
 func _vecino(delta: float) -> bool:

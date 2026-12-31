@@ -59,6 +59,8 @@ static func aterrizar(p: Peleador, caida: float) -> void:
 	if p.partida.red.es_cliente():
 		return
 	var radio := clampf(3.0 + caida * 0.25, 4.0, 7.5)
+	if p.partida.robot():
+		p.partida.robot().explotar(p.global_position + Vector3.UP, radio, 60, p)
 	for o in p.partida.peleadores:
 		if o == p or not o.vivo() or o.adentro() or p.aliado(o):
 			continue
@@ -270,6 +272,9 @@ static func _embestir(p: Peleador, iba: Vector3) -> void:
 	var v := iba.length()
 	if v < 20.0 or p.partida.red.es_cliente():
 		return
+	if p.partida.robot() and p.espera_lazo <= 0.0:
+		p.espera_lazo = 0.5
+		p.partida.robot().pegar(p, iba.normalized(), 2.0, roundi(v * 1.2))
 	for o in p.partida.peleadores:
 		if o == p or not o.derribable() or p.aliado(o):
 			continue

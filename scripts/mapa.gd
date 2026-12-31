@@ -25,6 +25,8 @@ const LISTA := [
 	["Dulcería", preload("res://scripts/mapas/lado_dulce.gd")],
 	["Terminal", preload("res://scripts/mapas/lado_terminal.gd")],
 ]
+const ROBOT := 90 # la Ciudad con el robot gigante: ver gigante.gd
+const CIUDAD := 10
 const DE_COSTADO := 17 # desde este número, los de LISTA se juegan de costado: ver costado.gd
 # Los de la campaña van aparte: se numeran desde Campana.DESDE.
 var portones := {} # nombre -> cuerpo que se corre cuando la historia lo abre
@@ -37,6 +39,7 @@ var con_cohetes := false # si la mochila cohete está aunque no la hayas ganado
 var lado_zona := 28.0 # tamaño de cada zona
 var baldosa := 3.0 # las caras grandes se parten para que las luces se noten
 var zona := Rect2(-32, -32, 64, 64) # x, z
+var gigante := false # todos contra el robot
 var costado := false # todo pasa en el plano z = 0
 var centro := Vector3.ZERO
 var vista := Vector3(25, 9, 0) # radio, altura y altura a la que mira la cámara de la prueba F5
@@ -69,10 +72,15 @@ var _partes := {} # zona -> [puntos, normales, colores]
 var _brillo := [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 
 static func crear(i: int) -> Mapa:
+	if i == ROBOT:
+		return preload("res://scripts/mapas/ciudad_robot.gd").new()
 	return Campana.MISIONES[i - Campana.DESDE].mapa.new() if i >= Campana.DESDE else LISTA[i][1].new()
 
+static func nombre_de(i: int) -> String:
+	return "Ciudad, contra el robot" if i == ROBOT else LISTA[i][0]
+
 static func existe(i: int) -> bool:
-	return (i >= 0 and i < LISTA.size()) or (i >= Campana.DESDE and i < Campana.DESDE + Campana.MISIONES.size())
+	return i == ROBOT or (i >= 0 and i < LISTA.size()) or (i >= Campana.DESDE and i < Campana.DESDE + Campana.MISIONES.size())
 
 func armar() -> void:
 	pass

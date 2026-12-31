@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 24
+const PROTOCOLO := 25
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -218,6 +218,7 @@ func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 	rompibles.rpc_id(id, partida.rompibles.empaquetar(), partida.rompibles.empaquetar_zonas())
 	objetos.rpc_id(id, partida.objetos.empaquetar())
 	campana_estado.rpc_id(id, partida.campana.para_mandar())
+	campana_evento.rpc_id(id, "sorpresa", [partida.sorpresa.cual])
 	mandar_plantel()
 	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
 	print("Entró %s (lugar %d)" % [p.nombre, lugar])
@@ -541,6 +542,9 @@ func avisar_acierto(tirador: int, cabeza: bool, mato: bool, victima: int) -> voi
 
 @rpc("authority", "unreliable")
 func acierto(cabeza: bool, mato: bool, victima: int) -> void:
+	if victima < 0:
+		partida.hud.acierto(cabeza, mato)
+		return
 	partida.ver_acierto(cabeza, mato, partida.peleadores[clampi(victima, 0, partida.peleadores.size() - 1)])
 
 # Dónde estaba "o" en la pantalla de quien dispara. Sin esto, online hay que tirar adelantado.

@@ -10,7 +10,7 @@ func _initialize() -> void:
 	m.hud.cerrar_panel()
 	m.calidad = 2 # que la automática no cambie nada en el medio
 	var n := 0
-	for k in range(Mapa.LISTA.size()) + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size()):
+	for k in range(Mapa.LISTA.size()) + [Mapa.ROBOT] + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size()):
 		m.poner_mapa(k)
 		m.poner_sombras(false)
 		m.reiniciar()
