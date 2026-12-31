@@ -43,6 +43,7 @@ func _penon(x0: float, x1: float) -> void:
 	bloque(Vector3(c, -18.2, 0), Vector3(x1 - x0 - 0.4, 6.2, 17.6), TIERRA.darkened(0.22))
 
 func _molino() -> void: # x -21..-12, z -4,5..4,5, pisos a 0, 4,5 y 9
+	adorno(Vector3(-16.5, 0.02, 0), Vector3(8.6, 0.03, 8.4), PIEDRA.darkened(0.25))
 	var hueco := Rect2(-20.6, -4.1, 2.4, 2.2)
 	for y in [0.0, 4.5]:
 		for s in [-1.0, 1.0]:
@@ -88,6 +89,7 @@ func _process(delta: float) -> void:
 
 func _harinera() -> void: # x 1..23: depósito a 0, terraza y oficina a 4,5, techo a 9 con los silos
 	var subida := Rect2(8.4, 5.1, 9.6, 2.8)
+	adorno(Vector3(12, 0.02, 0), Vector3(21.8, 0.03, 15.8), MADERA.lightened(0.25)) # piso de tablas
 	piso(0.7, -8.4, 23.4, 8.4, 4.5, TEJA.lightened(0.1), [subida], 0.35)
 	rampa(Vector3(18, 0, 6.5), Vector3(8.4, 4.5, 6.5), 2.6, MADERA)
 	for s in [-1.0, 1.0]:
