@@ -78,7 +78,7 @@ func _termino(estado: Estado, ip: String, pedido: int) -> void:
 	if pedido == _pedido:
 		lista.emit(estado, ip)
 
-# --- Código: los 4 números de la dirección, uno al azar y uno de control, en 10 letras ---
+# --- Código de cada jugador: 42 bits al azar y uno de control, en 10 letras. No dice nada de su conexión ---
 
 static func es_publica(ip: String) -> bool:
 	if not ip.is_valid_ip_address() or ip.contains(":"):
@@ -91,14 +91,12 @@ static func es_publica(ip: String) -> bool:
 static func _control(v: int) -> int:
 	return ((v * 31 + 7) % 251) & 255
 
-static func codigo(ip: String, azar: int) -> String:
-	if not ip.is_valid_ip_address() or ip.contains(":"):
-		return ""
+static func nuevo_codigo() -> String:
 	var v := 0
-	for n in ip.split("."):
-		v = v * 256 + int(n)
-	v = v * 1024 + (azar & 1023)
-	v = v * 256 + _control(v)
+	for x in Crypto.new().generate_random_bytes(6):
+		v = v * 256 + x
+	v = (v & ((1 << 42) - 1)) * 256
+	v += _control(v >> 8)
 	var t := ""
 	for k in 10:
 		t = LETRAS[v & 31] + t
@@ -110,18 +108,14 @@ static func prolijo(t: String) -> String:
 	t = t.to_upper().replace("-", "").replace(" ", "").strip_edges().replace("O", "0").replace("I", "1").replace("L", "1")
 	return t.left(5) + "-" + t.substr(5)
 
-# Dirección que guarda un código, o "" si no es un código o está mal escrito.
-static func direccion(t: String) -> String:
+static func es_codigo(t: String) -> bool:
 	t = prolijo(t).replace("-", "")
 	if t.length() != 10:
-		return ""
+		return false
 	var v := 0
 	for l in t:
 		var i := LETRAS.find(l)
 		if i < 0:
-			return ""
+			return false
 		v = v * 32 + i
-	if _control(v >> 8) != v & 255:
-		return ""
-	v >>= 18
-	return "%d.%d.%d.%d" % [v >> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255]
+	return _control(v >> 8) == v & 255

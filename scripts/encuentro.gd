@@ -235,10 +235,10 @@ func _abrir_buzones(escucha: String) -> void:
 # --- Quien crea la partida ---
 
 # Se llama con la partida ya abierta. visto: lo que dio medir() con ese mismo puerto.
-func recibir(visto: Dictionary) -> void:
+func recibir(visto: Dictionary, mio: String) -> void:
 	_turno += 1
 	yo = visto
-	codigo = Puerta.codigo(visto.v4[0] if visto.v4 else "0.0.0.0", randi() % 1024)
+	codigo = mio
 	_t_vivo = 0.0
 	_preparar(codigo)
 	await _abrir_buzones(_tema + "/a")
@@ -314,11 +314,6 @@ func entrar(cual: String, contar: Callable) -> String:
 		for x in fuera:
 			if not x[0].contains(":") or yo.v6:
 				probar.append(x + [5.0])
-	else: # sin noticias del dueño: el router quizás dio paso directo
-		var ip := Puerta.direccion(cual)
-		if Puerta.es_publica(ip):
-			contar.call("Conectando...")
-			probar.append([ip, Red.PUERTO, 6.0])
 	for x in probar:
 		if encontrada:
 			_pedir() # que el dueño siga mandando paquetes
@@ -337,4 +332,4 @@ func entrar(cual: String, contar: Callable) -> String:
 		return "Encontré la partida, pero las dos conexiones a internet no dejan unirse directo. Prueben que la cree otra persona del grupo%s." % ("; la tuya es de las más cerradas, así que mejor que no seas tú" if cerrada else "")
 	if not alguno:
 		return "No pude salir a internet a buscar la partida. Revisa tu conexión, y que el antivirus o el firewall no bloqueen Trifulca."
-	return "No encontré ninguna partida con ese código. Revisa que esté bien copiado, que la partida siga abierta y que los dos tengan la última versión."
+	return "Esa persona no tiene una partida abierta ahora. Pídele que la cree y prueba de nuevo. Si ya la creó, revisa que el código esté bien copiado y que los dos tengan la última versión."

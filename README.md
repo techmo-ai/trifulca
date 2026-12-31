@@ -7,7 +7,7 @@ Ocho mapas con partes que se rompen (Archipiélago, casi todo agua, Salar, enorm
 
 **Campaña** para 3 (también 2, o solo con bots compañeros): menú **F2 → Campaña**. Son 11 misiones, con jefes, escenas, música y cosas que se desbloquean.
 
-En esa misma página se elige la **dificultad de la campaña** (fácil, normal o difícil; va aparte de la de los bots) y está el botón **Jugarla online con amigos**, que muestra el código para pasarles. Los enemigos salen por lugares fijos con una marca roja, que avisa dos segundos antes. Agachado (Ctrl) detrás de un parapeto no te pegan y, si pasan unos segundos sin golpes, te vas curando.
+En esa misma página se elige la **dificultad de la campaña** (fácil, normal o difícil; va aparte de la de los bots) y está el botón **Jugarla online con amigos**, que abre la partida y muestra tu código. Los enemigos salen por lugares fijos con una marca roja, que avisa dos segundos antes. Agachado (Ctrl) detrás de un parapeto no te pegan y, si pasan unos segundos sin golpes, te vas curando.
 
 ## Abrirlo
 1. Descargar Godot 4.6 desde godotengine.org (gratis, no se instala).
@@ -24,7 +24,7 @@ Prueba de humo: `godot --path . -s tests/humo.gd`
 3. Los demás presionan **F2**, escriben el código o la dirección que muestra el servidor y eligen **Unirme a esa partida**.
 
 - **Misma casa:** usar la dirección que empieza con 192.168 o 10.
-- **Casas distintas:** usar el código de 10 letras que aparece al crear la partida. No hay que tocar el router. Las dos PCs averiguan su dirección con un servidor STUN público y se la pasan, cifrada con el código, por un servidor MQTT público; la partida va directo entre ellas. Con algunas conexiones muy cerradas no alcanza: probar que la cree otra persona del grupo o usar una red privada como Tailscale.
+- **Casas distintas:** usar el código de 10 letras de quien crea la partida. Cada PC tiene el suyo y no cambia nunca; después de entrar una vez queda un botón «Entrar a la partida de…». No hay que tocar el router. Las dos PCs averiguan su dirección con un servidor STUN público y se la pasan, cifrada con el código, por un servidor MQTT público; la partida va directo entre ellas. Con algunas conexiones muy cerradas no alcanza: probar que la cree otra persona del grupo o usar una red privada como Tailscale.
 - **Solo servidor, sin jugar en esa PC:** `Trifulca.exe --headless -- --servidor`
 
 ## Etapas

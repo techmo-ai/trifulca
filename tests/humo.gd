@@ -854,17 +854,39 @@ func _agua(m, yo, otro) -> void:
 	m.pausar_bots(true)
 
 func _codigos(m) -> void:
-	for ip in ["181.45.7.230", "8.8.8.8", "1.0.0.1", "223.255.255.254"]:
-		var c := Puerta.codigo(ip, randi() % 1024)
-		revisar(c.length() == 11 and Puerta.direccion(c) == ip and Puerta.direccion(" " + c.to_lower().replace("-", " ")) == ip, "el código %s lleva a la dirección" % c)
-	var bien := Puerta.codigo("181.45.7.230", 77).replace("-", "")
+	var varios := {}
+	for k in 200:
+		varios[Puerta.nuevo_codigo()] = true
+	revisar(varios.size() == 200 and varios.keys().all(func(c): return c.length() == 11 and Puerta.es_codigo(c) and Puerta.es_codigo(" " + c.to_lower().replace("-", " "))), "los códigos salen distintos y se entienden como los escriban")
+	var bien := Puerta.nuevo_codigo().replace("-", "")
 	var pasan := 0
 	for k in 10: # una letra mal escrita se nota
 		for l in Puerta.LETRAS:
-			if l != bien[k] and Puerta.direccion(bien.left(k) + l + bien.substr(k + 1)) != "":
+			if l != bien[k] and Puerta.es_codigo(bien.left(k) + l + bien.substr(k + 1)):
 				pasan += 1
 	revisar(pasan <= 8, "un código con una letra mal no sirve (se escapan %d de 310)" % pasan)
-	revisar(Puerta.direccion("192.168.0.5") == "" and Puerta.direccion("localhost") == "", "una dirección común no se toma por código")
+	revisar(not Puerta.es_codigo("192.168.0.5") and not Puerta.es_codigo("localhost"), "una dirección común no se toma por código")
+	# El código de esta PC es siempre el mismo, y las partidas de los amigos quedan con un botón
+	var menu: Menu = m.hud.menu
+	var antes := menu.amigos.duplicate(true)
+	menu.amigos = []
+	var ana := Puerta.nuevo_codigo()
+	menu.recordar(ana, "Ana")
+	menu.recordar(Puerta.nuevo_codigo(), "Beto")
+	menu.recordar(ana, "Anita")
+	menu.recordar(menu.mio, "Yo")
+	menu.recordar("", "Nadie")
+	var otra: Partida = load("res://main.tscn").instantiate() # como si se volviera a abrir el juego
+	root.add_child(otra)
+	await cuadros(3)
+	var nuevo: Menu = otra.hud.menu
+	revisar(Puerta.es_codigo(menu.mio) and nuevo.mio == menu.mio and nuevo.mio in nuevo._codigo.text, "al volver a abrir el juego, el código es el mismo")
+	revisar(nuevo.amigos.map(func(a): return a[1]) == ["Anita", "Beto"] and nuevo._de_amigos.get_child_count() == 2, "recuerda las partidas de los amigos, sin repetir %s" % str(nuevo.amigos.map(func(a): return a[1])))
+	otra.queue_free()
+	await cuadros(3)
+	menu.amigos = antes
+	menu._guardar_datos()
+	menu._ver_amigos()
 	revisar(not ["10.0.0.1", "192.168.1.1", "100.70.1.1", "172.20.0.1", ""].any(Puerta.es_publica) and Puerta.es_publica("181.45.7.230"), "distingue una conexión compartida")
 	revisar(m.red.unirse("ABCDE-FGHJX", "x") != "", "avisa si el código está mal")
 	var llave := "x".sha256_buffer()
@@ -1431,7 +1453,7 @@ func _correr() -> void:
 	m.auto._vuelve = -41.0 # con alguien al lado espera más
 	await cuadros(2)
 	revisar(not m.auto._roto and m.auto.vida == 300, "el auto vuelve entero")
-	_codigos(m)
+	await _codigos(m)
 	await _pelea(m, yo, otro)
 	await _vehiculos(m, yo, otro)
 	await _novedades(m, yo, otro)
