@@ -81,6 +81,7 @@ func _granero() -> void: # x -23..-7, z -30..-14
 	bloque(Vector3(-15, alto + 3.3, -22), Vector3(1.4, 0.35, 17.4), BLANCO)
 	bloque(Vector3(-15, 5.9, -13.2), Vector3(0.4, 0.3, 2.4), MADERA.darkened(0.3)) # viga con roldana
 	colgado(Vector3(-15, 3.0, -12.5), Vector3(1.5, 1.4, 1.5), 5.9)
+	colgado(Vector3(-15, 2.8, -20.4), Vector3(1.6, 1.4, 1.6), 9.6)
 	for p in [Vector3(-21, 0, -28), Vector3(-9, 0, -28.4), Vector3(-9, 0, -26.8), Vector3(-21.4, 4.2, -17), Vector3(-9, 4.2, -21)]:
 		bloque(p, Vector3(2.2, 1.2, 1.4), PAJA)
 	bloque(Vector3(-9, 1.2, -27.6), Vector3(2.2, 1.2, 1.4), PAJA.darkened(0.08))

@@ -609,10 +609,19 @@ func pesadas(lista: Array) -> void:
 		pieza(T.PESADO, p, Vector3(1.5, 1.5, 1.5))
 
 # Carga colgada de un cable: si se rompe el cable, cae y aplasta.
+# Carga colgada: tiene que quedar a la altura de una pasarela y a un salto de ella (tests/mapas.gd lo prueba).
 func colgado(pos: Vector3, tam: Vector3, y_techo: float) -> void:
 	var y := pos.y + tam.y
-	var c := pieza(T.CABLE, Vector3(pos.x, y, pos.z), Vector3(0.34, y_techo - y, 0.34))
+	var c := pieza(T.CABLE, Vector3(pos.x, y, pos.z), Vector3(0.4, y_techo - y, 0.4))
 	piezas[pieza(T.PESADO, pos, tam)]["cable"] = c
+
+# Lo mismo, con una viga y su poste para donde no hay techo. pie: dónde se apoya el poste.
+func pescante(pos: Vector3, tam: Vector3, pie: Vector3, alto := 6.0, color := Color(0.88, 0.62, 0.14)) -> void:
+	var y := pos.y + tam.y + alto
+	var d := Vector3(pos.x - pie.x, 0, pos.z - pie.z)
+	bloque(pie, Vector3(0.5, y - pie.y + 0.5, 0.5), color)
+	bloque_t(Vector3(0.4, 0.5, d.length() + 0.5), Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), Vector3(pie.x, y + 0.25, pie.z) + d * 0.5), color)
+	colgado(pos, tam, y)
 
 func arma(tipo: int, pos: Vector3) -> void:
 	objetos.append([tipo, pos])

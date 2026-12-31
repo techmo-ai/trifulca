@@ -121,8 +121,11 @@ func armar() -> void:
 	# Cargas colgadas sobre las pasarelas
 	for x in [5, 30]:
 		bloque(Vector3(x, 12, 0), Vector3(0.8, 0.8, 60), AMARILLO.darkened(0.2))
-		colgado(Vector3(x, 8.6, 0), Vector3(2.4, 2.2, 2.4), 12)
-	colgado(Vector3(5, 7.8, 15), Vector3(3, 2.2, 2.4), 12)
+		colgado(Vector3(x, 6.6, 0), Vector3(2.4, 1.6, 2.4), 12)
+	colgado(Vector3(5, 2.5, 14.4), Vector3(2.4, 1.5, 2.4), 12)
+	pescante(Vector3(-2, 2.5, 11.5), Vector3(2.2, 1.5, 2.2), Vector3(-2, 0, 15.5))
+	pescante(Vector3(11.8, 2.5, -11), Vector3(2.2, 1.5, 2.2), Vector3(11.8, 0, -15.5))
+	pescante(Vector3(20.5, 2.5, 14.4), Vector3(2.2, 1.5, 2.2), Vector3(23.5, 0, 14.4))
 
 	tanques([Vector3(-45, 0, -17.5), Vector3(-27.5, 0, -12), Vector3(14, 0, -12), Vector3(18, 0, 12), Vector3(39, 0, 10), Vector3(12, 4, 20.5), Vector3(-12, 4, 25), Vector3(-10, 0, 26), Vector3(46, 0, -14)])
 	cajas([Vector3(-40, 0, -8), Vector3(-41.3, 0, -8), Vector3(-40.6, 1.2, -8), Vector3(-28, 0, 14), Vector3(-6, 0, 13), Vector3(8, 0, 22), Vector3(9.3, 0, 22), Vector3(14, 0, 14), Vector3(38, 0, -11), Vector3(46, 0, 8), Vector3(44.7, 0, 8),

@@ -1,7 +1,7 @@
 class_name Cohete
 extends Auto
 # Mochila cohete: se la pone el que la encuentra (E) y vuela hacia donde mira, como un misil.
-# Atropella a la gente, y contra una pared explota. Se le acaba la nafta; en el piso y quieta la recupera.
+# Atropella a la gente, y contra una pared rebota. Se le acaba la nafta; en el piso y quieta la recupera.
 const VUELA := 36.0
 const TURBO := 48.0
 const DURA := 26.0 # segundos de nafta a velocidad normal
@@ -122,22 +122,14 @@ func _andar(delta: float) -> void:
 	_embestir_gente(iba)
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
-		if -iba.dot(c.get_normal()) > 17.0:
-			_estrellar(iba)
-			return
+		if -iba.dot(c.get_normal()) > 17.0: # rebota: chocar no lastima al que la lleva
+			velocity = iba.bounce(c.get_normal()) * 0.35
+			rapidez = velocity.length()
+			partida.golpe(c.get_position(), true)
+			break
 	if nafta <= 0.0:
 		nafta = 0.0
 		bajar()
-
-# De cabeza contra algo: explota como un misil. El que la lleva sale despedido, muy lastimado.
-func _estrellar(iba: Vector3) -> void:
-	var p := conductor
-	var pos := global_position + Vector3.UP + iba.normalized() * 0.4
-	velocity = Vector3.ZERO
-	bajar()
-	p.paracaidas = false
-	partida.explotar(pos, 5.0, 80, p, 1.2)
-	reponer()
 
 func _embestir_gente(iba: Vector3) -> void:
 	var v := iba.length()

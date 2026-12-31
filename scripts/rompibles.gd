@@ -114,7 +114,7 @@ static func _malla(tipo: int) -> Mesh:
 		T.VIDRIO:
 			Util.caja(n, Vector3.ONE, Vector3.ZERO, c)
 		T.CABLE:
-			Util.caja(n, Vector3(0.5, 1, 0.5), Vector3.ZERO, Color(0.82, 0.8, 0.72))
+			Util.caja(n, Vector3(0.5, 1, 0.5), Vector3.ZERO, Color(1.0, 0.36, 0.08))
 		T.ESTANTE:
 			for x in [-0.48, 0.0, 0.48]:
 				for z in [-0.44, 0.44]:
@@ -302,6 +302,11 @@ func _hamacar(p: Pieza, delta: float) -> void:
 		var d := o.global_position - p.global_position
 		if o.vivo() and absf(d.y - p.tam.y * 0.5) < 0.4 and absf(d.x) < p.tam.x * 0.5 + 0.3 and absf(d.z) < p.tam.z * 0.5 + 0.3:
 			peso += Vector2(d.x, d.z) * 0.12
+			if not p.encima.has(o): # cayó arriba: la carga sigue para donde venía saltando
+				p.encima.append(o)
+				p.vel_vaiven = (p.vel_vaiven + Vector2(o.velocity.x, o.velocity.z) * 0.07 + Vector2(d.x, d.z) * 0.25).limit_length(1.3)
+		elif d.y > 3.0 or Vector2(d.x, d.z).length() > 3.5 or d.y < 0.0:
+			p.encima.erase(o)
 	if peso == Vector2.ZERO and p.vel_vaiven.length() < 0.004 and p.vaiven.length() < 0.002:
 		if p.vaiven != Vector2.ZERO: # se quedó quieta
 			p.vaiven = Vector2.ZERO

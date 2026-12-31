@@ -69,9 +69,9 @@ func _puente() -> void:
 	for x in [-12.0, 0.0, 12.0]:
 		for s in [-1.0, 1.0]:
 			bloque(Vector3(x, -8, 1.2 * s), Vector3(0.6, 7.7, 0.6), OXIDO.darkened(0.2))
-	for x in [-16.0, -7.5, 1.0, 9.5, 17.0]: # vigas y cargas
+	for x in [-13.6, -8.4, -3.2, 2.0, 7.2]: # vigas y cargas
 		bloque(Vector3(x, 13, 0), Vector3(0.7, 0.7, 30), AMARILLO.darkened(0.25))
-		colgado(Vector3(x, 6.6, 0), Vector3(2.2, 1.7, 2.2), 13)
+		colgado(Vector3(x, 3.3, 0), Vector3(2.2, 1.6, 2.2), 13)
 	for x in [-10, 10]:
 		lampara(Vector3(x, 3.4, -3), Color(0.55, 1.0, 0.35), 15, 2.4)
 

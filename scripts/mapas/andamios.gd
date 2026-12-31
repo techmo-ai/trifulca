@@ -77,8 +77,11 @@ func _andamios() -> void:
 	recorridos.append([Vector3(8.0, 6.0, -7), Vector3(12, 6.0, -7)])
 	andamio(Vector3(0, 0, 13.6), Vector2(4, 3), 4.5, 1, METAL, TABLA)
 	recorridos.append([Vector3(0, 3.0, 8.0), Vector3(0, 4.5, 12.6)])
-	for p in [Vector3(-14, 0, 4), Vector3(0, 0, -13), Vector3(14, 0, 12), Vector3(0, 3.0, 7.0)]:
-		colgado(Vector3(p.x, 8.4, p.z), Vector3(2.0, 1.6, 2.0), 15)
+	bloque(Vector3(7, 15, -1), Vector3(14, 0.5, 0.5), AZUL)
+	bloque(Vector3(-18, 15, -8), Vector3(8, 0.5, 0.5), AZUL)
+	bloque(Vector3(2, 15, 7), Vector3(4.6, 0.5, 0.5), AZUL)
+	for p in [Vector3(0, 4.4, -11.9), Vector3(11.9, 4.4, -1), Vector3(-20.6, 4.4, -8), Vector3(2.6, 5.1, 7.0)]:
+		colgado(p, Vector3(2.0, 1.6, 2.0), 15)
 
 func _taller() -> void: # x 20..34, todo el ancho
 	muro(Vector2(20, -17.8), Vector2(20, 17.8), 0, 3.9, AZUL, [[3, 4, 0, 3.2, -1], [11, 4, 1.0, 3.0, T.VIDRIO], [20.6, 4, 1.0, 3.0, T.VIDRIO], [28.6, 4, 0, 3.2, -1]])

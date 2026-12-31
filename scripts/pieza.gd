@@ -13,7 +13,7 @@ const DATOS: Array[Dictionary] = [
 	{"vida": 60, "bala": 1.0, "melee": 0.0, "patada": 0.0, "auto": 2.0, "explosion": 1.0, "mueve": true, "vuelve": 25, "color": Color(0.62, 0.65, 0.68), "sonido": "metal"},
 	{"vida": 12, "bala": 1.0, "melee": 1.5, "patada": 2.0, "auto": 3.0, "explosion": 3.0, "mueve": true, "vuelve": 35, "color": Color(0.35, 0.33, 0.32), "sonido": "metal"},
 	{"vida": 70, "bala": 1.0, "melee": 0.7, "patada": 0.7, "auto": 3.0, "explosion": 2.0, "vuelve": 40, "color": Color(0.4, 0.75, 0.2), "sonido": "metal"},
-	{"vida": 26, "bala": 1.0, "melee": 1.0, "patada": 1.0, "auto": 1.0, "explosion": 2.0, "vuelve": 45, "color": Color(0.3, 0.3, 0.32), "sonido": "metal"},
+	{"vida": 26, "bala": 1.0, "melee": 1.0, "patada": 1.0, "auto": 1.0, "explosion": 2.0, "vuelve": 45, "color": Color(0.95, 0.42, 0.1), "sonido": "metal"},
 	{"vida": 90, "bala": 0.5, "melee": 1.0, "patada": 2.5, "auto": 3.0, "explosion": 2.5, "vuelve": 0, "color": Color(0.85, 0.5, 0.15), "sonido": "derrumbe"},
 ]
 var id := 0
@@ -28,6 +28,7 @@ var cable := -1 # pieza de la que cuelga
 var vel := Vector3.ZERO
 var vaiven := Vector2.ZERO # carga colgada: ángulo del cable, en radianes, hacia x y hacia z
 var vel_vaiven := Vector2.ZERO
+var encima: Array[Peleador] = [] # los que están parados arriba de una carga colgada
 var despierta := false
 var autor: Peleador # quién la golpeó: se lleva las kills que haga
 var vuelve := 0.0

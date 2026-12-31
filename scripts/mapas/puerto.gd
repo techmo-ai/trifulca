@@ -109,10 +109,10 @@ func armar() -> void:
 	recorridos.append([Vector3(28.4, 6.0, -22), Vector3(34, 5.5, -22)])
 	_grua(-13)
 	_grua(28)
-	colgado(Vector3(-13, 8.5, 3), Vector3(6, 2.6, 2.6), 14)
-	colgado(Vector3(-13, 7.6, 26), Vector3(3, 2.4, 2.4), 14)
-	colgado(Vector3(28, 8, -4), Vector3(2.6, 2.6, 6), 14)
-	colgado(Vector3(28, 7, 11), Vector3(2.6, 2.4, 2.6), 14)
+	colgado(Vector3(-13, 3.8, 4.6), Vector3(3, 1.6, 2.4), 14)
+	colgado(Vector3(-13, 2.2, 26), Vector3(2.4, 1.6, 2.4), 14)
+	colgado(Vector3(28, 4.4, -17.2), Vector3(2.6, 1.6, 2.4), 14)
+	colgado(Vector3(28, 4.6, 4), Vector3(2.6, 2.0, 2.6), 14)
 
 	# Galpón, al este
 	muro(Vector2(32, -14.2), Vector2(58, -14.2), 0, 5, CHAPA, [[3, 5, 0, 3.6, -1], [11, 4, 0, 3, T.LADRILLO], [18, 5, 1.2, 3.4, V]])

@@ -296,7 +296,7 @@ func _process(delta: float) -> void:
 			elif (p.auto as Cohete).en_limite():
 				aviso("Hasta acá llega la cúpula")
 			elif _consejo > 0.0:
-				aviso("Chocá gente volando. Contra una pared, explota")
+				aviso("Chocá gente volando: la tirás lejos")
 		elif p.auto is Pesada:
 			_estado.text += "\nClic: %s   E: bajar" % {Auto.Clase.EXCAVADORA: "bajar la pala", Auto.Clase.DEMOLEDORA: "revolear la bola", Auto.Clase.APLANADORA: "acelerón"}[p.auto.clase]
 			if p.auto.vida < p.auto.VIDA_MAX * 0.25:
@@ -336,7 +336,7 @@ func _process(delta: float) -> void:
 			_estado.text = "%s %d%%\n" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX)] + _estado.text
 		var o := partida.objetos.para_agarrar(p)
 		if p.quema > 0.0:
-			aviso("¡TE ESTÁS QUEMANDO! " + ("C: rodar para apagarte" if p.auto == null else "E: bajate y rodá con C"))
+			aviso("¡TE ESTÁS QUEMANDO! " + ("Shift: rodar para apagarte" if p.auto == null else "E: bajate y rodá con Shift"))
 		elif o:
 			aviso("E: agarrar " + Objetos.nombre(o.tipo))
 		elif p.auto == null and partida.objetos.caja_cerca(p):

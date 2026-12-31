@@ -157,8 +157,10 @@ func armar() -> void:
 	bloque(Vector3(19, -16, -22), Vector3(1.5, 36, 1.5), OCRE)
 	bloque(Vector3(8, 19, -22), Vector3(26, 0.8, 0.8), OCRE)
 	bloque(Vector3(21, 18, -22), Vector3(3, 2.4, 2.4), GRIS.darkened(0.4))
-	colgado(Vector3(0, 10.5, -22), Vector3(4, 2.4, 2.4), 19)
-	colgado(Vector3(12.5, 11, -22), Vector3(2.2, 2.2, 2.2), 19)
+	colgado(Vector3(0, 6.5, -22), Vector3(4, 2.4, 2.4), 19)
+	colgado(Vector3(12.5, 7.5, -22), Vector3(2.2, 2.2, 2.2), 19)
+	pescante(Vector3(2, 3.5, 21.6), Vector3(2.2, 1.5, 2.2), Vector3(5.5, 2, 21.6))
+	pescante(Vector3(-12.6, 7.5, 12.8), Vector3(2.2, 1.5, 2.2), Vector3(-12.6, 5, 16.5))
 
 	cajas([Vector3(-26, 9, -20), Vector3(-26, 10.2, -20), Vector3(-24.6, 9, -20), Vector3(-19, 9, 4), Vector3(-32, 9, 3), Vector3(-38, 5, -9), Vector3(-26, 5, 3), Vector3(-19, 5, -21),
 		Vector3(3, 5, -3), Vector3(4.3, 5, -3), Vector3(3.6, 6.2, -3), Vector3(-7, 5, 4), Vector3(13, 5, -29.5), Vector3(-7, 1, -14), Vector3(13, 1, -20), Vector3(0, 1, 5.8),
