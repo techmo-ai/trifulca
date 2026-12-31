@@ -50,8 +50,9 @@ func _servidor() -> void:
 		if p != ana:
 			p.soltar_ordenes()
 	await espera(2.5)
-	m.sorpresa.tirar(true, ana.global_position + Vector3(4, 0, 0))
-	await espera(1.5)
+	for k in 3: # varias: una PC lenta puede estar todavía cargando cuando cae la primera
+		m.sorpresa.tirar(true, ana.global_position + Vector3(4, 0, 0))
+		await espera(1.0)
 	m.robot_persona = true
 	m.elegir_mapa(Mapa.ROBOT)
 	var g := m.robot()

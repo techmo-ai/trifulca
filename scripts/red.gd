@@ -52,6 +52,7 @@ func _ready() -> void:
 	process_physics_priority = -10 # antes que los peleadores
 	process_priority = -5 # y antes que los vehículos
 	multiplayer.peer_disconnected.connect(_se_fue)
+	multiplayer.peer_connected.connect(_sin_freno)
 	multiplayer.connected_to_server.connect(func(): saludar.rpc_id(1, PROTOCOLO, _nombre, partida.plantel[0].estilo))
 	multiplayer.connection_failed.connect(func(): if not encuentro.probando: salir("No se pudo conectar. Revisa la dirección y que el servidor esté abierto."))
 	multiplayer.server_disconnected.connect(func(): salir("Se cortó la conexión con el servidor."))
@@ -228,6 +229,14 @@ func _rechazar(id: int, motivo: String) -> void:
 	await get_tree().create_timer(1.0).timeout
 	if modo == Modo.SERVIDOR and multiplayer.get_peers().has(id):
 		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+# Si la demora pega un salto, ENet empieza a tirar paquetes a propósito, a veces todos, y se ve a los tirones.
+# Lo que se manda es poco y parejo: que nunca lo haga. (El tercer número es cuánto afloja en cada salto.)
+func _sin_freno(id: int) -> void:
+	var red := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var otro := red.get_peer(id) if red and (modo == Modo.SERVIDOR or id == 1) else null
+	if otro:
+		otro.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
 
 func _se_fue(id: int) -> void:
 	if modo != Modo.SERVIDOR or not _lugar_de.has(id):
