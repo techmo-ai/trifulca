@@ -23,6 +23,16 @@ var _jugar: Button
 var _mapas: Array[Button] = []
 var _modos: Array[Button] = []
 var _calidades: Array[Button] = []
+var _mandos: Array[Button] = []
+var _camaras: Array[Button] = []
+var _invertidos: Array[Button] = []
+var _ayudas: Array[Button] = []
+var _vibras: Array[Button] = []
+var _cuales: Array[Button] = []
+var _joystick: Label
+var _de_joystick: Control
+var _grilla: GridContainer
+var _seccion := "partida"
 var _bordes: Array[Button] = []
 var _volumenes: Array[Button] = []
 var _musicas: Array[Button] = []
@@ -181,8 +191,9 @@ func _boton(padre: Control, t: String, accion: Callable) -> Button:
 	return b
 
 # Título y una fila de botones, con el elegido en naranja.
-func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, columnas := 0) -> Array[Button]:
-	_texto(padre, titulo, 18, Color(1, 1, 1, 0.6))
+func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, columnas := 0, ancho := 120) -> Array[Button]:
+	if titulo:
+		_texto(padre, titulo, 18 if ancho == 120 else 15, Color(1, 1, 1, 0.6))
 	var caja: Container = HBoxContainer.new() if columnas == 0 else GridContainer.new()
 	if columnas:
 		(caja as GridContainer).columns = columnas
@@ -196,7 +207,7 @@ func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, 
 			partida.guardar_opciones()
 			ver())
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(170 if columnas else 120, 46)
+		b.custom_minimum_size = Vector2(170 if columnas else ancho, 44)
 		lista.append(b)
 	return lista
 
@@ -426,39 +437,60 @@ func _campo(padre: Control, pista: String, largo: int) -> LineEdit:
 	return l
 
 func _pagina_opciones(panel: Control) -> void:
-	var v := _columna(panel, 10)
+	var v := _columna(panel, 8)
 	_paginas["opciones"] = v
 	_calidades = _elegir(v, "CALIDAD: más baja, más fluido", ["Automática", "Mínima", "Baja", "Media", "Alta"], func(i): partida.poner_calidad(i - 1))
-	_en_uso = _texto(v, "", 18, ACENTO)
-	_hueco(v, 6)
-	_bordes = _elegir(v, "BORDE NEGRO EN LOS PERSONAJES", ["Sí", "No"], func(i): Modelo.poner_borde(i == 0))
-	_hueco(v, 6)
-	_volumenes = _elegir(v, "VOLUMEN", ["100%", "50%", "Sin sonido"], func(i): partida.sonidos.poner_volumen(i))
-	_hueco(v, 6)
-	_musicas = _elegir(v, "MÚSICA", ["Sí", "No"], func(i):
-		partida.sonidos.poner_musica(i == 0)
-		partida.guardar_opciones())
-	_hueco(v, 6)
-	_pantallas = _elegir(v, "PANTALLA", ["Ventana", "Completa"], func(i): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if i else DisplayServer.WINDOW_MODE_WINDOWED))
-	_hueco(v, 2)
+	_en_uso = _texto(v, "", 17, ACENTO)
+	var f := _fila(v, 34)
+	_bordes = _elegir(_columna(f, 8), "BORDE NEGRO", ["Sí", "No"], func(i): Modelo.poner_borde(i == 0))
+	_pantallas = _elegir(_columna(f, 8), "PANTALLA", ["Ventana", "Completa"], func(i): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if i else DisplayServer.WINDOW_MODE_WINDOWED))
+	f = _fila(v, 34)
+	_volumenes = _elegir(_columna(f, 8), "VOLUMEN", ["100%", "50%", "Nada"], func(i): partida.sonidos.poner_volumen(i))
+	_musicas = _elegir(_columna(f, 8), "MÚSICA", ["Sí", "No"], func(i): partida.sonidos.poner_musica(i == 0))
+	_mandos = _elegir(v, "SE JUEGA CON", ["Lo que toques", "Teclado y mouse", "Joystick"], func(i): partida.mando.poner_modo(i))
+	_joystick = _texto(v, "", 17, ACENTO)
+	_de_joystick = _fila(v, 18)
+	_camaras = _elegir(_columna(_de_joystick, 8), "CÁMARA", ["Lenta", "Media", "Rápida"], func(i): partida.mando.velocidad = i, 0, 82)
+	_invertidos = _elegir(_columna(_de_joystick, 8), "VISTA INVERTIDA", ["Sí", "No"], func(i): partida.mando.invertido = i == 0, 0, 62)
+	_ayudas = _elegir(_columna(_de_joystick, 8), "AYUDA AL APUNTAR", ["Sí", "No"], func(i): partida.mando.ayuda = i == 0, 0, 62)
+	_vibras = _elegir(_columna(_de_joystick, 8), "VIBRACIÓN", ["Sí", "No"], func(i):
+		partida.mando.vibra = i == 0, 0, 62)
 	_boton(v, "Medir el rendimiento (F5, tarda 1 minuto)", func():
 		if not partida.red.en_linea():
 			partida._empezar_prueba()).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 func _pagina_controles(panel: Control) -> void:
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 28)
-	g.add_theme_constant_override("v_separation", 5)
-	panel.add_child(g)
-	_paginas["controles"] = g
-	for t in TECLAS:
-		_texto(g, t[0], 19, ACENTO)
-		_texto(g, t[1], 19)
+	var v := _columna(panel, 8)
+	_paginas["controles"] = v
+	_cuales = _elegir(v, "", ["Teclado y mouse", "Joystick"], func(i): _ver_teclas(i == 1))
+	_grilla = GridContainer.new()
+	_grilla.columns = 2
+	_grilla.add_theme_constant_override("h_separation", 28)
+	_grilla.add_theme_constant_override("v_separation", 3)
+	v.add_child(_grilla)
+
+func _ver_teclas(joystick: bool) -> void:
+	_marcar(_cuales, int(joystick))
+	for c in _grilla.get_children():
+		c.free()
+	for t in (partida.mando.lista() if joystick else TECLAS):
+		_texto(_grilla, t[0], 18, ACENTO)
+		_texto(_grilla, t[1], 18)
+
+# Para el joystick: la sección de al lado, y el botón de la que se ve
+func vecina(paso: int) -> void:
+	var n := SECCIONES.keys()
+	abrir(n[posmod(maxi(0, n.find(_seccion)) + paso, n.size())])
+
+func pestana() -> Control:
+	return _pestanas.get(_seccion, _jugar)
 
 # --- Abrir, cerrar y poner al día ---
 
 func abrir(seccion: String) -> void:
+	_seccion = seccion
+	if seccion == "controles":
+		_ver_teclas(partida.mando.activo)
 	for s in _paginas:
 		_paginas[s].visible = s == seccion
 	for s in _pestanas:
@@ -513,6 +545,15 @@ func ver() -> void:
 	_de_amigos.visible = not partida.red.en_linea()
 	_ver_campana(cliente)
 	_marcar(_musicas, 0 if Sonidos.con_musica else 1)
+	var j := partida.mando
+	_marcar(_mandos, j.modo)
+	_joystick.text = j.cual() if j.modo != Mando.Modo.TECLADO else ""
+	_de_joystick.visible = j.modo == Mando.Modo.JOYSTICK or j.activo or (j.modo == Mando.Modo.AUTO and j.conectado())
+	_marcar(_camaras, j.velocidad)
+	_marcar(_invertidos, int(not j.invertido))
+	_marcar(_ayudas, int(not j.ayuda))
+	_marcar(_vibras, int(not j.vibra))
+	_jugar.text = "JUGAR   (%s)" % (j.botones().START if j.activo else "Enter")
 	if _paginas["personajes"].visible:
 		_ver_personajes(cliente)
 

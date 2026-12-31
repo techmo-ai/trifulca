@@ -1,6 +1,6 @@
 class_name Jugador
 extends Node3D
-# Teclado, mouse y cámara en tercera persona del jugador local.
+# Teclado, mouse (el joystick está en mando.gd) y cámara en tercera persona del jugador local.
 var p: Peleador
 var camara: Camera3D
 var _sens := 0.0025
@@ -41,7 +41,13 @@ func _ready() -> void:
 	add_child(_marca)
 
 func sacudir(pos: Vector3, fuerza: float, alcance: float) -> void:
-	_sacudon = maxf(_sacudon, fuerza * clampf(1.3 - pos.distance_to(p.global_position) / alcance, 0.0, 1.0))
+	var k := fuerza * clampf(1.3 - pos.distance_to(p.global_position) / alcance, 0.0, 1.0)
+	_sacudon = maxf(_sacudon, k)
+	if k > 0.15:
+		p.partida.mando.temblar(k, 0.12 + 0.25 * minf(k, 1.0))
+
+func mirar_adelante() -> void:
+	_al_frente = 0.6
 
 func _unhandled_input(e: InputEvent) -> void:
 	if p.partida.prueba.activa or p.partida.hud.panel_abierto():
@@ -56,7 +62,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		elif e.button_index == MOUSE_BUTTON_MIDDLE:
-			_al_frente = 0.6
+			mirar_adelante()
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			p.slot_vecino(-1)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -77,19 +83,22 @@ func _eje(mas: Key, menos: Key) -> float:
 func _physics_process(_delta: float) -> void:
 	if p.partida.prueba.activa:
 		return
-	var libre := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not p.partida.terminada and not p.partida.campana.en_cine
+	var j := p.partida.mando
+	var libre := (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or j.activo) and not p.partida.hud.panel_abierto() and not p.partida.terminada and not p.partida.campana.en_cine
 	var ejes := Vector2(_eje(KEY_D, KEY_A), _eje(KEY_W, KEY_S)) if libre else Vector2.ZERO
+	if libre and j.activo:
+		ejes = (ejes + j.mover(p)).clamp(-Vector2.ONE, Vector2.ONE)
 	p.mover = ejes
-	p.freno = libre and Input.is_physical_key_pressed(KEY_SPACE)
-	p.agachar = libre and Input.is_physical_key_pressed(KEY_CTRL)
+	p.freno = libre and (Input.is_physical_key_pressed(KEY_SPACE) or j.frena())
+	p.agachar = libre and (Input.is_physical_key_pressed(KEY_CTRL) or j.baja(p))
 	var vuela := p.pilotea()
 	if p.al_volante() and not vuela and not p.artilla():
 		p.apuntar = false
-		p.atacar = libre and (p.auto is Pesada or p.auto is Cohete) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) # trabaja, o acelera a fondo
+		p.atacar = libre and (p.auto is Pesada or p.auto is Cohete) and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p)) # trabaja, o acelera a fondo
 		return
-	p.correr = Input.is_physical_key_pressed(KEY_SHIFT)
-	p.atacar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	p.apuntar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	p.correr = Input.is_physical_key_pressed(KEY_SHIFT) or j.corre
+	p.atacar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p))
+	p.apuntar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or j.apunta(p))
 	if not vuela and not p.artilla():
 		_cuidar_balas()
 	var desde := camara.global_position
@@ -126,6 +135,8 @@ func _process(delta: float) -> void:
 		_mira = 0.0
 		_apuntar(delta)
 		return
+	if p.partida.mando.activo and not p.partida.hud.panel_abierto() and not p.partida.campana.en_cine and p.partida.mando.mirar(p, delta):
+		_al_frente = 0.0
 	var melee: bool = Armas.LISTA[p.arma].melee
 	if melee and p.vivo() and p.auto == null:
 		var o := p.rival_cercano(3.4, 0.25)
