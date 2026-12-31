@@ -30,6 +30,7 @@ var jugador: Jugador
 var bot_local: Bot
 var auto: Auto # el primer auto del mapa, si hay
 var autos: Array[Auto] = []
+var mando := Mando.new()
 var ruedas: MultiMesh # las de todos los vehículos, en una sola orden de dibujo
 var _nodo_ruedas: MultiMeshInstance3D
 var efectos: Efectos
@@ -97,6 +98,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.partida = self
 	add_child(hud)
+	mando.partida = self
+	add_child(mando)
 	add_child(campana)
 	add_child(prueba)
 	con_sombras = nivel == 3
@@ -333,6 +336,11 @@ func _leer_opciones() -> void:
 		nivel = calidad if calidad >= 0 else clampi(int(c.get_value("juego", "nivel", nivel)), 0, nivel)
 		Sonidos.con_musica = bool(c.get_value("juego", "musica", true))
 		Modelo.poner_borde(bool(c.get_value("juego", "borde", true)))
+		mando.modo = clampi(int(c.get_value("joystick", "modo", 0)), 0, 2) as Mando.Modo
+		mando.velocidad = clampi(int(c.get_value("joystick", "velocidad", 1)), 0, 2)
+		mando.invertido = bool(c.get_value("joystick", "invertido", false))
+		mando.ayuda = bool(c.get_value("joystick", "ayuda", true))
+		mando.vibra = bool(c.get_value("joystick", "vibra", true))
 
 func guardar_opciones() -> void:
 	var c := ConfigFile.new()
@@ -347,6 +355,8 @@ func guardar_opciones() -> void:
 	c.set_value("juego", "nivel", nivel)
 	c.set_value("juego", "musica", Sonidos.con_musica)
 	c.set_value("juego", "borde", Modelo.borde_activo)
+	for k in ["modo", "velocidad", "invertido", "ayuda", "vibra"]:
+		c.set_value("joystick", k, mando.get(k))
 	c.save(OPCIONES)
 
 # --- Mapa ---
@@ -662,8 +672,7 @@ func _input(e: InputEvent) -> void:
 			elif hud.panel_abierto():
 				jugar()
 			else:
-				_mostrar_panel()
-				hud.ayuda()
+				abrir_panel()
 		KEY_F11:
 			var llena := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if llena else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -686,6 +695,10 @@ func _input(e: InputEvent) -> void:
 		KEY_ENTER, KEY_KP_ENTER:
 			if hud.panel_abierto() and get_viewport().gui_get_focus_owner() == null:
 				jugar()
+
+func abrir_panel() -> void:
+	_mostrar_panel()
+	hud.ayuda()
 
 func _mostrar_panel() -> void:
 	if not red.en_linea():

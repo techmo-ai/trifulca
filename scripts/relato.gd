@@ -76,7 +76,7 @@ func ver() -> void:
 	var t: String = c.estado.objetivo
 	if t and c.estado.quedan > 0:
 		t += "   (quedan %d)" % c.estado.quedan
-	_objetivo.text = "► " + t if t else ""
+	_objetivo.text = "► " + c.partida.mando.t(t) if t else ""
 
 # "H0" a "H2" son los héroes, con el nombre del personaje que eligió cada uno.
 func nombre(quien: String) -> String:
@@ -87,7 +87,7 @@ func nombre(quien: String) -> String:
 func dice(quien: String, texto: String, seg: float) -> void:
 	_quien.text = nombre(quien).to_upper()
 	_quien.add_theme_color_override("font_color", COLORES.get(quien, Color(0.5, 0.85, 1.0)))
-	_texto.text = texto
+	_texto.text = c.partida.mando.t(texto)
 	_texto.visible_characters = 0
 	_letras = 0.0
 	_t_dialogo = seg
@@ -137,14 +137,14 @@ func _dibujar() -> void:
 	if _cine > 0.0:
 		_lienzo.draw_rect(Rect2(0, 0, t.x, 74 * _cine), Color.BLACK)
 		_lienzo.draw_rect(Rect2(0, t.y - 74 * _cine, t.x, 74 * _cine), Color.BLACK)
-		_lienzo.draw_string(letra, Vector2(t.x - 190, t.y - 28), "Enter: saltar", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.6 * _cine))
+		_lienzo.draw_string(letra, Vector2(t.x - 190, t.y - 28), c.partida.mando.t("Enter: saltar"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.6 * _cine))
 	if c.en_cine:
 		return
 	var y := 24.0
 	if c.estado.sigilo:
 		var alarma: bool = c.estado.alarma
-		_lienzo.draw_string_outline(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else "SIGILO: Ctrl para agacharse"), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, 6, Color(0, 0, 0, 0.8))
-		_lienzo.draw_string(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else "SIGILO: Ctrl para agacharse"), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, Color(1.0, 0.35, 0.3) if alarma else Color(1.0, 0.9, 0.5))
+		_lienzo.draw_string_outline(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else c.partida.mando.t("SIGILO: Ctrl para agacharse")), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, 6, Color(0, 0, 0, 0.8))
+		_lienzo.draw_string(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else c.partida.mando.t("SIGILO: Ctrl para agacharse")), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, Color(1.0, 0.35, 0.3) if alarma else Color(1.0, 0.9, 0.5))
 	for j in c.estado.jefes: # barras de vida de los jefes
 		var nombre_jefe: String
 		var parte := 0.0

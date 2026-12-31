@@ -180,6 +180,7 @@ func ayuda() -> void:
 # Pantalla roja y flecha que señala de dónde vino el golpe.
 func dolor(desde: Vector3) -> void:
 	_t_dolor = 0.8
+	partida.mando.temblar(0.5, 0.15)
 	_origen = desde
 
 # --- Menú (ver menu.gd) ---
@@ -203,7 +204,7 @@ func panel_abierto() -> bool:
 	return menu.visible
 
 func aviso(t: String, seg := 0.3) -> void:
-	_aviso.text = t
+	_aviso.text = partida.mando.t(t)
 	_t_aviso = seg
 
 func baja(autor: String, victima: String) -> void:
@@ -328,6 +329,7 @@ func _process(delta: float) -> void:
 		elif partida.vehiculo_cerca(p):
 			var v := partida.vehiculo_cerca(p)
 			aviso(("E: ponértela (%s)" if v is Cohete else "E: subir (%s)") % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])
+	_estado.text = partida.mando.t(_estado.text)
 	if reloj.va >= 0.0:
 		_estado.text = "VUELTA %s%s\n" % [Cronometro.texto(reloj.va), "   MEJOR %s" % Cronometro.texto(reloj.mejor) if reloj.mejor > 0.0 else ""] + _estado.text
 	for l in [_tabla, _azules, _rojos]:

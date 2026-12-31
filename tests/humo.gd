@@ -859,6 +859,189 @@ func _maquinas(m, yo, otro) -> void:
 	m.reiniciar()
 	m.pausar_bots(true)
 
+func boton(b: JoyButton, seg := 0) -> void:
+	for apretado in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = apretado
+		Input.parse_input_event(e)
+		await cuadros(2 + (seg if apretado else 0))
+
+func eje(a: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = a
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+# Todo con joystick: menú, pelea y manejo.
+func _joystick(m, yo, otro) -> void:
+	var j: Mando = m.mando
+	var antes := [j.modo, j.ayuda, m.numero_mapa]
+	var menu: Menu = m.hud.menu
+	m.poner_mapa(0)
+	m.reiniciar()
+	m.pausar_bots(true)
+	m.jugador.set_physics_process(true)
+	m.jugador.set_process(true)
+	j.poner_modo(Mando.Modo.TECLADO)
+	m.hud.cerrar_panel()
+	await boton(JOY_BUTTON_START)
+	revisar(not m.hud.panel_abierto() and not j.activo, "en modo teclado el joystick no hace nada")
+	j.poner_modo(Mando.Modo.AUTO)
+	await boton(JOY_BUTTON_START)
+	revisar(m.hud.panel_abierto() and j.activo, "en automático alcanza con tocarlo, y Start abre el menú")
+	menu.abrir("partida")
+	await cuadros(3)
+	var vistas := 0
+	for i in 6:
+		await boton(JOY_BUTTON_RIGHT_SHOULDER)
+		vistas += int(menu._paginas[Menu.SECCIONES.keys()[(i + 2) % 6]].visible)
+	revisar(vistas == 6, "RB recorre las seis secciones (%d)" % vistas)
+	# Se llega con la cruceta a todos los botones de cada sección
+	var faltan := []
+	for s in Menu.SECCIONES:
+		menu.abrir(s)
+		await cuadros(2)
+		var hay := j._opciones()
+		var llega := {menu.pestana(): true}
+		var cola := [menu.pestana()]
+		while cola:
+			var de: Control = cola.pop_back()
+			for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				j._sel = de
+				j._ir(d)
+				if not llega.has(j._sel):
+					llega[j._sel] = true
+					cola.append(j._sel)
+		for c in hay:
+			if not llega.has(c):
+				faltan.append([s, c.text])
+	revisar(faltan.is_empty(), "con la cruceta se llega a todo el menú %s" % [faltan])
+	menu.abrir("partida")
+	await cuadros(2)
+	var bots: int = m.cantidad_bots
+	j._sel = menu.bots_mas if bots < 5 else menu.bots_menos
+	await boton(JOY_BUTTON_A)
+	revisar(absi(m.cantidad_bots - bots) == 1, "A aprieta el botón marcado")
+	j._sel = menu.bots_menos if m.cantidad_bots > bots else menu.bots_mas
+	await boton(JOY_BUTTON_A)
+	menu.abrir("online")
+	await cuadros(2)
+	var campo: LineEdit = menu._direccion
+	var decia := campo.text
+	campo.text = ""
+	j._sel = campo
+	await boton(JOY_BUTTON_A)
+	await cuadros(3)
+	var tecla_1 := j._sel
+	await boton(JOY_BUTTON_A)
+	await boton(JOY_BUTTON_DPAD_RIGHT)
+	await boton(JOY_BUTTON_A)
+	revisar(tecla_1 is Button and campo.text == "12", "escribe con el teclado en pantalla (%s)" % campo.text)
+	await boton(JOY_BUTTON_X)
+	await boton(JOY_BUTTON_B)
+	revisar(campo.text == "1" and m.hud.panel_abierto() and j._teclado == null, "X borra y B cierra solo el teclado")
+	campo.text = decia
+	await boton(JOY_BUTTON_START)
+	revisar(not m.hud.panel_abierto(), "y Start vuelve a jugar")
+	m.pausar_bots(true)
+	# Pelea
+	m.reiniciar()
+	for q in m.peleadores:
+		q.aparecer(Vector3(-27, 0.1, 27))
+	yo.aparecer(Vector3(0, 0.1, 20))
+	yo.proteccion = 0.0
+	yo.giro = 0.0
+	yo.inclinacion = 0.0
+	await cuadros(5)
+	eje(JOY_AXIS_LEFT_Y, 0.12)
+	await cuadros(10)
+	revisar(yo.mover == Vector2.ZERO, "un stick gastado no mueve al personaje")
+	eje(JOY_AXIS_LEFT_X, 1.0)
+	eje(JOY_AXIS_LEFT_Y, 0.0)
+	var x0: float = yo.global_position.x
+	await cuadros(40)
+	var lento: float = yo.velocity.length()
+	await boton(JOY_BUTTON_LEFT_STICK)
+	await cuadros(30)
+	revisar(yo.global_position.x > x0 + 2.0 and yo.velocity.length() > lento * 1.2, "la palanca camina y L3 corre (%.1f y %.1f m/s)" % [lento, yo.velocity.length()])
+	eje(JOY_AXIS_LEFT_X, 0.0)
+	await cuadros(20)
+	await boton(JOY_BUTTON_A)
+	await cuadros(6)
+	revisar(yo.global_position.y > 0.4, "A salta")
+	await cuadros(60)
+	await boton(JOY_BUTTON_RIGHT_STICK)
+	await cuadros(6)
+	var bajo: bool = yo.agachado
+	await boton(JOY_BUTTON_RIGHT_STICK)
+	await cuadros(6)
+	revisar(bajo and not yo.agachado, "R3 agacha y levanta")
+	eje(JOY_AXIS_RIGHT_X, 1.0)
+	await cuadros(20)
+	eje(JOY_AXIS_RIGHT_X, 0.0)
+	await cuadros(2)
+	revisar(yo.giro < -0.6 and yo.giro > -2.5, "la palanca derecha gira la vista (%.2f)" % yo.giro)
+	yo.elegir_slot(1)
+	await boton(JOY_BUTTON_DPAD_UP)
+	revisar(yo.slot == 2, "la cruceta elige el arma")
+	# Puntería: con ayuda, moviéndose de costado, sigue al rival
+	var error := [0.0, 0.0]
+	for con in 2:
+		j.ayuda = con == 1
+		yo.aparecer(Vector3(0, 0.1, 20))
+		otro.aparecer(Vector3(0, 0.1, 8))
+		otro.proteccion = 0.0
+		otro.vida = 100
+		await cuadros(20)
+		var d: Vector3 = otro.pecho() - m.jugador.camara.global_position
+		yo.giro = atan2(-d.x, -d.z) + 0.05
+		yo.inclinacion = asin(d.normalized().y)
+		eje(JOY_AXIS_TRIGGER_LEFT, 1.0)
+		eje(JOY_AXIS_LEFT_X, 0.4)
+		await cuadros(35)
+		d = otro.pecho() - m.jugador.camara.global_position
+		error[con] = absf(wrapf(atan2(-d.x, -d.z) - yo.giro, -PI, PI))
+		revisar(yo.apuntar, "LT apunta")
+		eje(JOY_AXIS_LEFT_X, 0.0)
+	revisar(error[1] < error[0] * 0.8, "la ayuda acompaña al rival (%.3f contra %.3f)" % [error[1], error[0]])
+	var balas: int = yo.balas[yo.arma]
+	eje(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await cuadros(10)
+	eje(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	eje(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	await cuadros(3)
+	revisar(yo.balas[yo.arma] < balas and not yo.atacar and not yo.apuntar, "RT dispara")
+	# Manejo
+	otro.aparecer(Vector3(-27, 0.1, 27))
+	var auto: Auto = m.auto
+	auto.reponer()
+	yo.aparecer(auto.global_position + auto.global_basis.x * 2.2)
+	await cuadros(6)
+	await boton(JOY_BUTTON_Y)
+	await cuadros(4)
+	revisar(yo.auto == auto, "Y sube al auto")
+	eje(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await cuadros(30)
+	var iba := auto.rapidez
+	eje(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	eje(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await cuadros(60)
+	revisar(iba > 3.0 and auto.rapidez < iba - 3.0, "RT acelera y LT frena (%.1f y %.1f m/s)" % [iba, auto.rapidez])
+	eje(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	revisar(j.t("Clic: disparar   E: bajar") == "%s: disparar   %s: bajar" % [j.botones().RB, j.botones().Y], "los carteles nombran los botones del joystick")
+	await boton(JOY_BUTTON_Y)
+	tecla(KEY_SHIFT)
+	revisar(not j.activo and j.t("E: subir") == "E: subir", "al tocar el teclado vuelve al teclado")
+	yo.soltar_ordenes()
+	j.poner_modo(antes[0])
+	j.ayuda = antes[1]
+	m.guardar_opciones()
+	m.jugador.set_physics_process(false)
+	m.poner_mapa(0)
+	m.reiniciar()
+	m.pausar_bots(true)
+
 func _agua(m, yo, otro) -> void:
 	m.poner_mapa(7)
 	m.reiniciar()
@@ -1583,6 +1766,7 @@ func _correr() -> void:
 	await _pasajeros(m, yo, otro)
 	await _choferes(m, yo, otro)
 	await _maquinas(m, yo, otro)
+	await _joystick(m, yo, otro)
 	await _agua(m, yo, otro)
 	# Combate automático entre los 4
 	m.prueba.duracion = 25.0
