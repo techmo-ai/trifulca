@@ -341,6 +341,8 @@ func _leer_opciones() -> void:
 		mando.invertido = bool(c.get_value("joystick", "invertido", false))
 		mando.ayuda = bool(c.get_value("joystick", "ayuda", true))
 		mando.vibra = bool(c.get_value("joystick", "vibra", true))
+		mando.pie = Mando.leer(c.get_value("joystick", "pie", {}), Mando.PIE)
+		mando.manejar = Mando.leer(c.get_value("joystick", "manejar", {}), Mando.MANEJO)
 
 func guardar_opciones() -> void:
 	var c := ConfigFile.new()
@@ -355,7 +357,7 @@ func guardar_opciones() -> void:
 	c.set_value("juego", "nivel", nivel)
 	c.set_value("juego", "musica", Sonidos.con_musica)
 	c.set_value("juego", "borde", Modelo.borde_activo)
-	for k in ["modo", "velocidad", "invertido", "ayuda", "vibra"]:
+	for k in ["modo", "velocidad", "invertido", "ayuda", "vibra", "pie", "manejar"]:
 		c.set_value("joystick", k, mando.get(k))
 	c.save(OPCIONES)
 

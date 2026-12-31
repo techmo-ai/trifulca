@@ -917,6 +917,57 @@ func _joystick(m, yo, otro) -> void:
 			if not llega.has(c):
 				faltan.append([s, c.text])
 	revisar(faltan.is_empty(), "con la cruceta se llega a todo el menú %s" % [faltan])
+	# Personalizar: cambia, intercambia el repetido, se guarda y vuelve a los de fábrica
+	menu.abrir("controles")
+	menu._ver_teclas(2)
+	await cuadros(3)
+	var casillas: Array = menu._de_botones.map(func(x): return x[0])
+	var se_llega := {casillas[0]: true}
+	var faltan_ver := [casillas[0]]
+	while faltan_ver:
+		var de: Control = faltan_ver.pop_back()
+		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			j._sel = de
+			j._ir(d)
+			if not se_llega.has(j._sel):
+				se_llega[j._sel] = true
+				faltan_ver.append(j._sel)
+	revisar(casillas.all(func(x): return se_llega.has(x)), "con la cruceta se llega a todas las acciones para cambiar")
+	j.fabrica()
+	j._sel = casillas[Mando.PIE.keys().find("saltar")]
+	await boton(JOY_BUTTON_A)
+	var pidio: bool = j.espera.size() == 2
+	eje(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await cuadros(2)
+	eje(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	await cuadros(2)
+	revisar(pidio and j.pie.saltar == Mando.RT and j.pie.atacar == JOY_BUTTON_A and j.manejar == Mando.de_fabrica(Mando.MANEJO), "se cambia un botón y el que lo usaba se queda con el otro")
+	var c := ConfigFile.new()
+	c.load(Partida.OPCIONES)
+	revisar(Mando.leer(c.get_value("joystick", "pie"), Mando.PIE) == j.pie and Mando.leer({"saltar": 0}, Mando.PIE) == Mando.de_fabrica(Mando.PIE), "queda guardado, y lo guardado a medias no rompe nada")
+	m.hud.cerrar_panel()
+	m.reiniciar()
+	m.pausar_bots(true)
+	for q in m.peleadores:
+		q.aparecer(Vector3(-27, 0.1, 27))
+	yo.aparecer(Vector3(0, 0.1, 20))
+	await cuadros(20)
+	eje(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await cuadros(8)
+	eje(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	revisar(yo.global_position.y > 0.4, "con el botón cambiado, RT salta")
+	await cuadros(50)
+	yo.proteccion = 3.0
+	await boton(JOY_BUTTON_BACK, 4)
+	revisar(yo.vivo(), "un toque a Back no lo mata")
+	await boton(JOY_BUTTON_BACK, 45)
+	revisar(not yo.vivo(), "manteniendo Back se muere")
+	await cuadros(140)
+	revisar(yo.vivo() and yo.vida == 100, "y reaparece")
+	menu.abrir("controles")
+	menu._ver_teclas(2)
+	j.fabrica()
+	revisar(j.pie == Mando.de_fabrica(Mando.PIE), "vuelve a los de fábrica")
 	menu.abrir("partida")
 	await cuadros(2)
 	var bots: int = m.cantidad_bots

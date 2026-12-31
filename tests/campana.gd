@@ -107,6 +107,15 @@ func _reglas() -> void:
 	yo.pide_gancho = true
 	await cuadros(70)
 	revisar(yo.global_position.x > x + 7.0 and yo.estado == Peleador.E.NORMAL, "el gancho lo lleva a la pared (%.1f m)" % (yo.global_position.x - x))
+	# T en la campaña: vuelve con el equipo, sin morir
+	yo.aparecer(Vector3(12, 0.1, 50))
+	var destino: Vector3 = c.aparicion(yo)
+	yo.pide_morir = true
+	await cuadros(3)
+	revisar(yo.vivo() and yo.estado == Peleador.E.NORMAL and yo.global_position.distance_to(destino) < 4.0, "con T vuelve al inicio de la parte")
+	yo.aparecer(Vector3(12, 0.1, 50))
+	yo.giro = -PI * 0.5
+	await cuadros(5)
 	c.estado.premios = []
 	x = yo.global_position.x
 	yo.giro = PI * 0.5

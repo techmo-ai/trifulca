@@ -16,6 +16,7 @@ var _vista: MeshInstance3D # el arma y las manos, pegadas a la cámara
 var _paso := 0.0
 var _balas := -1
 var _arma := -1
+var _t_morir := 0.0 # hace cuánto que mantiene la T
 var _apretaba := false
 var _alto := 1.65
 var _en: Auto # el vehículo que maneja, y hacia dónde apuntaba en el cuadro anterior
@@ -103,7 +104,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _eje(mas: Key, menos: Key) -> float:
 	return float(Input.is_physical_key_pressed(mas)) - float(Input.is_physical_key_pressed(menos))
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if p.partida.prueba.activa:
 		return
 	var j := p.partida.mando
@@ -112,8 +113,16 @@ func _physics_process(_delta: float) -> void:
 	if libre and j.activo:
 		ejes = (ejes + j.mover(p)).clamp(-Vector2.ONE, Vector2.ONE)
 	p.mover = ejes
-	p.freno = libre and (Input.is_physical_key_pressed(KEY_SPACE) or j.frena())
+	p.freno = libre and (Input.is_physical_key_pressed(KEY_SPACE) or j.frena(p))
 	p.agachar = libre and (Input.is_physical_key_pressed(KEY_CTRL) or j.baja(p))
+	if libre and p.vivo() and (Input.is_physical_key_pressed(KEY_T) or j.reaparece(p)):
+		if _t_morir == 0.0:
+			p.partida.hud.aviso(j.t("Mantené T para reaparecer"), 0.7)
+		_t_morir += delta
+		if _t_morir > 0.6 and _t_morir - delta <= 0.6: # una sola vez, hasta que suelte
+			p.pide_morir = true
+	else:
+		_t_morir = 0.0
 	var vuela := p.pilotea()
 	if p.al_volante() and not vuela and not p.artilla():
 		p.apuntar = false
