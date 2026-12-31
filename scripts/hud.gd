@@ -347,7 +347,7 @@ func _process(delta: float) -> void:
 		elif p.paracaidas:
 			aviso("WASD: dirigir el paracaídas   Espacio: soltarlo")
 		elif partida.autos.any(func(v): return (v is Buggy or v is Dino or v is Cohete) and v.trabado() and v.global_position.distance_to(p.global_position) < 3.5):
-			aviso("Esto se gana en la campaña")
+			aviso("Esto no está en esta partida")
 		elif partida.vehiculo_cerca(p):
 			var v := partida.vehiculo_cerca(p)
 			aviso(("E: ponértela (%s)" if v is Cohete else "E: subir (%s)") % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])
@@ -356,9 +356,9 @@ func _process(delta: float) -> void:
 		_estado.text = "VUELTA %s%s\n" % [Cronometro.texto(reloj.va), "   MEJOR %s" % Cronometro.texto(reloj.mejor) if reloj.mejor > 0.0 else ""] + _estado.text
 	for l in [_tabla, _azules, _rojos]:
 		l.visible = not partida.campana.activa
+	if partida.campana.tiene("gancho") and p.vivo() and p.auto == null:
+		_estado.text += partida.mando.t("\nQ: gancho")
 	if partida.campana.activa:
-		if partida.campana.tiene("gancho") and p.vivo() and p.auto == null:
-			_estado.text += "\nQ: gancho"
 		return
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)

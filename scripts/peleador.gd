@@ -877,7 +877,7 @@ func _en_paracaidas(dir: Vector3, delta: float) -> void:
 	if is_on_floor() or saltar:
 		paracaidas = false
 
-# --- Gancho y motosierra (se ganan en la campaña) ---
+# --- Gancho y motosierra ---
 
 const SOGA := 27.0
 

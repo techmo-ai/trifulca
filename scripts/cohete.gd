@@ -36,7 +36,7 @@ func _armar() -> void:
 	_sombra.position.y = 0.04
 	_sombra.visibility_range_end = 40.0
 
-# En los mapas de siempre aparece cuando ya la ganaste. En la obra y el circuito está para todos.
+# En los mapas de siempre es un premio (ver Campana.premios). En la obra y el circuito está siempre.
 func trabado() -> bool:
 	return not partida.campana.activa and not partida.mapa.con_cohetes and not partida.campana.tiene("mochila")
 

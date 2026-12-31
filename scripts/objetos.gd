@@ -25,13 +25,13 @@ func reiniciar() -> void:
 			_poner_del_mapa(i)
 	cambio()
 
-# Las armas que se ganan en la campaña no aparecen hasta tenerlas.
+# Las armas especiales aparecen si están en los premios de la partida: hoy, siempre.
 func _ganada(tipo: int) -> bool:
 	return tipo >= BOTIQUIN or not Armas.LISTA[tipo].has("premio") or partida.campana.tiene(Armas.LISTA[tipo].premio)
 
 func _poner_del_mapa(i: int) -> void:
 	var tipo: int = partida.mapa.objetos[i][0]
-	if not partida.campana.activa and randf() < 0.5: # lo ganado en la campaña también sale en los demás mapas
+	if not partida.campana.activa and randf() < 0.5: # las armas especiales también salen en los demás mapas
 		var otra: int = {Armas.HACHA: Armas.MOTOSIERRA, Armas.LANZAGRANADAS: Armas.MOLOTOV, Armas.PISTOLA: Armas.BALLESTA, Armas.SUBFUSIL: Armas.BALLESTA, Armas.RIFLE: Armas.LASER, Armas.ESCOPETA: Armas.MINA, Armas.MINIGUN: Armas.GRAVEDAD, Armas.BAZOOCA: Armas.CONFETI}.get(tipo, tipo)
 		tipo = otra if _ganada(otra) else tipo
 	var a: Dictionary = {} if tipo >= BOTIQUIN else Armas.LISTA[tipo]

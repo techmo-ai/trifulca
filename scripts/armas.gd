@@ -3,7 +3,7 @@ class_name Armas
 # slot: 1 melee (piñas o un arma), 2 pistolas, 3 armas grandes. Se lleva una sola por slot.
 # mira: altura de la mira sobre la empuñadura, distancia al ojo y zoom (fov) al apuntar en primera persona.
 # prioridad: si dos se cruzan pegando, gana la más alta y el golpe del otro no entra (ver Peleador._le_gana).
-# sierra: pega todo el tiempo mientras se aprieta. premio: hay que ganarla en la campaña.
+# sierra: pega todo el tiempo mientras se aprieta. premio: arma especial, ver Campana.premios().
 # jefe: cuánto de su daño les entra a los jefes.
 # cadencia = segundos entre disparos; dispersion en radianes.
 enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA, LANZALLAMAS, MOTOSIERRA, MOLOTOV, BALLESTA, LASER, MINA, GRAVEDAD, CONFETI }

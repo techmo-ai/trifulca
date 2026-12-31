@@ -55,7 +55,7 @@ func _reglas() -> void:
 	m.poner_mapa(0)
 	m.repartir()
 	var antes := m.peleadores.filter(func(p): return p.activo).size()
-	revisar(not c.tiene("gancho") and c.empezar(0) == "" and c.activa, "arranca la primera misión")
+	revisar(Campana.MISIONES.all(func(x): return c.tiene(x.premio)) and c.empezar(0) == "" and c.activa, "sin ganar nada ya está todo, y arranca la primera misión")
 	await cuadros(5)
 	var yo := m.peleadores[0]
 	var a := m.peleadores[1]
