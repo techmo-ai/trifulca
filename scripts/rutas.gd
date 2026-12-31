@@ -2,6 +2,7 @@ class_name Rutas
 extends Node
 # Caminos para los bots: una grilla de puntos sobre todos los pisos, unida con AStar.
 # Se arma de a poco al cargar el mapa, así no traba el juego. Solo la usa quien simula los bots.
+const SUBE_SALTANDO := 3.4 # hasta esta altura se llega saltando y agarrándose del borde
 var PASO := 1.5 # lo decide el mapa
 var mapa: Mapa
 var ignorar: Array[RID] = [] # cajas y barriles: se esquivan, no cortan el camino
@@ -13,6 +14,7 @@ var _fila := 0
 var _etapa := 0
 var _nx := 0
 var _nz := 0
+var _z0 := 0.0 # la primera fila; de costado hay una sola
 
 func armar(m: Mapa, sin: Array[RID]) -> void:
 	mapa = m
@@ -26,7 +28,8 @@ func armar(m: Mapa, sin: Array[RID]) -> void:
 	_etapa = -2 # la física tarda un instante en ver el mapa nuevo
 	PASO = m.paso_rutas
 	_nx = int(m.zona.size.x / PASO)
-	_nz = int(m.zona.size.y / PASO)
+	_nz = 0 if m.costado else int(m.zona.size.y / PASO)
+	_z0 = 0.0 if m.costado else m.zona.position.y
 
 func _physics_process(_delta: float) -> void:
 	if lista or mapa == null:
@@ -63,7 +66,7 @@ func _rayo(a: Vector3, b: Vector3) -> Dictionary:
 func _pisos(iz: int) -> void:
 	for ix in _nx + 1:
 		var x := mapa.zona.position.x + ix * PASO + 0.03 # corrido: justo en la unión de dos losas el rayo no toca nada
-		var z := mapa.zona.position.y + iz * PASO + 0.03
+		var z := _z0 + iz * PASO + 0.03
 		var y := 20.0
 		var ids: Array[int] = []
 		for n in 6:
@@ -123,7 +126,7 @@ func _enlazar(a: int, b: int, diagonal: bool) -> void:
 	# Solo se puede bajar, y sin techo ni rampa entre los dos pisos
 	var baja := _rayo(Vector3(pa.x, h + 0.3, pa.z), pa + Vector3.DOWN * 0.3)
 	if baja and absf(baja.position.y - pa.y) < 0.2:
-		_a.connect_points(b, a, false)
+		_a.connect_points(b, a, mapa.costado and sube < SUBE_SALTANDO)
 
 func _escaleras() -> void:
 	for e in mapa.escaleras:
@@ -192,7 +195,7 @@ func camino_mar(desde: Vector3, hasta: Vector3) -> PackedVector3Array:
 	return r
 
 func _cerca(p: Vector3) -> int:
-	var c := Vector2i(roundi((p.x - mapa.zona.position.x) / PASO), roundi((p.z - mapa.zona.position.y) / PASO))
+	var c := Vector2i(roundi((p.x - mapa.zona.position.x) / PASO), roundi((p.z - _z0) / PASO))
 	var mejor := -1
 	var record := 9.0
 	for dx in range(-2, 3):

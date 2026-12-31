@@ -270,6 +270,8 @@ func _boton(b: int) -> void:
 		_soltar_cruz = true
 		partida.abrir_panel()
 		return
+	if partida.mapa.costado: # cada uno tiene su joystick: los lee costado.gd
+		return
 	if partida.campana.en_cine:
 		if b == JOY_BUTTON_A:
 			partida.campana.pedir_salto()

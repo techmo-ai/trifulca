@@ -14,6 +14,7 @@ func _initialize() -> void:
 	await physics_frame
 	m.hud.cerrar_panel()
 	m.jugador.set_physics_process(false)
+	m.lado.set_physics_process(false)
 	seed(5)
 	var cuales := range(Mapa.LISTA.size()) + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size())
 	for a in OS.get_cmdline_user_args():
@@ -109,7 +110,7 @@ func _mapa(m, k: int) -> void:
 		var p: Vector3 = m.rutas._a.get_point_position(id)
 		for o in m.rutas._a.get_point_connections(id):
 			var q: Vector3 = m.rutas._a.get_point_position(o)
-			if q.y - p.y > 1.25 and not m.mapa.escaleras.any(func(e): return Vector2(p.x - e.pie.x, p.z - e.pie.z).length() < 0.1):
+			if q.y - p.y > (Rutas.SUBE_SALTANDO if m.mapa.costado else 1.25) and not m.mapa.escaleras.any(func(e): return Vector2(p.x - e.pie.x, p.z - e.pie.z).length() < 0.1):
 				techos += 1
 	var orilla := _desde_el_agua(m)
 	revisar(techos == 0, "%s: ningún camino atraviesa un piso (%d)" % [nombre, techos])

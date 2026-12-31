@@ -304,7 +304,7 @@ func _cercano() -> Peleador:
 func _cuidar_borde() -> void:
 	if not p.is_on_floor() or p.mover == Vector2.ZERO:
 		return
-	var paso := Basis(Vector3.UP, p.giro) * Vector3(p.mover.x, 0, -p.mover.y).normalized()
+	var paso := p._hacia_ordenes().normalized()
 	if _piso_seguro(p.global_position + paso * 1.3):
 		return
 	p.mover = Vector2(0, -0.6) if _piso_seguro(p.global_position - paso * 1.0) and absf(p.mover.x) < 0.3 else Vector2.ZERO
@@ -361,8 +361,11 @@ func _caminar_a(pos: Vector3, delta: float) -> void:
 			if Vector2(f.x, f.z).length() > 0.3:
 				d = f
 				p.giro = atan2(-d.x, -d.z)
-	if d.y > 0.45 and d.y < 1.5 and Vector2(d.x, d.z).length() < 1.7 and p.is_on_wall():
+	if d.y > 0.45 and d.y < 1.5 and Vector2(d.x, d.z).length() < 1.7 and p.is_on_wall() or p.partida.mapa.costado and d.y > 1.2 and absf(d.x) < 1.7:
 		p.saltar = true
+	if p.partida.mapa.costado and p.is_on_wall() and d.y < 1.2 and p.is_on_floor(): # un vidrio o un tabique en el camino
+		p.elegir_slot(1)
+		p.atacar = p.espera_ataque <= 0.0
 	_destrabar(delta)
 
 func _destrabar(delta: float) -> void:

@@ -3,7 +3,7 @@ extends Control
 # Menú principal: a la izquierda las secciones, a la derecha lo que se elige, y JUGAR siempre a la vista.
 const ACENTO := Color(1.0, 0.62, 0.16)
 const VERDE := Color(0.22, 0.66, 0.3)
-const SECCIONES := {"campana": "Campaña", "partida": "Partida", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
+const SECCIONES := {"campana": "Campaña", "partida": "Partida", "costado": "De costado (2D)", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
 const AMIGOS := 6 # cuántas partidas de otros recuerda
 const TECLAS := [["W A S D", "Moverse"], ["W W", "Dos toques rápidos: correr hasta soltarla"], ["Espacio", "Saltar y trepar bordes"], ["Ctrl", "Agacharse"],
 	["Shift", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira (ruedita o Z: zoom), o bloquear"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
@@ -45,6 +45,11 @@ var _que_nivel: Label
 var _invitar: Button
 var _entrar: Button
 var _codigo_campana: Button
+var _de_costado: Array[Button] = []
+var _en_casa_b: Array[Button] = []
+var _controles := [] # [fila, botón, ayuda] de cada jugador de esta PC
+var _rotar: Button
+var _nota_costado: Label
 var _equipo: Label
 var _de_a_tres: Label
 var _dejar: Button
@@ -116,6 +121,7 @@ func _ready() -> void:
 	der.add_child(panel)
 	_pagina_campana(panel)
 	_pagina_partida(panel)
+	_pagina_costado(panel)
 	_pagina_personajes(panel)
 	_pagina_online(panel)
 	_pagina_opciones(panel)
@@ -290,7 +296,7 @@ func _pagina_partida(panel: Control) -> void:
 	var v := _columna(panel, 10)
 	_paginas["partida"] = v
 	var nombres := ["Ir cambiando"]
-	for m in Mapa.LISTA:
+	for m in Mapa.LISTA.slice(0, Mapa.DE_COSTADO):
 		nombres.append(m[0])
 	_mapas = _elegir(v, "MAPA", nombres, func(i): partida.elegir_mapa(i - 1), 5)
 	_hueco(v, 6)
@@ -305,6 +311,66 @@ func _pagina_partida(panel: Control) -> void:
 	bots_mas = _boton(h, "  +  ", func(): _sumar_bots(1))
 	_hueco(v, 6)
 	niveles = _elegir(v, "DIFICULTAD DE LOS BOTS", Bot.NIVELES.map(func(n): return str(n.nombre).capitalize()), func(i): partida.dificultad = i)
+
+func _pagina_costado(panel: Control) -> void:
+	var v := _columna(panel, 8)
+	_paginas["costado"] = v
+	_texto(v, "Como un juego de peleas en 2D: la cámara mira de costado y entran hasta 3 en la misma PC.", 18, Color(1, 1, 1, 0.8))
+	_de_costado = _elegir(v, "MAPA", Mapa.LISTA.slice(Mapa.DE_COSTADO).map(func(m): return m[0]) + ["Volver al 3D"], func(i):
+		partida.elegir_mapa(Mapa.DE_COSTADO + i if i < _de_costado.size() - 1 else -1)
+		if i == _de_costado.size() - 1 and partida.mapa.costado:
+			partida.elegir_mapa(1), 4)
+	_rotar = _boton(v, "", func():
+		partida.rota_costado = not partida.rota_costado
+		partida.guardar_opciones()
+		ver())
+	_rotar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_hueco(v, 4)
+	_en_casa_b = _elegir(v, "CUÁNTOS JUEGAN EN ESTA PC", ["1", "2", "3"], func(i): partida.poner_en_casa(i + 1))
+	for k in Costado.MAXIMO:
+		var f := _fila(v)
+		var quien := _texto(f, "Jugador %d" % (k + 1), 19, Costado.COLOR[k])
+		quien.custom_minimum_size.x = 100
+		var b := _boton(f, "", func(): _cambiar_control(k))
+		b.custom_minimum_size.x = 210
+		var t := _texto(f, "", 14, Color(1, 1, 1, 0.75))
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_controles.append([f, b, t])
+	_nota_costado = _texto(v, "", 15, Color(1, 1, 1, 0.65))
+	_nota_costado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+# Pasa al próximo control que nadie esté usando.
+func _cambiar_control(k: int) -> void:
+	var n := Costado.NOMBRES.size()
+	for paso in range(1, n):
+		var c := (partida.controles[k] + paso) % n
+		if c >= Costado.C.JOY1 + maxi(1, Input.get_connected_joypads().size()):
+			continue
+		var libre := true
+		for o in partida.en_casa:
+			var suyo := partida.controles[o]
+			if o != k and (suyo == c or (suyo <= Costado.C.WASD and c <= Costado.C.WASD)):
+				libre = false
+		if libre:
+			partida.controles[k] = c
+			break
+	partida.guardar_opciones()
+	ver()
+
+func _ver_costado(cliente: bool) -> void:
+	if partida.mapa == null:
+		return
+	_marcar(_de_costado, partida.numero_mapa - Mapa.DE_COSTADO if partida.mapa.costado else _de_costado.size() - 1, cliente or partida.campana.activa)
+	_rotar.text = "Al terminar la ronda: " + ("cambia de mapa" if partida.rota_costado else "sigue en el mismo")
+	_rotar.disabled = cliente
+	_marcar(_en_casa_b, partida.en_casa - 1)
+	for k in _controles.size():
+		var c := partida.controles[k]
+		_controles[k][0].visible = k < partida.en_casa
+		_controles[k][1].text = Costado.NOMBRES[c]
+		_controles[k][2].text = Costado.AYUDA[c] if c < Costado.AYUDA.size() else ("Palancas: moverse y apuntar. Los botones, los de Controles" if Input.get_connected_joypads().size() > c - Costado.C.JOY1 else "No está conectado")
+	_nota_costado.text = "Doble toque a un costado: correr. Los demás pueden entrar desde otra PC, en la misma red o por internet: Jugar online. " + ("Muchos teclados no registran tantas teclas juntas: si con 3 falla alguna, que uno use joystick. " if partida.en_casa > 2 else "") + ("El mapa lo elige quien creó la partida." if cliente else "Los bots se eligen en Partida.")
 
 func _sumar_bots(n: int) -> void:
 	partida.cantidad_bots = clampi(partida.cantidad_bots + n, 0, Partida.LUGARES - 1)
@@ -589,6 +655,7 @@ func ver() -> void:
 		_ya_sirve = false
 	_de_amigos.visible = not partida.red.en_linea()
 	_ver_campana(cliente)
+	_ver_costado(cliente)
 	_marcar(_musicas, 0 if Sonidos.con_musica else 1)
 	var j := partida.mando
 	_marcar(_mandos, j.modo)
@@ -614,17 +681,17 @@ func _ver_personajes(cliente: bool) -> void:
 		f.boton.disabled = not _se_puede(i, cliente)
 		f.equipo.visible = partida.con_equipos and not partida.campana.activa
 		f.equipo.text = "Azul" if p.equipo == 1 else "Rojo"
-		f.equipo.disabled = cliente and p != partida.local
+		f.equipo.disabled = cliente and not partida.es_mio(p)
 		for n in ["font_color", "font_hover_color"]:
 			f.equipo.add_theme_color_override(n, Partida.COLORES[p.equipo].lightened(0.3))
 	var quien := partida.peleadores[_editando]
-	_pista.text = "TU PERSONAJE" if quien == partida.local else "PERSONAJE DE ESE BOT"
+	_pista.text = "TU PERSONAJE" if quien == partida.local else "PERSONAJE DEL JUGADOR %d" % (partida.mios().find(quien) + 1) if partida.es_mio(quien) else "PERSONAJE DE ESE BOT"
 	_marcar(elegidos, Partida.PERSONAJES.keys().find(quien.estilo))
 	_mostrar(quien.estilo)
 
 func _se_puede(i: int, cliente: bool) -> bool:
 	var p := partida.peleadores[i]
-	return p == partida.local or (p.activo and not cliente and not p.externo)
+	return partida.es_mio(p) or (p.activo and not cliente and not p.externo)
 
 func _mostrar(e: String) -> void:
 	if _mostrado == e:
