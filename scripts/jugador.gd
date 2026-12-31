@@ -28,7 +28,7 @@ func _ready() -> void:
 	camara = Camera3D.new()
 	camara.fov = 72
 	camara.far = 120.0
-	camara.near = 0.03
+	camara.near = 0.07 # más chico, los dibujos del piso titilan de lejos
 	process_physics_priority = -10 # las órdenes se leen antes de mover al personaje
 	add_child(camara)
 	camara.current = true

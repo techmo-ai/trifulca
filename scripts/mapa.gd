@@ -237,9 +237,16 @@ func lugar_en_pista(p: Vector3, antes := -1) -> int:
 
 func escalera_en(p: Vector3) -> Dictionary:
 	for e in escaleras:
-		if e.caja.has_point(p):
-			return e
+		if e.caja.has_point(p) or (e.atras.caja.has_point(p) and _sin_pared(e)):
+			return e if (p - e.pie).dot(e.dir) < 0.4 else e.atras
 	return {}
+
+# Si atrás de la escalera no hay pared, también se sube por el otro lado.
+func _sin_pared(e: Dictionary) -> bool:
+	if not e.has("libre"):
+		var medio: Vector3 = e.pie + e.dir * 0.47 + Vector3.UP * minf(1.2, e.alto * 0.5)
+		e["libre"] = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(medio, medio + e.dir * 0.8, 1)).is_empty()
+	return e.libre
 
 # --- Piezas quietas ---
 
@@ -429,8 +436,12 @@ func escalera(pie: Vector3, alto: float, dir: Vector3, color := Color(0.75, 0.62
 		adorno(pared + lado * s + Vector3.UP * (alto + 0.4) * 0.5, Vector3(0.09, alto + 0.4, 0.09), color)
 	for k in int(alto / 0.4) + 1:
 		adorno(pared + Vector3.UP * (0.2 + k * 0.4), lado.abs() * 0.9 + Vector3(0.06, 0.06, 0.06), color.darkened(0.1))
+	# Se choca contra ella: así no se la traspasa, y se puede subir aunque no haya pared atrás
+	bloque_t(lado.abs() * 0.95 + dir.abs() * 0.08 + Vector3.UP * (alto - 0.05), Transform3D(Basis.IDENTITY, pared + Vector3.UP * (alto - 0.05) * 0.5), color, false)
 	var tam := lado.abs() * 1.6 + dir.abs() * 1.3
-	escaleras.append({"pie": pie, "alto": alto, "dir": dir, "caja": AABB(pie - tam * 0.5 + Vector3.DOWN * 0.2, tam + Vector3.UP * (alto + 0.35))})
+	var caja := AABB(pie - tam * 0.5 + Vector3.DOWN * 0.2, tam + Vector3.UP * (alto + 0.35))
+	var del_otro := AABB(caja.position + dir * 0.8, caja.size)
+	escaleras.append({"pie": pie, "alto": alto, "dir": dir, "caja": caja, "atras": {"pie": pie + dir * 0.8, "alto": alto, "dir": -dir, "caja": del_otro}})
 
 # Recorrido de saltos: el primer punto ya existe, y en los demás pone una tarima sobre un poste.
 # Entre bordes, hasta 3 m de hueco y 2 m de subida. base: dónde apoyan los postes.
