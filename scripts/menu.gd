@@ -4,6 +4,7 @@ extends Control
 const ACENTO := Color(1.0, 0.62, 0.16)
 const VERDE := Color(0.22, 0.66, 0.3)
 const SECCIONES := {"campana": "Campaña", "partida": "Partida", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
+const AMIGOS := 6 # cuántas partidas de otros recuerda
 const TECLAS := [["W A S D", "Moverse"], ["Shift", "Correr (disparando se camina lento)"], ["Espacio", "Saltar y trepar bordes"], ["Ctrl", "Agacharse"],
 	["C", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira, o bloquear golpes"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
 	["1  2  3", "Golpes, pistola, arma grande"], ["R", "Recargar"], ["G / Q", "Tirar el arma / gancho (si ya lo ganaste)"], ["E", "Agarrar un arma, subir o bajar de un vehículo"], ["Ruedita (clic)", "Al manejar, volver a mirar adelante"],
@@ -47,6 +48,10 @@ var _salir: Button
 var _abriendo := false
 var _avisado := false
 var _codigo: Button # muestra el código y lo copia
+var mio := "" # código de esta PC: se inventa una sola vez y no cambia
+var amigos: Array = [] # [código, nombre] de las partidas a las que ya se entró, la última primero
+var _de_amigos: HFlowContainer
+var _ya_sirve := false # los demás ya pueden entrar con el código
 var _resultado: Label
 var _muestra: SubViewport
 var _modelo: Cuerpo
@@ -206,7 +211,7 @@ func _pagina_campana(panel: Control) -> void:
 	var eq := _fila(v)
 	_invitar = _boton(eq, "Jugarla online con amigos", _abrir_campana)
 	_codigo_campana = _boton(eq, "", _copiar)
-	_entrar = _boton(eq, "Entrar con un código", abrir.bind("online"))
+	_entrar = _boton(eq, "Entrar a la de un amigo", abrir.bind("online"))
 	_equipo = _texto(v, "", 18, ACENTO)
 	_equipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_seguir = _boton(v, "", func(): _misionar(partida.campana.guardada[0], partida.campana.guardada[1]))
@@ -219,7 +224,7 @@ func _pagina_campana(panel: Control) -> void:
 	v.add_child(g)
 	for i in Campana.MISIONES.size():
 		var b := _boton(g, "", _misionar.bind(i, 0))
-		b.custom_minimum_size = Vector2(292, 44)
+		b.custom_minimum_size = Vector2(292, 36)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_misiones.append(b)
 	_hueco(v, 2)
@@ -255,15 +260,16 @@ func _ver_campana(cliente: bool) -> void:
 	var en_linea := partida.red.en_linea()
 	_invitar.visible = not en_linea
 	_de_a_tres.visible = not en_linea
+	_que_nivel.visible = not en_linea
 	_entrar.visible = not en_linea
-	_codigo_campana.visible = _codigo.visible and en_linea and not cliente
+	_codigo_campana.visible = en_linea and not cliente
 	_codigo_campana.text = _codigo.text
 	var gente := []
 	for i in partida.peleadores.size():
 		if partida.peleadores[i].activo and partida.peleadores[i].equipo > 0 and partida.red.es_humano(i) and not cliente:
 			gente.append(partida.peleadores[i].nombre)
 	_equipo.visible = en_linea and not cliente
-	_equipo.text = ("Pasales el código: ellos van a F2 → Jugar online, lo escriben y entran." if _codigo_campana.visible else "Preparando el código para tus amigos...") + "\nEn la partida: %s. Elegí la misión y arranca para todos; también pueden entrar con la misión empezada." % ", ".join(gente)
+	_equipo.text = ("Ya pueden entrar: F2 → Jugar online, con tu código o con el botón que tiene tu nombre." if _ya_sirve else "Preparando la conexión: todavía no pueden entrar...") + "\nEn la partida: %s. Elegí la misión y arranca para todos; también pueden entrar con la misión empezada." % ", ".join(gente)
 	if cliente:
 		_aviso_campana.text = "La misión la elige quien creó la partida."
 
@@ -367,8 +373,10 @@ func _pagina_online(panel: Control) -> void:
 	_nombre = _campo(v, "Tu nombre", 12)
 	_boton(v, "Crear una partida en esta PC", _crear)
 	_codigo = _boton(v, "", _copiar)
-	_codigo.hide()
-	_hueco(v, 10)
+	_hueco(v, 6)
+	_de_amigos = HFlowContainer.new()
+	_de_amigos.add_theme_constant_override("h_separation", 10)
+	v.add_child(_de_amigos)
 	_direccion = _campo(v, "Código o dirección de quien creó la partida", 80)
 	_boton(v, "Unirme a esa partida", _unirse)
 	_hueco(v, 10)
@@ -378,6 +386,37 @@ func _pagina_online(panel: Control) -> void:
 	if c.load("user://online.cfg") == OK:
 		_nombre.text = str(c.get_value("online", "nombre", ""))
 		_direccion.text = str(c.get_value("online", "direccion", ""))
+		mio = str(c.get_value("online", "codigo", ""))
+		var l: Variant = c.get_value("online", "amigos", [])
+		if l is Array:
+			amigos = (l as Array).filter(func(a): return a is Array and a.size() == 2 and Puerta.es_codigo(str(a[0]))).slice(0, AMIGOS)
+	if not Puerta.es_codigo(mio):
+		mio = Puerta.nuevo_codigo()
+		_guardar_datos()
+	_codigo.text = _texto_codigo()
+	_ver_amigos()
+
+func _texto_codigo() -> String:
+	return "TU CÓDIGO:  %s   (siempre el mismo; clic para copiarlo)" % mio
+
+func _ver_amigos() -> void:
+	for b in _de_amigos.get_children():
+		_de_amigos.remove_child(b)
+		b.queue_free()
+	for a in amigos:
+		_boton(_de_amigos, "Entrar a la partida de " + str(a[1]), func():
+			_direccion.text = a[0]
+			_unirse())
+
+# Entró a la partida de alguien con su código: la próxima vez alcanza con un botón.
+func recordar(codigo: String, nombre: String) -> void:
+	if not Puerta.es_codigo(codigo) or codigo == mio or (amigos and amigos[0] == [codigo, nombre]):
+		return
+	amigos = amigos.filter(func(a): return a[0] != codigo)
+	amigos.push_front([codigo, nombre])
+	amigos = amigos.slice(0, AMIGOS)
+	_guardar_datos()
+	_ver_amigos()
 
 func _campo(padre: Control, pista: String, largo: int) -> LineEdit:
 	var l := LineEdit.new()
@@ -429,7 +468,7 @@ func abrir(seccion: String) -> void:
 	if seccion == "personajes":
 		_editando = partida.peleadores.find(partida.local)
 	if seccion == "online" and _mensaje.text == "":
-		_mensaje.text = "Hasta 10 entre personas y bots. Uno crea la partida y los demás entran con el código que le aparece."
+		_mensaje.text = "Hasta 10 entre personas y bots. Uno crea la partida y los demás entran con su código, que es siempre el mismo."
 	show()
 	ver()
 
@@ -470,7 +509,8 @@ func ver() -> void:
 	_en_uso.text = "En uso ahora: %s" % partida.nombre_calidad() + ("  (baja sola si el juego va lento)" if partida.calidad < 0 else "")
 	_salir.visible = partida.red.en_linea()
 	if partida.red.modo != Red.Modo.SERVIDOR:
-		_codigo.hide()
+		_ya_sirve = false
+	_de_amigos.visible = not partida.red.en_linea()
 	_ver_campana(cliente)
 	_marcar(_musicas, 0 if Sonidos.con_musica else 1)
 	if _paginas["personajes"].visible:
@@ -525,6 +565,8 @@ func _guardar_datos() -> void:
 	var c := ConfigFile.new()
 	c.set_value("online", "nombre", _nombre.text)
 	c.set_value("online", "direccion", _direccion.text)
+	c.set_value("online", "codigo", mio)
+	c.set_value("online", "amigos", amigos)
 	c.save("user://online.cfg")
 
 func _crear() -> void:
@@ -533,12 +575,12 @@ func _crear() -> void:
 		return
 	_abriendo = true
 	online("Abriendo la partida...")
-	var error := await partida.red.abrir(_nombre.text)
+	var error := await partida.red.abrir(_nombre.text, mio)
 	_abriendo = false
 	var ips := "\n".join(partida.direcciones())
 	if ips == "":
 		ips = "(no encontré ninguna: revisa la conexión de red)"
-	_codigo.hide()
+	_ya_sirve = false
 	if error:
 		online(error)
 		return
@@ -553,23 +595,22 @@ func _ver_codigo() -> void:
 	if partida.red.modo != Red.Modo.SERVIDOR or e.codigo == "":
 		return
 	var sirve := e.conectado() or e.router_abierto
-	_codigo.visible = sirve
-	_codigo.text = "CÓDIGO:  %s   (clic para copiarlo)" % e.codigo
-	_codigo.set_meta("codigo", e.codigo)
+	_ya_sirve = sirve
+	_codigo.text = _texto_codigo()
 	if not sirve:
-		_mensaje.text = "Partida abierta.\n%s\n\nPreparando el código para los que están en otra casa... Si no aparece en un minuto, revisa que haya internet y que el firewall no bloquee Trifulca." % _en_casa
+		_mensaje.text = "Partida abierta.\n%s\n\nTodavía no pueden entrar los que están en otra casa: preparando la conexión... Si no avisa en un minuto, revisa que haya internet y que el firewall no bloquee Trifulca." % _en_casa
 		return
-	_mensaje.text = "Partida abierta. Los demás van a F2 → Jugar online, escriben el código de abajo y eligen «Unirme a esa partida».\n%s" % _en_casa
+	_mensaje.text = "Partida abierta: ya pueden entrar. La primera vez escriben tu código en F2 → Jugar online; después les queda un botón con tu nombre.\n%s" % _en_casa
 	if e.yo.cerrada and not e.router_abierto:
 		_mensaje.text += "\n\nTu conexión a internet es de las cerradas: si alguien no puede entrar, prueben que la partida la cree otro."
 	if not visible and not _avisado:
-		partida.hud.aviso("Código para entrar: " + e.codigo, 8.0)
+		partida.hud.aviso("Ya pueden entrar. Tu código: " + mio, 8.0)
 	_avisado = true
 	ver()
 
 func _copiar() -> void:
-	DisplayServer.clipboard_set(_codigo.get_meta("codigo", ""))
-	_codigo.text = "CÓDIGO:  %s   ¡copiado!" % _codigo.get_meta("codigo", "")
+	DisplayServer.clipboard_set(mio)
+	_codigo.text = "TU CÓDIGO:  %s   ¡copiado!" % mio
 	ver()
 
 func _unirse() -> void:

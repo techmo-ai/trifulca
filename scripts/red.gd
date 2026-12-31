@@ -22,6 +22,7 @@ var dedicado := false
 var latencia := 0
 var ultimo_error := 0.0
 var _nombre := ""
+var _usado := "" # código con que se entró a la partida de otro
 # Servidor
 var _lugar_de := {} # id de red -> número de peleador
 var _datos := {} # id de red -> Dictionary con cola, crédito y contadores
@@ -99,7 +100,9 @@ func crear(nombre: String, solo_servidor := false, puerto := PUERTO) -> String:
 
 func unirse(direccion: String, nombre: String, puerto := PUERTO) -> String:
 	salir()
-	if Puerta.direccion(direccion):
+	_usado = ""
+	if Puerta.es_codigo(direccion):
+		_usado = Puerta.prolijo(direccion)
 		_nombre = limpiar_nombre(nombre)
 		_entrar(direccion)
 		return ""
@@ -114,12 +117,12 @@ func unirse(direccion: String, nombre: String, puerto := PUERTO) -> String:
 	return ""
 
 # Abre la partida para que entren desde cualquier lado. Primero averigua cómo se ve esta PC: el puerto tiene que estar libre.
-func abrir(nombre: String) -> String:
+func abrir(nombre: String, codigo: String) -> String:
 	salir()
 	var visto := await encuentro.medir(PUERTO)
 	var error := crear(nombre)
 	if error == "":
-		encuentro.recibir(visto)
+		encuentro.recibir(visto, codigo)
 		puerta.abrir(PUERTO)
 	return error
 
@@ -306,6 +309,7 @@ func plantel(nombres: PackedStringArray, estilos: PackedStringArray, equipos: Pa
 		p.poner_estilo(estilos[i])
 		p.equipo = clampi(equipos[i], 1, 2)
 	partida.hud.ver_plantel()
+	partida.hud.menu.recordar(_usado, nombres[0])
 
 @rpc("authority", "reliable")
 func aviso(texto: String, segundos: float) -> void:
