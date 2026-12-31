@@ -30,6 +30,9 @@ func _saltar(m, nombre: String) -> void:
 	var mal := []
 	var n := 0
 	var quienes: Array = m.peleadores.filter(func(p): return p.activo)
+	m.objetos.lista = m.objetos.lista.filter(func(o): return not o.tipo in Objetos.CAJAS) # una caja del cielo justo adonde salta lo deja parado arriba
+	m.objetos.cambio()
+	m.objetos._t_caja = 9999.0
 	var todos := []
 	for r in m.mapa.recorridos:
 		for i in r.size() - 1:
@@ -173,6 +176,7 @@ func _mapa(m, k: int) -> void:
 	if k >= Campana.DESDE: # la pelea de estos la hace el guion: ver tests/campana.gd
 		return
 	await _saltar(m, nombre)
+	m.objetos._t_caja = Objetos.CADA_CAJA
 	# Pelea de bots
 	m.rompibles.reiniciar()
 	m.prueba.activa = true
