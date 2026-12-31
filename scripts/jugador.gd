@@ -16,9 +16,8 @@ var _vista: MeshInstance3D # el arma y las manos, pegadas a la cámara
 var _paso := 0.0
 var _balas := -1
 var _arma := -1
-var _corre := false # doble toque de W: corre hasta que la suelte
-var _toco_w := -9.0 # cuándo la apretó por última vez, en segundos
-const DOBLE_TOQUE := 0.32
+var _corre := false # Ctrl: corre hasta que se queda quieto o lo vuelve a tocar
+var _anduvo := 0.0 # con Ctrl tocado: cuánto lleva moviéndose (o quieto, en negativo)
 var _t_morir := 0.0 # hace cuánto que mantiene la T
 var _apretaba := false
 var _alto := 1.65
@@ -95,10 +94,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_1, KEY_2, KEY_3: p.elegir_slot(e.physical_keycode - KEY_1 + 1)
 			KEY_R: p.pide_recargar = true
-			KEY_W:
-				var ahora := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
-				_corre = _corre or ahora - _toco_w < DOBLE_TOQUE
-				_toco_w = ahora
+			KEY_CTRL:
+				_corre = not _corre and p.auto == null and not p.nadando and not p.volando
+				_anduvo = 0.0
+			KEY_B: p.pide_baile = p.auto == null
 			KEY_SHIFT: p.rodar = p.auto == null and not p.volando # volando, es embestir
 			KEY_Z: # para notebooks sin ruedita: pasa al siguiente y después vuelve
 				if p.en_mira():
@@ -121,7 +120,7 @@ func _physics_process(delta: float) -> void:
 		ejes = (ejes + j.mover(p)).clamp(-Vector2.ONE, Vector2.ONE)
 	p.mover = ejes
 	p.freno = libre and (Input.is_physical_key_pressed(KEY_SPACE) or j.frena(p))
-	p.agachar = libre and (Input.is_physical_key_pressed(KEY_CTRL) or j.baja(p))
+	p.agachar = libre and (Input.is_physical_key_pressed(KEY_C) or (Input.is_physical_key_pressed(KEY_CTRL) and (p.auto != null or p.nadando or p.volando)) or j.baja(p))
 	if libre and p.vivo() and (Input.is_physical_key_pressed(KEY_T) or j.reaparece(p)):
 		if _t_morir == 0.0:
 			p.partida.hud.aviso(j.t("Mantené T para reaparecer"), 0.7)
@@ -130,7 +129,11 @@ func _physics_process(delta: float) -> void:
 			p.pide_morir = true
 	else:
 		_t_morir = 0.0
-	_corre = _corre and Input.is_physical_key_pressed(KEY_W) and p.auto == null
+	if ejes.y > -0.1 and ejes.length() > 0.1:
+		_anduvo = maxf(_anduvo, 0.0) + delta
+	elif _anduvo != 0.0: # ya había arrancado: si se queda quieto, deja de correr
+		_anduvo = minf(_anduvo, 0.0) - delta
+	_corre = _corre and _anduvo > -0.25 and p.auto == null and not p.agachar
 	var vuela := p.pilotea()
 	if p.al_volante() and not vuela and not p.artilla():
 		p.apuntar = false

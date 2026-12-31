@@ -75,5 +75,15 @@ def main():
     guardar("lanzallamas", mezclar(ruido(0.34, 0.2, 1300, 1.6, 0.04), ruido(0.34, 0.16, 300, 2.2, 0.03)), 0.6, 1.5)
     guardar("chapuzon", mezclar(ruido(0.55, 0.16, 1500, 1.8, 0.03), ruido(0.55, 0.06, 5000, 0.8, 0.01)), 0.6, 1.3)
     guardar("apagar", ruido(0.5, 0.16, 5200, 1.0, 0.03), 0.55)
+    guardar("desinfle", capa(1.7, lambda t: (0.6 if math.sin(2 * math.pi * (95 + 60 * math.sin(t * 9) + 90 * t) * t) > 0.3 else -0.5) * (0.6 + 0.4 * math.sin(2 * math.pi * 23 * t)) * min(1, t / 0.02) * (1 - t / 1.7)), 0.5, 1.0)
+    guardar("silbido", capa(1.15, lambda t: math.sin(2 * math.pi * (1500 * t - 480 * t * t)) * min(1, t / 0.04) * (1 - t / 1.2)), 0.4)
+    guardar("campanita", mezclar(tono(0.9, 2090, 2090, 0.22, 0.9), tono(0.9, 3140, 3140, 0.16, 0.5), tono(0.7, 4180, 4180, 0.1, 0.3, 0.05)), 0.5)
+    guardar("resorte", capa(0.7, lambda t: math.sin(2 * math.pi * 150 * t + 5 * math.sin(2 * math.pi * 11 * t)) * math.exp(-t / 0.2)), 0.7, 1.4)
+    guardar("trompo", capa(1.8, lambda t: math.sin(2 * math.pi * (180 * t + 210 * t * t)) * (0.55 + 0.45 * math.sin(2 * math.pi * (4 * t + 6 * t * t))) * min(1, t / 0.05) * (1 - t / 1.8)), 0.45, 1.2)
+    bombo = lambda d: [0.0] * int(d * R) + tono(0.16, 130, 45, 0.07, 1.3)
+    palma = lambda d: [0.0] * int(d * R) + ruido(0.09, 0.025, 3800, 0.9)
+    P = math.pi / 9.0 # un paso del baile: ver risas.gd
+    guardar("ritmo", mezclar([0.0] * int(3.2 * R), *[bombo(P * k) for k in range(9)], *[palma(P * (k + 0.5)) for k in range(8)],
+        *[tono(0.15, f, f, 0.06, 0.45, P * k * 0.5) for k, f in enumerate([330, 392, 440, 392, 523, 440, 392, 330, 294, 330, 392, 440, 392, 330, 294, 330])]), 0.55, 1.2)
 
 main()

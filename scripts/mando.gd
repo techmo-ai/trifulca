@@ -296,7 +296,10 @@ func _boton(b: int) -> void:
 				partida.jugador.mirar_adelante()
 			else:
 				agacha = not agacha
-		"golpes": p.elegir_slot(1)
+		"golpes":
+			if p.slot == 1 and p.auto == null: # ya tenía los puños: baila
+				p.pide_baile = true
+			p.elegir_slot(1)
 		"pistola": p.elegir_slot(2)
 		"grande": p.elegir_slot(3)
 		"soltar": p.pide_soltar = p.auto == null
@@ -376,7 +379,7 @@ func t(texto: String) -> String:
 	var baja := nombre(manejar.bajar if maneja else (pie.rodar if p.auto or p.poder == Poderes.COLIBRI else pie.agachar))
 	var clic := nombre(m.atacar)
 	for c in [["Clic derecho", nombre(m.apuntar)], ["Q: gancho", nombre(pie.gancho) + ": gancho"], ["Clic:", clic + ":"], [": clic", ": " + clic], ["el clic", "el " + nombre(pie.atacar)], ["W: volar", nombre(manejar.acelerar) + ": volar"], ["WASD", "Palanca izquierda"],
-			["Espacio / Ctrl", salta + " / " + baja], ["Espacio", salta], ["Ctrl", baja], ["Shift: rodar", nombre(pie.rodar) + ": rodar"], ["rodá con Shift", "rodá con " + nombre(pie.rodar)], ["E:", nombre(m.usar) + ":"], ["(E)", "(" + nombre(m.usar) + ")"],
+			["Espacio / Ctrl", salta + " / " + baja], ["Espacio", salta], ["Ctrl", baja], ["con C", "con " + baja], ["C para", baja + " para"], ["Shift: rodar", nombre(pie.rodar) + ": rodar"], ["rodá con Shift", "rodá con " + nombre(pie.rodar)], ["E:", nombre(m.usar) + ":"], ["(E)", "(" + nombre(m.usar) + ")"],
 			["Q: bolear", nombre(pie.gancho) + ": bolear"], ["R: enlazar", nombre(pie.recargar) + ": enlazar"], ["Shift", nombre(pie.correr)], ["Mantené T", "Mantené " + nombre(m.reaparecer)], ["Enter:", botones().A + ":"], ["con el mouse", "con la palanca derecha"], ["pistolas (2)", "pistolas"], ["golpes (1)", "golpes"]]:
 		texto = texto.replace(c[0], c[1])
 	return texto
@@ -389,7 +392,7 @@ func lista() -> Array:
 		p[a] = nombre(pie[a])
 	for a in manejar:
 		m[a] = nombre(manejar[a])
-	var armas := ["Cruceta", "Izquierda: golpes. Derecha: arma grande. Abajo: tirarla"]
+	var armas := ["Cruceta", "Izquierda: golpes (de nuevo: bailar). Derecha: arma grande. Abajo: tirarla"]
 	if ["golpes", "pistola", "grande", "soltar"].any(func(a): return pie[a] != PIE[a][0]):
 		armas = ["Armas", "%s: golpes. %s: pistola. %s: grande. %s: tirarla" % [p.golpes, p.pistola, p.grande, p.soltar]]
 	return [["Palanca izquierda", "Moverse. %s: correr" % p.correr], ["Palanca derecha", "Mirar. %s: agacharse" % p.agachar], [p.atacar, "Pegar o disparar"], [p.apuntar, "Apuntar con mira (%s y %s: zoom), o bloquear" % [p.golpes, p.grande]],

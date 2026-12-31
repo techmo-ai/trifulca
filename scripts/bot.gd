@@ -51,6 +51,30 @@ func preparar() -> void:
 	p.remove_meta("va") if p.has_meta("va") else null
 	jefe.empezar()
 
+# A veces, después de eliminar a alguien y si no hay nadie cerca, baila un rato.
+func _festejar(delta: float) -> bool:
+	if p.estado == Peleador.E.BAILE:
+		p.mover = Vector2.ZERO
+		var o := _cercano()
+		if o == null or o.global_position.distance_to(p.global_position) > 9.0:
+			return true
+		p.bailarin = 0.01
+		return true
+	if not p.has_meta("festeja"):
+		return false
+	var t: float = p.get_meta("festeja") - delta
+	p.set_meta("festeja", t)
+	if t > 0.0:
+		return false
+	p.remove_meta("festeja")
+	var o := _cercano()
+	if p.auto or p.poder or p.estado != Peleador.E.NORMAL or (o and o.global_position.distance_to(p.global_position) < 9.0):
+		return false
+	p.mover = Vector2.ZERO
+	p.pide_baile = true
+	p.bailarin = 2.4
+	return true
+
 func _physics_process(delta: float) -> void:
 	if not p.vivo() or p.partida.terminada:
 		atacando = null
@@ -91,6 +115,8 @@ func _physics_process(delta: float) -> void:
 	p.atacar = false
 	p.apuntar = false
 	p.agachar = false
+	if _festejar(delta):
+		return
 	_viendo = _viendo + delta if _ve else 0.0
 	if c.activa and p.rol.get("modo", "") == "guardia" and not c.alertado(p):
 		_vigilar(delta)
@@ -157,6 +183,14 @@ func _acompanar_heroe(delta: float) -> bool:
 	if _esquivar():
 		return true
 	var caido := c.a_levantar(p)
+	if caido and p.auto and not p.pasajero(): # manejando: se acerca, y se baja a levantarlo
+		p.atacar = false
+		if caido.global_position.distance_to(p.global_position) > 9.0:
+			chofer._seguir(p.auto, caido.global_position, 0.7, delta)
+		else:
+			p.soltar_ordenes()
+			p.auto.bajar(p)
+		return true
 	if caido:
 		if caido.global_position.distance_to(p.global_position) > 1.4:
 			_caminar_a(caido.global_position, delta)

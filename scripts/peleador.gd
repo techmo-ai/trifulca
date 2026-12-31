@@ -3,7 +3,7 @@ extends CharacterBody3D
 # Personaje. Jugador, bot o red solo rellenan las "órdenes"; paso() hace el resto.
 # Los estados que uno mismo empieza (golpe, patada, tackle) se predicen en el cliente.
 # Los que impone otro (caer, ser agarrado, morir) los decide el servidor: ver imponer().
-enum E { NORMAL, GOLPE1, GOLPE2, GOLPE3, BATAZO, PATADA, TACKLE, RODAR, GOLPEADO, CAIDO, AGARRADO, AGARRE, MUERTO, MONTADO, TAJO, BATE2, BATE3, TAJO2, TAJO3, HACHA1, HACHA2, HACHA3, TREPAR, AVISO, EMBISTE, BRINCO, GIRA, ATONTADO, GANCHO, COLUMPIO, ATADO }
+enum E { NORMAL, GOLPE1, GOLPE2, GOLPE3, BATAZO, PATADA, TACKLE, RODAR, GOLPEADO, CAIDO, AGARRADO, AGARRE, MUERTO, MONTADO, TAJO, BATE2, BATE3, TAJO2, TAJO3, HACHA1, HACHA2, HACHA3, TREPAR, AVISO, EMBISTE, BRINCO, GIRA, ATONTADO, GANCHO, COLUMPIO, ATADO, BAILE }
 # Causas de muerte: cada una tiene su animación.
 enum M { BALA, CABEZA, GOLPE, CORTE, EXPLOSION, ATROPELLO, CAIDA, ESCOPETA, FUEGO, ACIDO }
 const CAUSA := {"bala": M.BALA, "melee": M.GOLPE, "patada": M.GOLPE, "auto": M.ATROPELLO, "explosion": M.EXPLOSION, "misil": M.EXPLOSION, "caida": M.CAIDA, "aplastado": M.CAIDA, "fuego": M.FUEGO, "acido": M.ACIDO}
@@ -61,6 +61,8 @@ var pide_soltar := false # G: tira el arma que tiene en la mano
 var pide_recargar := false
 var pide_gancho := false # Q: gancho
 var pide_morir := false # T: morir y reaparecer, por si queda trabado
+var pide_baile := false
+var bailarin := 0.0 # segundos que baila un bot antes de seguir; 0: hasta que quiera
 var pide_auto := false # E: agarrar arma o usar el auto
 var giro := 0.0
 var inclinacion := 0.0
@@ -77,6 +79,7 @@ var escala := 1.0
 var vel_embiste := 14.0
 var bajas := 0
 var muertes := 0
+var cuenta := {} # para los premios del final: ver risas.gd
 var estado := E.NORMAL
 var t_estado := 0.0
 var impuestos := 0 # cuántas veces otro le cambió el estado
@@ -441,6 +444,7 @@ func _soltar_toques() -> void:
 	pide_soltar = false
 	pide_gancho = false
 	pide_morir = false
+	pide_baile = false
 
 func activar(si: bool) -> void:
 	visible = si
@@ -498,6 +502,8 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 		_morir(empuje, autor, causa if causa >= 0 else CAUSA.get(tipo, M.EXPLOSION))
 	else:
 		_empuje += empuje
+		if estado == E.BAILE:
+			estado = E.NORMAL
 	return true
 
 # A los jefes, las armas que tiran sin parar les hacen menos (Armas "jefe"), y en la cabeza un tercio más en vez del
@@ -516,7 +522,7 @@ func danar_enlazado(cantidad: int, autor: Peleador) -> void:
 	if danar(cantidad, Vector3.ZERO, autor, "misil"):
 		partida.acierto(autor, false, not vivo(), self)
 
-# --- Fuego: empieza chico; si no rueda (C), a los 2 segundos se agranda y lastima mucho más ---
+# --- Fuego: empieza chico; si no rueda (Shift), a los 2 segundos se agranda y lastima mucho más ---
 
 func prender(autor: Peleador) -> void:
 	if partida.red.es_cliente() or not vivo() or adentro() or proteccion > 0.0 or rol.has("ignifugo") or rol.get("modo", "") == "vecino" or partida.campana.en_cine or _ignifugo > 0.0 or estado in [E.RODAR, E.MONTADO] or aliado(autor):
@@ -597,7 +603,10 @@ func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 		_: vel = fuerza + Vector3.UP * clampf(3.5 + empuje.y * 0.6, 3.5, 9.0)
 	imponer(E.MUERTO, vel)
 	muerte = causa
-	if de_atras and causa in [M.BALA, M.CABEZA, M.CORTE]: # por la espalda: cae de cara
+	if causa in Risas.GRACIOSAS and not rol.has("peso") and not partida.campana.es_heroe(self) and randf() < partida.risas:
+		muerte += 20
+		partida.risa(self)
+	elif de_atras and causa in [M.BALA, M.CABEZA, M.CORTE]: # por la espalda: cae de cara
 		muerte += 10
 		rumbo += PI
 	collision_layer = 0
@@ -707,6 +716,7 @@ func _simular(delta: float) -> void:
 		E.GANCHO: _colgando(delta)
 		E.COLUMPIO: Poderes.columpiarse(self, delta)
 		E.EMBISTE: _embistiendo(delta)
+		E.BAILE: _bailando(delta)
 		E.BRINCO: _deslizar(Vector3(velocity.x, 0, velocity.z), 0.0, delta)
 		E.GIRA: _deslizar(_dir * 6.2, 60.0, delta)
 		E.PATADA: _pateando(delta)
@@ -892,6 +902,15 @@ func _hacia_ordenes() -> Vector3:
 		return Vector3(clampf(mover.y + mover.x * 0.6, -1.0, 1.0) * (1.0 if sin(giro) < 0.0 else -1.0), 0, 0)
 	return (Basis(Vector3.UP, giro) * Vector3(mover.x, 0, -mover.y)).limit_length(1.0)
 
+# Baila en el lugar hasta que haga otra cosa o le peguen.
+func _bailando(delta: float) -> void:
+	_deslizar(Vector3.ZERO, 40.0, delta)
+	var cansado := bailarin > 0.0 and t_estado > bailarin
+	if mover.length() > 0.3 or atacar or apuntar or saltar or rodar or agachar or cansado or not is_on_floor():
+		estado = E.NORMAL
+		t_estado = 0.0
+		bailarin = 0.0
+
 func _normal(delta: float) -> void:
 	var a := Armas.LISTA[arma]
 	var dir := _hacia_ordenes()
@@ -901,6 +920,11 @@ func _normal(delta: float) -> void:
 	if poder and Poderes.paso(self, dir, delta):
 		return
 	var piso := is_on_floor()
+	if pide_baile and piso and mover.length() < 0.3 and not atacar:
+		_dir = Basis(Vector3.UP, giro) * Vector3.FORWARD
+		_empezar(E.BAILE)
+		cuenta.bailes = cuenta.get("bailes", 0) + 1
+		return
 	var tirando: bool = not CORRE_Y_DISPARA and not a.melee and ((atacar and recargando <= 0.0 and not sin_balas()) or _t_tiro < 0.25)
 	var corre := correr and not apuntar and not agachado and not tirando and dir.length() > 0.1
 	var veloz := Vector2(velocity.x, velocity.z).length()
@@ -1513,7 +1537,7 @@ func _process(delta: float) -> void:
 		return
 	if vida < _vida_vista:
 		_dolor = 1.0
-		var hacia_atras := Basis(Vector3.UP, rumbo) * (Vector3.FORWARD if muerte >= 10 and estado == E.MUERTO else Vector3.BACK)
+		var hacia_atras := Basis(Vector3.UP, rumbo) * (Vector3.FORWARD if muerte / 10 == 1 and estado == E.MUERTO else Vector3.BACK)
 		var desde := pecho() + Vector3.UP * (0.4 if estado == E.MUERTO and muerte % 10 == M.CABEZA else 0.0)
 		if quema <= 0.0:
 			partida.efectos.sangre.chorro(desde, hacia_atras, clampi((_vida_vista - vida) / 2, 4, 26))
@@ -1695,6 +1719,12 @@ func _animar(delta: float) -> void:
 			p.pierna_d = Vector3(-34, 0, 6)
 			pegar_piso = false
 			ritmo = 40.0
+		E.BAILE:
+			p = Risas.bailar(t)
+			_cuerpo.rotation.y = rumbo + Risas.giro_baile(t)
+			ritmo = 40.0
+			if fmod(t, 3.2) < delta:
+				partida.sonidos.en("ritmo", pecho())
 		E.PATADA:
 			p = A.secuencia([[0.0, A.SALTO], [0.08, A.PATADA]], t)
 			pegar_piso = false
@@ -1901,8 +1931,12 @@ func _pose_muerte(t: float) -> Dictionary:
 	const A := preload("res://scripts/animaciones.gd")
 	_vuela = false
 	_rapida = false
-	var de_cara := muerte >= 10
+	var de_cara := muerte / 10 == 1
 	var final := A.BOCA_ABAJO if de_cara else A.TIRADO
+	if muerte >= 20:
+		_vuela = muerte % 10 not in [M.CAIDA, M.ATROPELLO, M.FUEGO]
+		_rapida = true
+		return Risas.morir(self, _cuerpo, muerte % 10, t)
 	match muerte % 10:
 		M.BALA: # retrocede, se le aflojan las piernas y cae
 			if de_cara:

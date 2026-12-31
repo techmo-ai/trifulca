@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 23
+const PROTOCOLO := 24
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -34,7 +34,7 @@ var _seq := 0
 # [vehículo, posición vista desde él]. impuestos: último cambio de estado que mandó el servidor. distinto: fotos seguidas
 # en que el poder no coincide. cuentas: cuántas veces apretó cada cosa de TOQUES.
 var _mios := {}
-const TOQUES := ["saltar", "rodar", "pide_recargar", "pide_auto", "pide_soltar", "pide_gancho", "pide_morir"]
+const TOQUES := ["saltar", "rodar", "pide_recargar", "pide_auto", "pide_soltar", "pide_gancho", "pide_morir", "pide_baile"]
 const PASADO := 0.4 # cuánto retrocede el servidor, como máximo, para juzgar un tiro
 var _pasado: Array[Dictionary] = [] # posiciones recientes: {t, pos}
 var _pidio := 0.0 # segundos desde que apretó E
@@ -374,9 +374,18 @@ func aviso(texto: String, segundos: float) -> void:
 	partida.hud.aviso(texto, segundos)
 
 @rpc("authority", "reliable")
-func baja(autor: int, victima: int) -> void:
-	partida.hud.baja(partida.peleadores[autor].nombre if autor >= 0 else "", partida.peleadores[victima].nombre)
+func baja(autor: int, victima: int, causa: int) -> void:
+	partida.hud.baja(partida.peleadores[autor].nombre if autor >= 0 else "", partida.peleadores[victima].nombre, causa)
 	partida.sonidos.baja(partida.peleadores[autor] if autor >= 0 else null, partida.peleadores[victima])
+
+@rpc("authority", "reliable")
+func premios(lista: Array) -> void:
+	partida.hud.premios(lista)
+
+@rpc("authority", "reliable")
+func risa(quien: int, causa: int) -> void:
+	if quien >= 0 and quien < partida.peleadores.size():
+		partida.ver_risa(partida.peleadores[quien], causa)
 
 # --- Efectos: el que ataca ya los vio en su pantalla ---
 

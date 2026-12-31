@@ -34,6 +34,8 @@ var _seg := 0.0
 var _peor_visto := 0.0
 var _t_aviso := 0.0
 var _t_baja := 0.0
+var _premios: HBoxContainer
+const COLORES_PREMIO := [Color(1.0, 0.78, 0.2), Color(0.35, 0.8, 1.0), Color(1.0, 0.45, 0.4), Color(0.5, 0.9, 0.45), Color(0.8, 0.55, 1.0)]
 
 func _ready() -> void:
 	_marca = _capa(_dibujar_marca)
@@ -90,6 +92,15 @@ func _ready() -> void:
 	_reticula = _capa(_dibujar_reticula)
 	_aviso = _texto(Control.PRESET_CENTER_TOP, 26)
 	_bajas = _texto(Control.PRESET_BOTTOM_RIGHT, 20)
+	_bajas.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_premios = HBoxContainer.new()
+	_premios.add_theme_constant_override("separation", 14)
+	_premios.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_premios.hide()
+	add_child(_premios)
+	_premios.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_premios.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_premios.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_mira = ColorRect.new()
 	_mira.size = Vector2(5, 5)
 	_mira.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
@@ -227,14 +238,45 @@ func aviso(t: String, seg := 0.3) -> void:
 	_aviso.text = partida.mando.t(t)
 	_t_aviso = seg
 
-func baja(autor: String, victima: String) -> void:
+func baja(autor: String, victima: String, causa := Peleador.M.GOLPE) -> void:
 	if autor == "Vos":
 		_bajas.text = "Eliminaste a " + victima
 	elif victima == "Vos":
 		_bajas.text = "Te eliminó " + autor if autor else "Quedaste afuera"
 	else:
 		_bajas.text = "%s eliminó a %s" % [autor, victima] if autor else "%s quedó afuera" % victima
-	_t_baja = 3.0
+	_bajas.text += "\n" + Risas.frase(causa)
+	_t_baja = 4.0
+
+# Los premios de la partida que terminó. Vacío: los saca.
+func premios(lista: Array) -> void:
+	for n in _premios.get_children():
+		n.queue_free()
+	_premios.visible = not lista.is_empty()
+	for i in lista.size():
+		var c := PanelContainer.new()
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.09, 0.08, 0.14, 0.92)
+		s.border_color = COLORES_PREMIO[i % COLORES_PREMIO.size()]
+		s.border_width_top = 7
+		s.set_corner_radius_all(8)
+		s.set_content_margin_all(14)
+		c.add_theme_stylebox_override("panel", s)
+		c.custom_minimum_size = Vector2(214, 0)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var v := VBoxContainer.new()
+		c.add_child(v)
+		for k in 3:
+			var l := Label.new()
+			l.text = str(lista[i][k])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.add_theme_font_size_override("font_size", [18, 28, 16][k])
+			l.add_theme_color_override("font_color", [s.border_color, Color.WHITE, Color(0.8, 0.8, 0.86)][k])
+			v.add_child(l)
+		_premios.add_child(c)
+		c.modulate.a = 0.0 # entran de a uno
+		create_tween().tween_property(c, "modulate:a", 1.0, 0.35).set_delay(0.5 + 0.45 * i)
 
 var reloj := Cronometro.new()
 

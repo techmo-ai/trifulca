@@ -143,8 +143,8 @@ func _dibujar() -> void:
 	var y := 24.0
 	if c.estado.sigilo:
 		var alarma: bool = c.estado.alarma
-		_lienzo.draw_string_outline(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else c.partida.mando.t("SIGILO: Ctrl para agacharse")), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, 6, Color(0, 0, 0, 0.8))
-		_lienzo.draw_string(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else c.partida.mando.t("SIGILO: Ctrl para agacharse")), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, Color(1.0, 0.35, 0.3) if alarma else Color(1.0, 0.9, 0.5))
+		_lienzo.draw_string_outline(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else c.partida.mando.t("SIGILO: C para agacharse")), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, 6, Color(0, 0, 0, 0.8))
+		_lienzo.draw_string(letra, Vector2(0, 40), "¡ALARMA!" if alarma else ("AGACHADO: casi no los ven" if c.partida.local.agachado else c.partida.mando.t("SIGILO: C para agacharse")), HORIZONTAL_ALIGNMENT_CENTER, t.x, 22, Color(1.0, 0.35, 0.3) if alarma else Color(1.0, 0.9, 0.5))
 	for j in c.estado.jefes: # barras de vida de los jefes
 		var nombre_jefe: String
 		var parte := 0.0

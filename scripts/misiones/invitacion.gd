@@ -30,7 +30,7 @@ func _entrada() -> void:
 	c.cerrar("entrada")
 	musica("pelea")
 	objetivo("Era una trampa: derroten a los mimos")
-	charla([["H0", "Trampa. Definitivamente era una trampa."], ["H2", "Salen siempre por donde está la marca roja. ¡Cúbranse atrás de los carritos, con Ctrl!"]])
+	charla([["H0", "Trampa. Definitivamente era una trampa."], ["H2", "Salen siempre por donde está la marca roja. ¡Cúbranse atrás de los carritos, con C!"]])
 	await oleada([["MIMO", 4, Armas.PISTOLA], ["MIMO", 4]], [Vector3(-20, 0.1, 36), Vector3(20, 0.1, 36)], 6)
 	c.abrir("entrada")
 

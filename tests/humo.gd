@@ -1138,7 +1138,7 @@ func _agua(m, yo, otro) -> void:
 	otro.vida = 100
 	otro.agachar = true
 	await cuadros(90)
-	revisar(otro.sumergido(), "con Ctrl se sumerge (%.1f m)" % otro.hondura())
+	revisar(otro.sumergido(), "agachado se sumerge (%.1f m)" % otro.hondura())
 	yo.punto_mira = otro.global_position + Vector3.UP * 1.3
 	yo.atacar = true
 	await cuadros(20)
@@ -1288,6 +1288,7 @@ func _initialize() -> void:
 func _correr() -> void:
 	var m = load("res://main.tscn").instantiate()
 	root.add_child(m)
+	m.risas = 0.0 # las muertes graciosas se prueban en risas.gd
 	await physics_frame
 	m.elegir_mapa(0) # las medidas de esta prueba son del Patio
 	await cuadros(30)
@@ -1552,7 +1553,7 @@ func _correr() -> void:
 	await poner(yo, otro, 6.0)
 	otro.agachar = true
 	await cuadros(15)
-	revisar(otro.agachado and otro._forma.shape.height < 1.3, "Ctrl agacha y achica el cuerpo")
+	revisar(otro.agachado and otro._forma.shape.height < 1.3, "agacharse achica el cuerpo")
 	var tiro := func(y: float) -> void:
 		yo.balas[yo.arma] = 12
 		yo.espera_ataque = 0.0
@@ -1880,7 +1881,7 @@ func _correr() -> void:
 	await foto("5_resultado")
 	yo.recargar()
 	await cuadros(3)
-	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo", "laser", "ballesta", "alarma", "chillido", "quejido", "propulsor", "gravedad", "confeti", "muu", "oinc"]): # esos son de la campaña
+	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo", "laser", "ballesta", "alarma", "chillido", "quejido", "propulsor", "gravedad", "confeti", "muu", "oinc", "desinfle", "silbido", "campanita", "resorte", "trompo"]): # esos son de la campaña, y los de muertes graciosas se prueban en risas.gd
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s (%d)" % [s, m.sonidos.veces.get(s, 0)])
 	# Música: el menú, cada mapa y la campaña tienen la suya
 	revisar(Sonidos.DE_MAPA.size() == Mapa.LISTA.size() and Sonidos.DE_MAPA.all(func(x): return Sonidos.MUSICAS.has(x)), "cada mapa tiene su música")

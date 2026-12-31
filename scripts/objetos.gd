@@ -268,25 +268,20 @@ func _caja(o: Dictionary) -> StaticBody3D:
 	b.add_child(f)
 	var color: Color = CALIDAD[o.tipo - 110].color
 	if not _malla_caja.has(o.tipo):
-		var n := Node3D.new()
-		Modelo.caja(n, Vector3.ONE * 1.1, Vector3.UP * 0.6, Color(0.36, 0.25, 0.15))
-		for x in [-0.55, 0.55]:
-			for z in [-0.55, 0.55]:
-				Modelo.caja(n, Vector3(0.16, 1.2, 0.16), Vector3(x, 0.6, z), color)
-			for y in [0.08, 1.12]:
-				Modelo.caja(n, Vector3(0.14, 0.16, 1.1), Vector3(x, y, 0), color.darkened(0.15))
-				Modelo.caja(n, Vector3(1.1, 0.16, 0.14), Vector3(0, y, x), color.darkened(0.15))
-			Modelo.caja(n, Vector3(0.06, 0.45, 0.45), Vector3(x * 1.02, 0.6, 0), color)
-			Modelo.caja(n, Vector3(0.45, 0.45, 0.06), Vector3(0, 0.6, x * 1.02), color)
-		Modelo.caja(n, Vector3(0.14, 9.0, 0.14), Vector3.UP * 5.7, color) # el rayo de luz
-		Modelo.caja(n, Vector3(0.4, 0.5, 0.4), Vector3.UP * 1.4, color)
-		_malla_caja[o.tipo] = Rompibles._fundir(n)
+		_malla_caja[o.tipo] = [_dibujar_todo(o.tipo - 110), _dibujar_tela(color)]
 	var m := MeshInstance3D.new()
-	m.mesh = _malla_caja[o.tipo]
-	m.material_override = Rompibles._material_charco() # no le afecta la luz: brilla
+	m.mesh = _malla_caja[o.tipo][0]
+	m.material_override = _material_halo()
 	m.visibility_range_end = 75.0
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(m)
+	var tela := MeshInstance3D.new() # el paracaídas, mientras cae
+	tela.name = "Tela"
+	tela.mesh = _malla_caja[o.tipo][1]
+	tela.material_override = Modelo.material_liso()
+	tela.visible = o.desde.y - o.pos.y > 0.5
+	tela.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.add_child(tela)
 	b.position = o.desde
 	b.set_meta("id", o.id)
 	b.set_meta("color", color)
@@ -295,6 +290,118 @@ func _caja(o: Dictionary) -> StaticBody3D:
 	b.set_meta("t", 0.0)
 	add_child(b)
 	return b
+
+# Lo que trae adentro, dibujado en los cuatro costados y en la tapa: dos garrotes cruzados, pistola, rayo y estrella.
+const DIBUJOS := [
+	["##........##", "###......###", ".###....###.", "..###..###..", "...######...", "....####....", "....####....", "...######...", ".#.##..##.#.", ".###....###.", ".###....###.", "##.#....#.##"],
+	["............", ".........##.", "############", "############", "############", "#########...", "..####.#.#..", "..####..##..", ".####.......", ".####.......", ".####.......", "............"],
+	["......####..", ".....####...", "....####....", "...####.....", "..########..", ".########...", "....####....", "...####.....", "..####......", "..###.......", ".##.........", ".#.........."],
+	[".....##.....", ".....##.....", "....####....", "....####....", "############", ".##########.", "..########..", "...######...", "..########..", "..###..###..", ".###....###.", ".#........#."],
+]
+const GRADOS := 180.0 / PI # Modelo.caja gira en grados
+const CUERPO := [Color(0.66, 0.45, 0.25), Color(0.2, 0.33, 0.5), Color(0.33, 0.2, 0.46), Color(0.2, 0.17, 0.2)]
+
+static func _dibujar_caja(cual: int) -> Mesh:
+	var n := Node3D.new()
+	var color: Color = CALIDAD[cual].color
+	var base: Color = CUERPO[cual]
+	var placa := base.darkened(0.45)
+	var herraje := Color(0.86, 0.68, 0.24) if cual == 3 else Color(0.5, 0.52, 0.56)
+	for y in 4: # tablas, con las rendijas a la vista
+		Modelo.caja(n, Vector3(1.12, 0.22, 1.12), Vector3.UP * (0.18 + 0.25 * y), base.lightened(0.07 * (y % 2)))
+	Modelo.caja(n, Vector3(1.04, 0.98, 1.04), Vector3.UP * 0.55, base.darkened(0.5))
+	Modelo.caja(n, Vector3(1.24, 0.16, 1.24), Vector3.UP * 1.12, base.lightened(0.14)) # la tapa
+	Modelo.caja(n, Vector3(1.24, 0.1, 1.24), Vector3.UP * 0.05, base.darkened(0.25))
+	for x in [-0.56, 0.56]: # esquineros
+		for z in [-0.56, 0.56]:
+			for y in [0.14, 1.12]:
+				Modelo.caja(n, Vector3(0.24, 0.2, 0.24), Vector3(x, y, z), herraje)
+	for k in 5: # en los costados y arriba: placa oscura con el dibujo de su color
+		var b := Basis(Vector3.UP, PI * 0.5 * k) if k < 4 else Basis(Vector3.RIGHT, -PI * 0.5)
+		var centro := Vector3(0, 0.58, 0) if k < 4 else Vector3(0, 0.6, 0)
+		var z := 0.575 if k < 4 else 0.605
+		Modelo.caja(n, Vector3(0.84, 0.84, 0.04), centro + b * Vector3(0, 0, z), placa, b.get_euler() * GRADOS)
+	return Rompibles._fundir(n)
+
+# La caja, el dibujo y el resplandor en una sola malla: una orden de dibujo por caja. El material no recibe luz, así
+# que la sombra de cada cara va pintada.
+static func _dibujar_todo(cual: int) -> Mesh:
+	var d := MeshDataTool.new()
+	var caja := ArrayMesh.new()
+	caja.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _dibujar_caja(cual).surface_get_arrays(0))
+	d.create_from_surface(caja, 0)
+	for i in d.get_vertex_count():
+		var n := d.get_vertex_normal(i).abs()
+		var c := d.get_vertex_color(i).darkened(0.0 if n.y > 0.7 else (0.14 if n.z > n.x else 0.28))
+		d.set_vertex_color(i, Color(c, 1.0))
+	caja.clear_surfaces()
+	d.commit_to_surface(caja)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(caja, 0, Transform3D())
+	st.append_from(_dibujar_halo(cual), 0, Transform3D()) # al final: es lo transparente
+	return st.commit()
+
+static func _dibujar_tela(color: Color) -> Mesh:
+	var n := Node3D.new()
+	for k in 8:
+		var g := TAU * k / 8.0
+		var b := Basis(Vector3.UP, g)
+		Modelo.caja(n, Vector3(1.0, 0.07, 0.85), b * Vector3(0, 3.45, 0.42), color if k % 2 else Color(0.96, 0.95, 0.92), Vector3(0.28, g, 0) * GRADOS)
+		Modelo.caja(n, Vector3(1.12, 0.07, 0.8), b * Vector3(0, 3.08, 1.12), color if k % 2 else Color(0.96, 0.95, 0.92), Vector3(0.75, g, 0) * GRADOS)
+	for x in [-0.5, 0.5]:
+		for z in [-0.5, 0.5]:
+			var d := Vector3(x * 1.7, 2.75, z * 1.7) - Vector3(x, 1.2, z)
+			Modelo.caja(n, Vector3(0.03, 0.03, d.length()), Vector3(x, 1.2, z) + d * 0.5, Color(0.25, 0.22, 0.2), Basis.looking_at(d.normalized()).get_euler() * GRADOS)
+	return Rompibles._fundir(n)
+
+# Una pared de luz alrededor, que se desvanece al subir: se ve de lejos y no parece una cosa sólida.
+static func _dibujar_halo(cual: int) -> Mesh:
+	var color: Color = CALIDAD[cual].color
+	var n := Node3D.new() # el dibujo va en esta malla para que brille aunque esté oscuro
+	for k in 5:
+		var b := Basis(Vector3.UP, PI * 0.5 * k) if k < 4 else Basis(Vector3.RIGHT, -PI * 0.5)
+		var centro := Vector3(0, 0.58, 0) if k < 4 else Vector3(0, 0.6, 0)
+		var z := 0.575 if k < 4 else 0.605
+		for f in 12:
+			var fila: String = DIBUJOS[cual][f]
+			var i := 0
+			while i < 12: # cada tramo seguido es una sola pieza
+				if fila[i] != "#":
+					i += 1
+					continue
+				var j := i
+				while j < 12 and fila[j] == "#":
+					j += 1
+				Modelo.caja(n, Vector3(0.063 * (j - i), 0.065, 0.05), centro + b * Vector3(((i + j) * 0.5 - 6.0) * 0.063, (5.5 - f) * 0.063, z + 0.02), color, b.get_euler() * GRADOS)
+				i = j
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for k in 12:
+		var a := TAU * k / 12.0
+		var b := TAU * (k + 1) / 12.0
+		var p := [Vector3(cos(a) * 1.05, 0.03, sin(a) * 1.05), Vector3(cos(b) * 1.05, 0.03, sin(b) * 1.05), Vector3(cos(a) * 1.35, 2.6, sin(a) * 1.35), Vector3(cos(b) * 1.35, 2.6, sin(b) * 1.35)]
+		for i in [0, 2, 1, 1, 2, 3]: # se ve solo la pared de atrás: la caja queda limpia
+			st.set_color(Color(color, 0.42 if i < 2 else 0.0))
+			st.add_vertex(p[i])
+	st.index() # sin esto no se puede juntar con la otra
+	var luz := st.commit()
+	st.clear()
+	st.append_from(Rompibles._fundir(n), 0, Transform3D())
+	st.append_from(luz, 0, Transform3D())
+	return st.commit()
+
+static var _mat_halo: StandardMaterial3D
+static func _material_halo() -> StandardMaterial3D:
+	if _mat_halo == null:
+		_mat_halo = StandardMaterial3D.new()
+		_mat_halo.vertex_color_use_as_albedo = true
+		_mat_halo.vertex_color_is_srgb = true
+		_mat_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_halo.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+		_mat_halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _mat_halo
 
 # --- Red y dibujo ---
 
@@ -348,7 +455,11 @@ func _process(delta: float) -> void:
 		n.set_meta("t", t)
 		var pos: Vector3 = n.get_meta("pos")
 		if n.has_meta("id"):
-			n.position = pos + Vector3.UP * maxf(0.0, n.get_meta("desde").y - pos.y - t * 0.5 * CAE)
+			var alto := maxf(0.0, n.get_meta("desde").y - pos.y - t * 0.5 * CAE)
+			n.position = pos + Vector3.UP * alto
+			var cae := alto > 0.0
+			if n.get_node("Tela").visible != cae:
+				n.get_node("Tela").visible = cae
 			continue
 		if t < 1.0:
 			var desde: Vector3 = n.get_meta("desde")
