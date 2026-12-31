@@ -46,7 +46,8 @@ var freno := false
 var agachar := false
 var pide_soltar := false # G: tira el arma que tiene en la mano
 var pide_recargar := false
-var pide_gancho := false # Q: gancho, si ya lo ganaron en la campaña
+var pide_gancho := false # Q: gancho
+var pide_morir := false # T: morir y reaparecer, por si queda trabado
 var pide_auto := false # E: agarrar arma o usar el auto
 var giro := 0.0
 var inclinacion := 0.0
@@ -105,6 +106,8 @@ var _avance := 0.0
 var _sigue := -1 # golpe que continúa la cadena si vuelve a atacar pronto
 var _t_sigue := 0.0
 var _arranque := 0.0 # minigun: cuánto hace que gira
+var _barcos_libres: Array[Auto] = [] # los que se mueven, que no frenan al que nada
+var trepa_a: Auto # si se está subiendo a un vehículo, _desde y _hasta van medidos desde él
 var _desde := Vector3.ZERO # trepar: de dónde a dónde
 var _hasta := Vector3.ZERO
 var _hecho := false
@@ -392,6 +395,7 @@ func _soltar_toques() -> void:
 	pide_auto = false
 	pide_soltar = false
 	pide_gancho = false
+	pide_morir = false
 
 func activar(si: bool) -> void:
 	visible = si
@@ -492,6 +496,23 @@ func _arder(delta: float) -> void:
 			_t_quema = 0.5
 			danar(3 if quema < QUEMA_FUERTE else 9, Vector3.ZERO, _quemo, "fuego")
 
+# En la campaña no muere (habría que ir a levantarlo a donde está trabado): vuelve al lado del equipo.
+func rendirse() -> void:
+	if not vivo() or partida.campana.en_cine or partida.terminada:
+		return
+	if partida.campana.activa:
+		if auto:
+			auto.bajar(self)
+		var lugar := partida.campana.aparicion(self)
+		imponer(E.CAIDO, Vector3.ZERO)
+		estado = E.NORMAL
+		global_position = lugar
+		_pico = lugar.y
+		proteccion = maxf(proteccion, 1.0)
+		return
+	vida = 0
+	_morir(Vector3.ZERO, self, M.CAIDA)
+
 func _morir(empuje: Vector3, autor: Peleador, causa: int) -> void:
 	muertes += 1
 	quema = 0.0
@@ -575,6 +596,7 @@ func _simular(delta: float) -> void:
 	_t_sigue -= delta
 	var h := hondura()
 	nadando = h > (1.15 if nadando else 1.3)
+	_soltar_barcos()
 	if h > 0.8 and quema > 0.0 and not cliente:
 		apagar()
 	_cambiar_postura(delta)
@@ -592,6 +614,9 @@ func _simular(delta: float) -> void:
 			poner_activo(false)
 		elif reaparece <= 0.0 and not partida.terminada:
 			aparecer(partida.mejor_aparicion(self))
+		return
+	if pide_morir and not cliente:
+		rendirse()
 		return
 	if pide_auto and not cliente and estado == E.NORMAL:
 		partida.usar(self)
@@ -951,7 +976,7 @@ func _buscar_borde(dir: Vector3) -> bool:
 		if espacio.intersect_ray(PhysicsRayQueryParameters3D.create(arriba, punta, 1 | 4)):
 			return false
 		var r := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(punta, punta + Vector3.DOWN * 1.5, 1 | 4))
-		if r.is_empty() or r.normal.y < 0.7 or (r.collider is Auto and r.collider.velocity.length() > 2.0):
+		if r.is_empty() or r.normal.y < 0.7 or (r.collider is Auto and absf(r.collider.rapidez) > 2.0):
 			continue
 		var meta: Vector3 = r.position + dir * 0.12 + Vector3.UP * 0.02
 		if partida.mapa.cupula.is_empty() and not partida.mapa.zona.grow(-0.6).has_point(Vector2(meta.x, meta.z)):
@@ -969,14 +994,39 @@ func _buscar_borde(dir: Vector3) -> bool:
 		_empezar(E.TREPAR)
 		_desde = global_position
 		_hasta = meta
+		trepa_a = r.collider as Auto
+		if trepa_a: # el barco sigue andando mientras se sube
+			_desde = trepa_a.global_transform.affine_inverse() * _desde
+			_hasta = trepa_a.global_transform.affine_inverse() * _hasta
 		velocity = Vector3.ZERO
 		return true
 	return false
 
+# Un barco andando no frena al que nada. En línea se ve un poco atrasado, y el nadador quedaba trabado y a los
+# tirones contra un casco que en realidad ya había pasado.
+func _soltar_barcos() -> void:
+	for a in partida.autos:
+		if not a.flota:
+			continue
+		var libre := nadando and absf(a.rapidez) > 0.8
+		if libre and not a in _barcos_libres:
+			_barcos_libres.append(a)
+			add_collision_exception_with(a)
+		elif not libre and a in _barcos_libres:
+			_barcos_libres.erase(a)
+			remove_collision_exception_with(a)
+
+func correr_trepada(cuanto: Vector3) -> void:
+	if trepa_a == null:
+		_desde += cuanto
+		_hasta += cuanto
+
 func _trepando() -> void:
 	var k := clampf(t_estado / DURA[E.TREPAR], 0.0, 1.0)
-	var plano := _desde.lerp(_hasta, smoothstep(0.5, 1.0, k))
-	global_position = Vector3(plano.x, lerpf(_desde.y, _hasta.y, smoothstep(0.0, 0.7, k)), plano.z)
+	var ini := trepa_a.global_transform * _desde if is_instance_valid(trepa_a) else _desde
+	var fin := trepa_a.global_transform * _hasta if is_instance_valid(trepa_a) else _hasta
+	var plano := ini.lerp(fin, smoothstep(0.5, 1.0, k))
+	global_position = Vector3(plano.x, lerpf(ini.y, fin.y, smoothstep(0.0, 0.7, k)), plano.z)
 	velocity = Vector3.ZERO
 	_pico = global_position.y
 	_terminar_estado()
@@ -1412,8 +1462,8 @@ func _ver_soga() -> void:
 
 # Bajo el agua dura 14 segundos; después se ahoga.
 func _respirar(delta: float) -> void:
-	if externo or partida.red.es_cliente():
-		nadando = hondura() > 1.2
+	if partida.red.es_cliente() and self != partida.local: # al propio ya se lo calculó _simular, igual que en el servidor
+		nadando = hondura() > (1.15 if nadando else 1.3)
 	if nadando != _nadaba:
 		_nadaba = nadando
 		partida.efectos.chapuzon(global_position + Vector3.UP * hondura())

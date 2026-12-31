@@ -7,14 +7,31 @@ enum Modo { AUTO, TECLADO, JOYSTICK }
 const MUERTA := 0.2 # los sticks gastados no vuelven justo al centro
 const GIRO := 3.3 # radianes por segundo con la palanca a fondo
 const LENTITUD := [0.65, 1.0, 1.5]
-const XBOX := {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LB", "RB": "RB", "LT": "LT", "RT": "RT", "START": "Start"}
-const PLAY := {"A": "Cruz", "B": "Círculo", "X": "Cuadrado", "Y": "Triángulo", "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2", "START": "Options"}
+const XBOX := {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LB", "RB": "RB", "LT": "LT", "RT": "RT", "START": "Start", "BACK": "Back"}
+const PLAY := {"A": "Cruz", "B": "Círculo", "X": "Cuadrado", "Y": "Triángulo", "LB": "L1", "RB": "R1", "LT": "L2", "RT": "R2", "START": "Options", "BACK": "Share"}
+# Los gatillos se numeran como si fueran dos botones más.
+const LT := 100
+const RT := 101
+# Lo que se puede personalizar: acción -> [botón de fábrica, qué hace]. Start es siempre el menú.
+const PIE := {"atacar": [RT, "Pegar o disparar"], "apuntar": [LT, "Apuntar o bloquear"], "saltar": [JOY_BUTTON_A, "Saltar"], "rodar": [JOY_BUTTON_B, "Rodar o tackle"],
+	"recargar": [JOY_BUTTON_X, "Recargar"], "usar": [JOY_BUTTON_Y, "Agarrar o subirse"], "siguiente": [JOY_BUTTON_RIGHT_SHOULDER, "Cambiar de arma"], "gancho": [JOY_BUTTON_LEFT_SHOULDER, "Gancho"],
+	"correr": [JOY_BUTTON_LEFT_STICK, "Correr"], "agachar": [JOY_BUTTON_RIGHT_STICK, "Agacharse"], "golpes": [JOY_BUTTON_DPAD_LEFT, "Elegir golpes"], "pistola": [JOY_BUTTON_DPAD_UP, "Pistola / más zoom"],
+	"grande": [JOY_BUTTON_DPAD_RIGHT, "Elegir arma grande"], "soltar": [JOY_BUTTON_DPAD_DOWN, "Tirar el arma / menos zoom"], "reaparecer": [JOY_BUTTON_BACK, "Reaparecer (mantener)"]}
+const MANEJO := {"acelerar": [RT, "Acelerar"], "frenar": [LT, "Frenar y atrás"], "atacar": [JOY_BUTTON_RIGHT_SHOULDER, "Disparar o trabajar"], "apuntar": [JOY_BUTTON_LEFT_SHOULDER, "Apuntar"],
+	"saltar": [JOY_BUTTON_A, "Saltar, subir o freno"], "bajar": [JOY_BUTTON_B, "Willy o bajar"], "usar": [JOY_BUTTON_Y, "Bajarse"], "adelante": [JOY_BUTTON_RIGHT_STICK, "Mirar adelante"],
+	"recargar": [JOY_BUTTON_X, "Recargar"], "golpes": [JOY_BUTTON_DPAD_LEFT, "Elegir golpes"], "pistola": [JOY_BUTTON_DPAD_UP, "Elegir pistola"], "grande": [JOY_BUTTON_DPAD_RIGHT, "Elegir arma grande"],
+	"reaparecer": [JOY_BUTTON_BACK, "Reaparecer (mantener)"]}
 var partida: Partida
 var modo := Modo.AUTO
 var velocidad := 1 # de la cámara
 var invertido := false
 var ayuda := true # para apuntar
 var vibra := true
+var pie := de_fabrica(PIE) # acción -> botón
+var manejar := de_fabrica(MANEJO)
+var espera := [] # [mapa, acción] que está esperando que toquen un botón
+var _gatillos := {LT: false, RT: false}
+var _soltar_cruz := false
 var activo := false # se está jugando con joystick
 var corre := false
 var agacha := false
@@ -53,6 +70,48 @@ func _notification(que: int) -> void: # con el juego atrás de otra ventana no h
 		_con_foco = false
 	elif que == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_con_foco = true
+
+static func de_fabrica(acciones: Dictionary) -> Dictionary:
+	var r := {}
+	for a in acciones:
+		r[a] = acciones[a][0]
+	return r
+
+# Lo guardado en la PC. Si le falta algo o repite un botón, quedan los de fábrica.
+static func leer(guardado: Variant, acciones: Dictionary) -> Dictionary:
+	if not guardado is Dictionary:
+		return de_fabrica(acciones)
+	var r := {}
+	for a in acciones:
+		var b: Variant = guardado.get(a)
+		if not b is int or not _sirve(b) or b in r.values():
+			return de_fabrica(acciones)
+		r[a] = b
+	return r
+
+static func _sirve(b: int) -> bool:
+	return b in [LT, RT] or (b >= JOY_BUTTON_A and b <= JOY_BUTTON_DPAD_RIGHT and b not in [JOY_BUTTON_START, JOY_BUTTON_GUIDE])
+
+# Si otra acción ya usaba ese botón, se queda con el que tenía esta.
+func _cambiar(b: int) -> void:
+	var mapa: Dictionary = espera[0]
+	var accion: String = espera[1]
+	espera = []
+	if _sirve(b):
+		var otra: Variant = mapa.find_key(b)
+		if otra != null:
+			mapa[otra] = mapa[accion]
+		mapa[accion] = b
+		partida.guardar_opciones()
+	_soltar_cruz = true
+	partida.hud.menu.ver_botones()
+
+func fabrica() -> void:
+	espera = []
+	pie = de_fabrica(PIE)
+	manejar = de_fabrica(MANEJO)
+	partida.guardar_opciones()
+	partida.hud.menu.ver_botones()
 
 func poner_modo(m: int) -> void:
 	modo = m as Modo
@@ -99,16 +158,29 @@ func _usar(d: int) -> bool:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton:
-		if e.pressed and _usar(e.device):
-			_boton(e.button_index)
+		if e.pressed:
+			_pulsar(e.button_index, e.device)
 	elif e is InputEventJoypadMotion:
-		if absf(e.axis_value) > 0.5:
+		if e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			var g := LT if e.axis == JOY_AXIS_TRIGGER_LEFT else RT
+			if e.axis_value > 0.5 and not _gatillos[g]:
+				_gatillos[g] = true
+				_pulsar(g, e.device)
+			elif e.axis_value < 0.3:
+				_gatillos[g] = false
+		elif absf(e.axis_value) > 0.5:
 			_usar(e.device)
 	elif activo and modo == Modo.AUTO and (e is InputEventKey or e is InputEventMouseButton or (e is InputEventMouseMotion and e.relative.length() > 6.0)):
 		activo = false
 		corre = false
 		agacha = false
 		partida.hud.menu.ver()
+
+func _pulsar(b: int, d: int) -> void:
+	if espera and _con_foco and partida.hud.panel_abierto():
+		_cambiar(b)
+	elif _usar(d):
+		_boton(b)
 
 func _palanca(x: JoyAxis, y: JoyAxis) -> Vector2:
 	var v := Vector2(Input.get_joy_axis(_disp, x), Input.get_joy_axis(_disp, y))
@@ -118,8 +190,14 @@ func _palanca(x: JoyAxis, y: JoyAxis) -> Vector2:
 func _vale() -> bool:
 	return activo and _con_foco
 
-func aprieta(b: JoyButton) -> bool:
-	return _vale() and Input.is_joy_button_pressed(_disp, b)
+func aprieta(b: int) -> bool:
+	return fuerza(b) > 0.25
+
+# Un gatillo aprieta de a poco; un botón, todo o nada.
+func fuerza(b: int) -> float:
+	if b in [LT, RT]:
+		return gatillo(b == RT)
+	return float(_vale() and Input.is_joy_button_pressed(_disp, b as JoyButton))
 
 func gatillo(derecho: bool) -> float:
 	return clampf((Input.get_joy_axis(_disp, JOY_AXIS_TRIGGER_RIGHT if derecho else JOY_AXIS_TRIGGER_LEFT) - 0.12) / 0.8, 0.0, 1.0) if _vale() else 0.0
@@ -140,20 +218,25 @@ func mover(p: Peleador) -> Vector2:
 	if pedales(p):
 		if not p.auto is Cohete and absf(v.y) < 0.6: # que doblar no acelere sin querer
 			v.y = 0.0
-		v.y = clampf(v.y + gatillo(true) - gatillo(false), -1.0, 1.0)
+		v.y = clampf(v.y + fuerza(manejar.acelerar) - fuerza(manejar.frenar), -1.0, 1.0)
 	return v
 
 func ataca(p: Peleador) -> bool:
-	return aprieta(JOY_BUTTON_RIGHT_SHOULDER) if pedales(p) else gatillo(true) > 0.25
+	return aprieta(manejar.atacar if pedales(p) else pie.atacar)
 
 func apunta(p: Peleador) -> bool:
-	return aprieta(JOY_BUTTON_LEFT_SHOULDER) if pedales(p) else gatillo(false) > 0.25
+	return aprieta(manejar.apuntar if pedales(p) else pie.apuntar)
 
-func frena() -> bool:
-	return aprieta(JOY_BUTTON_A)
+func frena(p: Peleador) -> bool:
+	return aprieta(manejar.saltar if pedales(p) else pie.saltar)
+
+func reaparece(p: Peleador) -> bool:
+	return aprieta(manejar.reaparecer if pedales(p) else pie.reaparecer)
 
 func baja(p: Peleador) -> bool:
-	return (aprieta(JOY_BUTTON_B) if p.auto or p.nadando else agacha) and _vale()
+	if pedales(p):
+		return aprieta(manejar.bajar)
+	return aprieta(pie.rodar) if p.auto or p.nadando else agacha and _vale()
 
 # --- Jugar ---
 
@@ -175,30 +258,29 @@ func _boton(b: int) -> void:
 			partida.campana.pedir_salto()
 		return
 	var p := partida.local
-	if p.en_mira() and b in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
-		partida.jugador.acercar(1 if b == JOY_BUTTON_DPAD_UP else -1)
+	var accion: Variant = (manejar if pedales(p) else pie).find_key(b)
+	if p.en_mira() and accion in ["pistola", "soltar"]:
+		partida.jugador.acercar(1 if accion == "pistola" else -1)
 		return
-	match b:
-		JOY_BUTTON_A:
+	match accion:
+		"saltar":
 			p.saltar = not p.adentro()
 			agacha = false
-		JOY_BUTTON_B: p.rodar = p.auto == null
-		JOY_BUTTON_X: p.pide_recargar = true
-		JOY_BUTTON_Y: p.pide_auto = true
-		JOY_BUTTON_LEFT_SHOULDER: p.pide_gancho = p.auto == null
-		JOY_BUTTON_RIGHT_SHOULDER:
-			if not pedales(p):
-				p.slot_vecino(1)
-		JOY_BUTTON_LEFT_STICK: corre = p.auto == null and not corre
-		JOY_BUTTON_RIGHT_STICK:
+		"rodar": p.rodar = p.auto == null
+		"recargar": p.pide_recargar = true
+		"usar": p.pide_auto = true
+		"gancho": p.pide_gancho = p.auto == null
+		"siguiente": p.slot_vecino(1)
+		"correr": corre = p.auto == null and not corre
+		"agachar", "adelante":
 			if p.auto:
 				partida.jugador.mirar_adelante()
 			else:
 				agacha = not agacha
-		JOY_BUTTON_DPAD_LEFT: p.elegir_slot(1)
-		JOY_BUTTON_DPAD_UP: p.elegir_slot(2)
-		JOY_BUTTON_DPAD_RIGHT: p.elegir_slot(3)
-		JOY_BUTTON_DPAD_DOWN: p.pide_soltar = p.auto == null
+		"golpes": p.elegir_slot(1)
+		"pistola": p.elegir_slot(2)
+		"grande": p.elegir_slot(3)
+		"soltar": p.pide_soltar = p.auto == null
 
 # Mueve la vista. Devuelve true si se tocó la palanca.
 func mirar(p: Peleador, delta: float) -> bool:
@@ -258,26 +340,43 @@ func botones() -> Dictionary:
 	var n := Input.get_joy_name(_disp).to_lower()
 	return PLAY if n.contains("ps") or n.contains("sony") or n.contains("dualshock") or n.contains("dualsense") or n == "wireless controller" else XBOX
 
+func nombre(b: int) -> String:
+	var n := botones()
+	return {JOY_BUTTON_A: n.A, JOY_BUTTON_B: n.B, JOY_BUTTON_X: n.X, JOY_BUTTON_Y: n.Y, JOY_BUTTON_LEFT_SHOULDER: n.LB, JOY_BUTTON_RIGHT_SHOULDER: n.RB, LT: n.LT, RT: n.RT, JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+		JOY_BUTTON_BACK: n.BACK, JOY_BUTTON_DPAD_LEFT: "Cruceta izq.", JOY_BUTTON_DPAD_RIGHT: "Cruceta der.", JOY_BUTTON_DPAD_UP: "Cruceta arriba", JOY_BUTTON_DPAD_DOWN: "Cruceta abajo"}.get(b, "Botón %d" % b)
+
 func t(texto: String) -> String:
 	if not activo or texto == "":
 		return texto
-	var b := botones()
 	var p := partida.local
 	var maneja := pedales(p)
-	for c in [["Clic derecho", b.LB if maneja else b.LT], ["Q: gancho", b.LB + ": gancho"], ["Clic:", (b.RB if maneja else b.RT) + ":"], [": clic", ": " + (b.RB if maneja else b.RT)], ["el clic", "el " + b.RT], ["W: volar", b.RT + ": volar"], ["WASD", "Palanca izquierda"],
-			["Espacio / Ctrl", b.A + " / " + b.B], ["Espacio", b.A], ["Ctrl", b.B if p.auto else "R3"], ["C: rodar", b.B + ": rodar"], ["rodá con C", "rodá con " + b.B], ["E:", b.Y + ":"], ["(E)", "(" + b.Y + ")"],
-			["Enter:", b.A + ":"], ["con el mouse", "con la palanca derecha"], ["pistolas (2)", "pistolas"], ["golpes (1)", "golpes"]]:
+	var m := manejar if maneja else pie
+	var salta := nombre(m.saltar)
+	var baja := nombre(manejar.bajar if maneja else (pie.rodar if p.auto else pie.agachar))
+	var clic := nombre(m.atacar)
+	for c in [["Clic derecho", nombre(m.apuntar)], ["Q: gancho", nombre(pie.gancho) + ": gancho"], ["Clic:", clic + ":"], [": clic", ": " + clic], ["el clic", "el " + nombre(pie.atacar)], ["W: volar", nombre(manejar.acelerar) + ": volar"], ["WASD", "Palanca izquierda"],
+			["Espacio / Ctrl", salta + " / " + baja], ["Espacio", salta], ["Ctrl", baja], ["C: rodar", nombre(pie.rodar) + ": rodar"], ["rodá con C", "rodá con " + nombre(pie.rodar)], ["E:", nombre(m.usar) + ":"], ["(E)", "(" + nombre(m.usar) + ")"],
+			["Mantené T", "Mantené " + nombre(m.reaparecer)], ["Enter:", botones().A + ":"], ["con el mouse", "con la palanca derecha"], ["pistolas (2)", "pistolas"], ["golpes (1)", "golpes"]]:
 		texto = texto.replace(c[0], c[1])
 	return texto
 
 func lista() -> Array:
 	var b := botones()
-	return [["Palanca izquierda", "Moverse. Apretándola (L3): correr"], ["Palanca derecha", "Mirar. Apretándola (R3): agacharse"], [b.RT, "Pegar o disparar"], [b.LT, "Apuntar con mira (cruceta arriba y abajo: zoom), o bloquear"],
-		[b.A, "Saltar y trepar bordes"], [b.B, "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], [b.X, "Recargar"], [b.Y, "Agarrar un arma, subir o bajar de un vehículo"],
-		[b.RB + " / " + b.LB, "Cambiar de arma / gancho"], ["Cruceta", "Izquierda: golpes. Arriba: pistola. Derecha: arma grande. Abajo: tirarla"],
-		["Al manejar", "%s: acelerar. %s: frenar y atrás. %s: disparar. R3: mirar adelante" % [b.RT, b.LT, b.RB]], ["Motos y bici", "%s: saltar (moto GP: frenar). %s: willy" % [b.A, b.B]],
-		["Helicóptero", "%s: subir. %s: bajar. %s: minigun. %s: misiles" % [b.A, b.B, b.RT, b.LT]], ["Mochila cohete", "%s: volar. %s: a fondo. %s / %s: subir y bajar" % [b.RT, b.RB, b.A, b.B]],
-		[b.START, "Este menú"], ["En el menú", "Cruceta: moverse. %s: elegir. %s: volver. %s / %s: cambiar de sección" % [b.A, b.B, b.LB, b.RB]]]
+	var p := {}
+	var m := {}
+	for a in pie:
+		p[a] = nombre(pie[a])
+	for a in manejar:
+		m[a] = nombre(manejar[a])
+	var armas := ["Cruceta", "Izquierda: golpes. Arriba: pistola. Derecha: arma grande. Abajo: tirarla"]
+	if ["golpes", "pistola", "grande", "soltar"].any(func(a): return pie[a] != PIE[a][0]):
+		armas = ["Armas", "%s: golpes. %s: pistola. %s: grande. %s: tirarla" % [p.golpes, p.pistola, p.grande, p.soltar]]
+	return [["Palanca izquierda", "Moverse. %s: correr" % p.correr], ["Palanca derecha", "Mirar. %s: agacharse" % p.agachar], [p.atacar, "Pegar o disparar"], [p.apuntar, "Apuntar con mira (%s y %s: zoom), o bloquear" % [p.pistola, p.soltar]],
+		[p.saltar, "Saltar y trepar bordes"], [p.rodar, "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], [p.recargar, "Recargar"], [p.usar, "Agarrar un arma, subir o bajar de un vehículo"],
+		[p.siguiente + " / " + p.gancho, "Cambiar de arma / gancho"], armas,
+		["Al manejar", "%s: acelerar. %s: frenar y atrás. %s: disparar. %s: mirar adelante" % [m.acelerar, m.frenar, m.atacar, m.adelante]], ["Motos y bici", "%s: saltar (moto GP: frenar). %s: willy" % [m.saltar, m.bajar]],
+		["Helicóptero", "%s: subir. %s: bajar. %s: minigun. %s: misiles" % [p.saltar, p.rodar, p.atacar, p.apuntar]], ["Mochila cohete", "%s: volar. %s: a fondo. %s / %s: subir y bajar" % [m.acelerar, m.atacar, m.saltar, m.bajar]],
+		[b.START + " / " + p.reaparecer, "Este menú / mantener: morir y reaparecer"], ["En el menú", "Cruceta: moverse. %s: elegir. %s: volver. %s / %s: cambiar de sección" % [b.A, b.B, b.LB, b.RB]]]
 
 # --- Menú ---
 
@@ -363,6 +462,8 @@ func _elegir() -> void:
 		_abrir_teclado(_sel as LineEdit)
 
 func _process(delta: float) -> void:
+	if espera and not partida.hud.menu.cambiando():
+		espera = []
 	var viendo := activo and partida.hud.panel_abierto()
 	if not viendo:
 		_marco.hide()
@@ -388,6 +489,9 @@ func _process(delta: float) -> void:
 			dir = x[1]
 	if dir == Vector2.ZERO:
 		_yendo = dir
+		_soltar_cruz = false
+	elif _soltar_cruz: # el botón que recién se eligió no mueve el menú
+		pass
 	elif dir != _yendo:
 		_ir(dir)
 	else:

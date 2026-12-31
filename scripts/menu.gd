@@ -7,7 +7,7 @@ const SECCIONES := {"campana": "Campaña", "partida": "Partida", "personajes": "
 const AMIGOS := 6 # cuántas partidas de otros recuerda
 const TECLAS := [["W A S D", "Moverse"], ["Shift", "Correr (disparando se camina lento)"], ["Espacio", "Saltar y trepar bordes"], ["Ctrl", "Agacharse"],
 	["C", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira (ruedita o Z: zoom), o bloquear"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
-	["1  2  3", "Golpes, pistola, arma grande"], ["R", "Recargar"], ["G / Q", "Tirar el arma / gancho"], ["E", "Agarrar un arma, subir o bajar de un vehículo"], ["Ruedita (clic)", "Al manejar, volver a mirar adelante"],
+	["1  2  3", "Golpes, pistola, arma grande"], ["R / T", "Recargar / mantener T: morir y reaparecer"], ["G / Q", "Tirar el arma / gancho"], ["E", "Agarrar un arma, subir o bajar de un vehículo"], ["Ruedita (clic)", "Al manejar, volver a mirar adelante"],
 	["Bici", "Espacio: saltar. Ctrl: willy. Clic: disparar"], ["Helicóptero", "Espacio: subir. Ctrl: bajar. Clic: minigun"], ["F6 / F7", "Calidad / volumen"], ["F11 / Esc", "Pantalla completa / este menú"]]
 var partida: Partida
 var x: Button
@@ -32,6 +32,8 @@ var _cuales: Array[Button] = []
 var _joystick: Label
 var _de_joystick: Control
 var _grilla: GridContainer
+var _cambios: Control # para personalizar los botones del joystick
+var _de_botones := [] # [botón, mapa, acción]
 var _seccion := "partida"
 var _bordes: Array[Button] = []
 var _volumenes: Array[Button] = []
@@ -462,18 +464,61 @@ func _pagina_opciones(panel: Control) -> void:
 func _pagina_controles(panel: Control) -> void:
 	var v := _columna(panel, 8)
 	_paginas["controles"] = v
-	_cuales = _elegir(v, "", ["Teclado y mouse", "Joystick"], func(i): _ver_teclas(i == 1))
+	_cuales = _elegir(v, "", ["Teclado y mouse", "Joystick", "Cambiar botones"], func(i): _ver_teclas(i))
 	_grilla = GridContainer.new()
 	_grilla.columns = 2
 	_grilla.add_theme_constant_override("h_separation", 28)
 	_grilla.add_theme_constant_override("v_separation", 3)
 	v.add_child(_grilla)
+	_cambios = _columna(v, 6)
+	_texto(_cambios, "Elegí una acción y después tocá en el joystick el botón que querés. Start la deja como estaba.", 16, Color(1, 1, 1, 0.7))
+	var f := _fila(_cambios, 30)
+	for x in [["A PIE (y en helicóptero)", "pie", Mando.PIE], ["AL MANEJAR", "manejar", Mando.MANEJO]]:
+		var c := _columna(f, 4)
+		_texto(c, x[0], 15, ACENTO)
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 12)
+		g.add_theme_constant_override("v_separation", 3)
+		c.add_child(g)
+		for accion in x[2]:
+			_texto(g, x[2][accion][1], 15)
+			var b := _boton(g, "", func():
+				partida.mando.espera = [partida.mando.get(x[1]), accion]
+				ver_botones())
+			b.custom_minimum_size = Vector2(140, 0)
+			b.add_theme_font_size_override("font_size", 14)
+			for s in ["normal", "hover", "pressed"]:
+				var e := get_theme_stylebox(s, "Button").duplicate() as StyleBoxFlat
+				e.content_margin_top = 1
+				e.content_margin_bottom = 1
+				b.add_theme_stylebox_override(s, e)
+			_de_botones.append([b, x[1], accion])
+		if x[1] == "manejar":
+			_hueco(c, 4)
+			_boton(c, "Volver a los de fábrica", func(): partida.mando.fabrica())
 
-func _ver_teclas(joystick: bool) -> void:
-	_marcar(_cuales, int(joystick))
+func ver_botones() -> void:
+	var j := partida.mando
+	for x in _de_botones:
+		var suya: bool = j.espera and is_same(j.espera[0], j.get(x[1])) and j.espera[1] == x[2]
+		x[0].text = "Tocá un botón…" if suya else j.nombre(j.get(x[1])[x[2]])
+		x[0].add_theme_color_override("font_color", ACENTO if suya else Color.WHITE)
+
+func cambiando() -> bool:
+	return visible and _cambios.is_visible_in_tree()
+
+func _ver_teclas(cual: int) -> void:
+	_marcar(_cuales, cual)
+	partida.mando.espera = []
+	_grilla.visible = cual < 2
+	_cambios.visible = cual == 2
+	if cual == 2:
+		ver_botones()
+		return
 	for c in _grilla.get_children():
 		c.free()
-	for t in (partida.mando.lista() if joystick else TECLAS):
+	for t in (partida.mando.lista() if cual == 1 else TECLAS):
 		_texto(_grilla, t[0], 18, ACENTO)
 		_texto(_grilla, t[1], 18)
 
@@ -490,7 +535,7 @@ func pestana() -> Control:
 func abrir(seccion: String) -> void:
 	_seccion = seccion
 	if seccion == "controles":
-		_ver_teclas(partida.mando.activo)
+		_ver_teclas(int(partida.mando.activo))
 	for s in _paginas:
 		_paginas[s].visible = s == seccion
 	for s in _pestanas:

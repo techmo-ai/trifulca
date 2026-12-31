@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 17
+const PROTOCOLO := 18
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -38,6 +38,7 @@ var _recargas := 0
 var _autos := 0
 var _soltadas := 0
 var _ganchos := 0
+var _rendidas := 0
 const PASADO := 0.4 # cuánto retrocede el servidor, como máximo, para juzgar un tiro
 var _pasado: Array[Dictionary] = [] # posiciones recientes: {t, pos}
 var _pidio := 0.0 # segundos desde que apretó E
@@ -204,7 +205,7 @@ func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 		_rechazar(id, "El equipo de la campaña ya tiene 3 personas." if partida.campana.activa else "La partida está llena.")
 		return
 	_lugar_de[id] = lugar
-	_datos[id] = {"cola": [], "credito": 4.0, "seq": 0, "saltos": 0, "rodadas": 0, "recargas": 0, "autos": 0, "soltadas": 0, "ganchos": 0}
+	_datos[id] = {"cola": [], "credito": 4.0, "seq": 0, "saltos": 0, "rodadas": 0, "recargas": 0, "autos": 0, "soltadas": 0, "ganchos": 0, "rendidas": 0}
 	var p := partida.peleadores[lugar]
 	if p.auto:
 		p.auto.bajar(p)
@@ -291,6 +292,7 @@ func bienvenida(lugar: int, numero: int) -> void:
 	_autos = 0
 	_soltadas = 0
 	_ganchos = 0
+	_rendidas = 0
 	_impuestos = -1
 	partida.pausar_bots(true)
 	for i in partida.peleadores.size():
@@ -405,7 +407,7 @@ func acomodar(cupos: int) -> String:
 				viejo.externo = false
 				viejo.soltar_ordenes()
 				partida.vestir(i)
-				for q in ["seq", "saltos", "rodadas", "recargas", "autos", "soltadas", "ganchos"]:
+				for q in ["seq", "saltos", "rodadas", "recargas", "autos", "soltadas", "ganchos", "rendidas"]:
 					_datos[id][q] = 0
 				_datos[id].cola.clear()
 				_datos[id].erase("previa")
@@ -512,7 +514,7 @@ func dolor(desde: Vector3) -> void:
 @rpc("any_peer", "unreliable_ordered")
 func orden(seq: int, n: PackedFloat32Array, botones: int, contadores: PackedByteArray, vista: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if modo != Modo.SERVIDOR or not _datos.has(id) or n.size() != 7 or contadores.size() != 6 or not is_finite(vista):
+	if modo != Modo.SERVIDOR or not _datos.has(id) or n.size() != 7 or contadores.size() != 7 or not is_finite(vista):
 		return
 	for v in n:
 		if not is_finite(v) or absf(v) > 10000.0:
@@ -554,12 +556,14 @@ func _aplicar(p: Peleador, d: Dictionary, o: Dictionary) -> void:
 	p.pide_auto = c[3] != d.autos
 	p.pide_soltar = c[4] != d.soltadas
 	p.pide_gancho = c[5] != d.ganchos
+	p.pide_morir = c[6] != d.rendidas
 	d.saltos = c[0]
 	d.rodadas = c[1]
 	d.recargas = c[2]
 	d.autos = c[3]
 	d.soltadas = c[4]
 	d.ganchos = c[5]
+	d.rendidas = c[6]
 	d.seq = o.seq
 	d.vista = o.vista
 
@@ -602,10 +606,11 @@ func _mandar_orden() -> void:
 	_autos = (_autos + int(p.pide_auto)) % 256
 	_soltadas = (_soltadas + int(p.pide_soltar)) % 256
 	_ganchos = (_ganchos + int(p.pide_gancho)) % 256
+	_rendidas = (_rendidas + int(p.pide_morir)) % 256
 	p.pide_auto = false # subir y bajar lo decide el servidor
 	var m := p.punto_mira
 	var botones := int(p.correr) | int(p.atacar) << 1 | int(p.apuntar) << 2 | int(p.freno) << 3 | p.slot << 4 | int(p.agachar) << 7
-	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos, _soltadas, _ganchos]), _reloj - RETRASO)
+	orden.rpc_id(1, _seq, PackedFloat32Array([p.mover.x, p.mover.y, p.giro, p.inclinacion, m.x, m.y, m.z]), botones, PackedByteArray([_saltos, _rodadas, _recargas, _autos, _soltadas, _ganchos, _rendidas]), _reloj - RETRASO)
 
 # --- Fotos del estado: servidor -> clientes, 30 por segundo ---
 
@@ -850,6 +855,8 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 		return
 	var ajuste := error if error.length() > TIRON else error * 0.25
 	p.global_position += ajuste
+	if p.estado == Peleador.E.TREPAR: # si no, el paso siguiente deshace la corrección y se queda tironeando
+		p.correr_trepada(ajuste)
 	for s in _historia:
 		_historia[s] += ajuste
 	for s in _arriba:
