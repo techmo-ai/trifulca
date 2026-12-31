@@ -954,6 +954,8 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 		if m.arriba.has(visto) and m.arriba[visto][0] == partida.autos[k]:
 			antes = partida.autos[k].global_transform * m.arriba[visto][1]
 	var error: Vector3 = pos - antes
+	if partida.mapa.costado: # ahí no hay profundidad: corregirla lo hacía saltar de un lado al otro
+		error.z = 0.0
 	if i == _yo:
 		ultimo_error = error.length()
 	if error.length() < 0.02:

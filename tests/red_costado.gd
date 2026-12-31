@@ -54,6 +54,9 @@ func _servidor() -> void:
 		p.soltar_ordenes()
 		if p != ana and p != ana2 and p.activo:
 			p.aparecer(Vector3(-19, 0.3, 0))
+	m.objetos.lista = m.objetos.lista.filter(func(o): return not o.tipo in Objetos.CAJAS) # una caja del cielo en el medio les corta el paso
+	m.objetos.cambio()
+	m.objetos._t_caja = 9999.0
 	ana.aparecer(Vector3(6, 3.4, 0))
 	ana2.aparecer(Vector3(9, 3.4, 0))
 	revisar(await hasta(func(): return ana.global_position.x > 9.0 and ana2.global_position.x < 7.0, 8.0), "cada una se mueve por su lado (%.1f y %.1f)" % [ana.global_position.x, ana2.global_position.x])
