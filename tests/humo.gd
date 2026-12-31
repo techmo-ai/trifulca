@@ -885,11 +885,11 @@ func _joystick(m, yo, otro) -> void:
 	m.jugador.set_process(true)
 	j.poner_modo(Mando.Modo.TECLADO)
 	m.hud.cerrar_panel()
-	await boton(JOY_BUTTON_START)
+	await boton(JOY_BUTTON_DPAD_UP)
 	revisar(not m.hud.panel_abierto() and not j.activo, "en modo teclado el joystick no hace nada")
 	j.poner_modo(Mando.Modo.AUTO)
-	await boton(JOY_BUTTON_START)
-	revisar(m.hud.panel_abierto() and j.activo, "en automático alcanza con tocarlo, y Start abre el menú")
+	await boton(JOY_BUTTON_DPAD_UP)
+	revisar(m.hud.panel_abierto() and j.activo, "en automático alcanza con tocarlo, y la flecha de arriba abre el menú")
 	menu.abrir("partida")
 	await cuadros(3)
 	var vistas := 0
@@ -994,7 +994,9 @@ func _joystick(m, yo, otro) -> void:
 	revisar(campo.text == "1" and m.hud.panel_abierto() and j._teclado == null, "X borra y B cierra solo el teclado")
 	campo.text = decia
 	await boton(JOY_BUTTON_START)
-	revisar(not m.hud.panel_abierto(), "y Start vuelve a jugar")
+	revisar(m.hud.panel_abierto(), "Start no hace nada")
+	await boton(JOY_BUTTON_B)
+	revisar(not m.hud.panel_abierto(), "y B vuelve a jugar")
 	m.pausar_bots(true)
 	# Pelea
 	m.reiniciar()
@@ -1034,8 +1036,23 @@ func _joystick(m, yo, otro) -> void:
 	await cuadros(2)
 	revisar(yo.giro < -0.6 and yo.giro > -2.5, "la palanca derecha gira la vista (%.2f)" % yo.giro)
 	yo.elegir_slot(1)
-	await boton(JOY_BUTTON_DPAD_UP)
-	revisar(yo.slot == 2, "la cruceta elige el arma")
+	await boton(JOY_BUTTON_RIGHT_SHOULDER)
+	revisar(yo.slot == 2, "RB cambia de arma")
+	eje(JOY_AXIS_TRIGGER_LEFT, 1.0) # hay joysticks que con el gatillo mandan también Start
+	await boton(JOY_BUTTON_START)
+	await cuadros(10)
+	m.jugador.zoom = 0
+	await boton(JOY_BUTTON_DPAD_RIGHT)
+	revisar(yo.en_mira() and not m.hud.panel_abierto() and m.jugador.zoom == 1, "el gatillo izquierdo solo apunta, y la cruceta hace zoom")
+	eje(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	await cuadros(10)
+	var viejo := Mando.de_fabrica(Mando.PIE)
+	viejo.erase("menu")
+	viejo.pistola = JOY_BUTTON_DPAD_UP
+	viejo.saltar = JOY_BUTTON_X
+	viejo.recargar = JOY_BUTTON_A
+	var leido := Mando.leer(viejo, Mando.PIE)
+	revisar(leido.menu == JOY_BUTTON_DPAD_UP and leido.pistola == Mando.NADA and leido.saltar == JOY_BUTTON_X, "lo personalizado en la versión anterior se conserva")
 	# Puntería: con ayuda, moviéndose de costado, sigue al rival
 	var error := [0.0, 0.0]
 	for con in 2:

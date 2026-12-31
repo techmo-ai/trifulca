@@ -30,7 +30,20 @@ func _muelle() -> void:
 	])
 	musica("pelea")
 	objetivo("Tomen el muelle")
+	_sacar_del_agua()
 	await oleada([["MARINERO", 5, Armas.PISTOLA], ["MARINERO", 3, Armas.RIFLE], ["MARINERO", 3, Armas.BATE]], [Vector3(0, 0.9, 68), Vector3(-9, 1.3, 88), Vector3(9, 1.3, 88), Vector3(-14, 1.3, 97), Vector3(14, 1.3, 98), Vector3(0, 1.3, 114)], 7)
+
+# El marinero que se cae nadando abajo del muelle no se puede alcanzar, y la parte no terminaba nunca.
+func _sacar_del_agua() -> void:
+	var t := {}
+	while c.etapa == 0:
+		for p in c.enemigos():
+			t[p] = t.get(p, 0.0) + 0.5 if p.vivo() and p.nadando else 0.0
+			if t[p] > 3.0:
+				t[p] = 0.0
+				p.global_position = Vector3(-2.0 if p.global_position.x < 0 else 2.0, 0.9, 67)
+				p.velocity = Vector3.ZERO
+		await esperar(0.5)
 
 func _mar() -> void:
 	musica("mar")
