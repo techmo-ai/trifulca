@@ -40,6 +40,12 @@ func _servidor() -> void:
 	var ana: Peleador = m.peleadores[m.red._lugar_de.values()[0]]
 	var yo := m.local
 	m.jugador.set_physics_process(false)
+	for b in m.find_children("*", "", false, false): # en un servidor dedicado todos los lugares libres son de bots
+		if b is Bot:
+			b.process_mode = Node.PROCESS_MODE_DISABLED
+	for p in m.peleadores:
+		if p != ana:
+			p.soltar_ordenes()
 	for p in m.peleadores:
 		if p != ana and p != yo:
 			p.aparecer(Vector3(96, 0.2, 96))
