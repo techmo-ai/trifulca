@@ -26,7 +26,7 @@ func armar() -> void:
 	plano(-2.6, 2.6, 3.0, VERDE.darkened(0.2))
 	bloque(Vector3(0, 0, -1.7), Vector3(5.0, 2.7, 0.3), VERDE)
 	bloque(Vector3(0, 0, -0.9), Vector3(4.2, 1.0, 0.8), CREMA.darkened(0.3))
-	cartel("KIOSCO", Vector3(0, 2.2, -1.5), 0.0, CREMA, 110)
+	cartel("KIOSCO", Vector3(0, 1.75, -1.5), 0.0, CREMA, 95)
 	lampara(Vector3(0, 2.4, 0.4), Color(1, 0.85, 0.6), 10, 1.8)
 	for s in [-1.0, 1.0]:
 		plano(minf(1.9 * s, 5.2 * s), maxf(1.9 * s, 5.2 * s), 6.2, METAL)

@@ -24,13 +24,13 @@ func armar() -> void:
 		adorno(Vector3(x, 5.2, -1.95), Vector3(3.6, 3.0, 0.08), COBRE)
 		adorno(Vector3(x, 5.2, -1.9), Vector3(2.9, 2.3, 0.08), COBRE.lightened(0.18))
 		adorno(Vector3(x, 9.4, -1.9), Vector3(5.0, 0.35, 0.3), METAL)
-	bloque(Vector3(0, -3, 0), Vector3(1.6, 3.5, 2), METAL)
-	plano(-2.8, 2.8, 0.8, METAL)
+	bloque(Vector3(0, -3, 0), Vector3(3.0, 3.5, 2), METAL)
+	plano(-4.6, 4.6, 0.8, METAL)
 	for s in [-1.0, 1.0]:
-		plano(minf(16.4 * s, 5.4 * s), maxf(16.4 * s, 5.4 * s), 3.2, METAL)
+		plano(minf(16.4 * s, 4.9 * s), maxf(16.4 * s, 4.9 * s), 3.2, METAL)
 		for x in [9.0, 15.8]:
 			bloque(Vector3(x * s, 0, -1.7), Vector3(0.3, 2.9, 0.3), METAL.darkened(0.3))
-		colgado(Vector3(5.7 * s, -0.5, 0), Vector3(1.9, 1.2, 1.9), 2.9) # escalones sobre la olla
+		colgado(Vector3(6.3 * s, -0.5, 0), Vector3(1.9, 1.2, 1.9), 2.9) # escalones sobre la olla
 		bloque(Vector3(9.0 * s, 10.4, 0), Vector3(5, 0.5, 0.6), METAL.darkened(0.2))
 		colgado(Vector3(8.4 * s, 5.9, 0), Vector3(1.9, 1.5, 1.9), 10.4) # para aplastar a los de la pasarela
 		bloque(Vector3(17.9 * s, 0, 0), Vector3(1.4, 1.2, 2.4), PARED.darkened(0.25))
@@ -41,7 +41,7 @@ func armar() -> void:
 	barriles([Vector3(-10.4, 0, 0), Vector3(10.4, 0, 0)])
 	baldes([Vector3(-3.8, 6.4, 0), Vector3(3.8, 6.4, 0)])
 	recorridos = [[Vector3(-6.4, 3.2, 0), Vector3(-1.8, 0.8, 0)], [Vector3(6.4, 3.2, 0), Vector3(1.8, 0.8, 0)]]
-	apariciones = [Vector3(-18.9, 1.5, 0), Vector3(-15.4, 0.2, 0), Vector3(15.4, 0.2, 0), Vector3(-12.6, 3.4, 0), Vector3(12.6, 3.4, 0), Vector3(-2.6, 6.6, 0), Vector3(2.6, 6.6, 0), Vector3(0, 1.0, 0)]
+	apariciones = [Vector3(-17.9, 1.4, 0), Vector3(17.9, 1.4, 0), Vector3(-15.4, 0.2, 0), Vector3(15.4, 0.2, 0), Vector3(-12.6, 3.4, 0), Vector3(12.6, 3.4, 0), Vector3(-2.6, 6.6, 0), Vector3(2.6, 6.6, 0), Vector3(0, 1.0, 0)]
 	puntos([Vector3(-15.8, 0, 0), Vector3(-11.6, 0, 0), Vector3(11.6, 0, 0), Vector3(15.8, 0, 0), Vector3(-12, 3.2, 0), Vector3(-7, 3.2, 0), Vector3(7, 3.2, 0), Vector3(12, 3.2, 0), Vector3(-1.6, 0.8, 0), Vector3(1.6, 0.8, 0), Vector3(0, 6.4, 0)])
 	for p in [Vector3(0, 0.8, 0), Vector3(-16, 3.2, 0), Vector3(16, 3.2, 0)]:
 		objetos.append([Objetos.BOTIQUIN, p])

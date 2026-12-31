@@ -324,6 +324,7 @@ func _pagina_costado(panel: Control) -> void:
 		partida.rota_costado = not partida.rota_costado
 		partida.guardar_opciones()
 		ver())
+	_rotar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_hueco(v, 4)
 	_en_casa_b = _elegir(v, "CUÁNTOS JUEGAN EN ESTA PC", ["1", "2", "3"], func(i): partida.poner_en_casa(i + 1))
 	for k in Costado.MAXIMO:

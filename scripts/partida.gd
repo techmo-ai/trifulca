@@ -399,8 +399,8 @@ func poner_mapa(i: int) -> void:
 	jugador.camara.far = mapa.lejos
 	campana.cambio_mapa(numero_mapa)
 	lado.prender(mapa.costado)
-	if not mapa.costado:
-		jugador.camara.near = 0.07
+	if not hud.panel_abierto() and not prueba.activa:
+		poner_mouse()
 	for k in range(lugares(), peleadores.size()): # los que sobran al volver a la partida común
 		if peleadores[k].activo:
 			peleadores[k].poner_activo(false)
@@ -409,7 +409,7 @@ func poner_mapa(i: int) -> void:
 	efectos.sangre.limpiar()
 	var sueltas: Array[RID] = []
 	for p in rompibles.piezas:
-		if p.dato("mueve") or p.tipo in [Pieza.T.CABLE, Pieza.T.TANQUE]:
+		if p.dato("mueve") or p.tipo in [Pieza.T.CABLE, Pieza.T.TANQUE] or (mapa.costado and p.tam.y > 1.0): # de costado no hay por dónde rodear un vidrio: lo rompen
 			sueltas.append(p.get_rid())
 	for b: StaticBody3D in mapa.portones.values(): # se van a abrir: que no corten los caminos
 		sueltas.append(b.get_rid())
@@ -748,6 +748,9 @@ func jugar() -> void:
 	hud.cerrar_panel()
 	if not red.es_cliente():
 		pausar_bots(false)
+	poner_mouse()
+
+func poner_mouse() -> void:
 	if mapa.costado: # el cursor es la mira
 		Input.mouse_mode = Input.MOUSE_MODE_CONFINED if lado.usa_mouse() else Input.MOUSE_MODE_HIDDEN
 	else:

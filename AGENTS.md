@@ -5,7 +5,7 @@
 2. Cada tarea va en su propia rama: `nombre/tarea`, por ejemplo `ana/moto`. Nunca se sube directo a `main`.
 3. Cambios chicos: una tarea por pull request.
 4. El pull request dice, en español simple: qué cambió, por qué, cómo probarlo y quién lo pidió.
-5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd`, `godot --headless --fixed-fps 60 --path . -s tests/mapas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/campana.gd`, `godot --headless --fixed-fps 60 --path . -s tests/poderes.gd`, `godot --headless --fixed-fps 60 --path . -s tests/granja.gd`, `godot --headless --fixed-fps 60 --path . -s tests/cajas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/colgadas.gd`, `godot --headless --path . -s tests/red.gd` y `godot --headless --path . -s tests/red_campana.gd`, `godot --headless --path . -s tests/red_poderes.gd`, `godot --headless --path . -s tests/red_granja.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
+5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd`, `godot --headless --fixed-fps 60 --path . -s tests/mapas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/campana.gd`, `godot --headless --fixed-fps 60 --path . -s tests/poderes.gd`, `godot --headless --fixed-fps 60 --path . -s tests/granja.gd`, `godot --headless --fixed-fps 60 --path . -s tests/cajas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/colgadas.gd`, `godot --headless --path . -s tests/red.gd` y `godot --headless --path . -s tests/red_campana.gd`, `godot --headless --path . -s tests/red_poderes.gd`, `godot --headless --path . -s tests/red_granja.gd`, `godot --headless --fixed-fps 60 --path . -s tests/costado.gd` y `godot --headless --path . -s tests/red_costado.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
 6. Otra persona lo prueba y lo aprueba antes de unirlo.
 7. Al unirlo a `main`, GitHub prueba el juego y publica solo el ejecutable en Releases, "Última versión".
 8. Con una rama abierta más de un día, traer `main` a la rama para no quedar desactualizado.
@@ -38,6 +38,7 @@
 | `animal.gd`, `elevador.gd` | Vacas y chanchos (vehículos que pasean solos) y la plataforma que sube y baja |
 | `peleador.gd` | Movimiento, vida, slots, caídas, estados de pelea y causas de muerte (`M`) |
 | `jugador.gd` | Teclado, mouse y cámara |
+| `costado.gd`, `mapas/de_costado.gd` | Modo de costado: varios jugadores por PC (`Partida.extras`), sus teclas, la cámara compartida y las fichas. Sus mapas van al final de `Mapa.LISTA`, desde `DE_COSTADO`, con todo en z = 0 |
 | `bot.gd` | Bots y niveles de dificultad |
 | `barco.gd`, `moto_agua.gd`, `agua.gdshader` | Lo que navega (`flota` en `auto.gd`) y el dibujo del agua (`Mapa.agua`) |
 | `chofer.gd` | Cómo usan los vehículos los bots |

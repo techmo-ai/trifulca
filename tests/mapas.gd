@@ -14,6 +14,7 @@ func _initialize() -> void:
 	await physics_frame
 	m.hud.cerrar_panel()
 	m.jugador.set_physics_process(false)
+	m.lado.set_physics_process(false)
 	seed(5)
 	var cuales := range(Mapa.LISTA.size()) + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size())
 	for a in OS.get_cmdline_user_args():

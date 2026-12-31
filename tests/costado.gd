@@ -20,6 +20,13 @@ func tecla(k: Key, abajo: bool) -> void:
 	Input.parse_input_event(e)
 	await pasos(2)
 
+func eje(cual: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = cual
+	e.axis_value = v
+	Input.parse_input_event(e)
+	await pasos(2)
+
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -87,7 +94,7 @@ func _teclado() -> void:
 	await tecla(KEY_ENTER, false)
 	revisar(g[2].vida < 100, "el 2 le pega al 3 con Enter (vida %d)" % g[2].vida)
 	# El 1 le tira a uno que está más arriba, sin afinar
-	await _solos(g, [Vector3(9, 0.2, 0), Vector3(-19, 0.2, 0), Vector3(14, 0.2, 0)])
+	await _solos(g, [Vector3(1, 0.2, 0), Vector3(-19, 0.2, 0), Vector3(5.6, 0.2, 0)])
 	g[0].elegir_slot(2)
 	g[0].llenar_balas()
 	await tecla(KEY_D, true)
@@ -98,9 +105,31 @@ func _teclado() -> void:
 	revisar(g[2].vida < 100, "el 1 le tira al 3 con F (vida %d)" % g[2].vida)
 	await tecla(KEY_G, true)
 	await tecla(KEY_W, true)
-	revisar(g[0].inclinacion > 0.6 and g[0].global_position.y < 0.3, "con G y W apunta para arriba y no salta")
+	revisar(g[0].inclinacion > 0.6 and g[0].global_position.y < 0.3, "con G y W apunta para arriba y no salta (%.2f, altura %.2f, %s)" % [g[0].inclinacion, g[0].global_position.y, Armas.LISTA[g[0].arma].nombre])
 	await tecla(KEY_W, false)
 	await tecla(KEY_G, false)
+	# El 3, con joystick
+	m.controles[2] = Costado.C.JOY1
+	await _solos(g, [Vector3(1, 0.2, 0), Vector3(-19, 0.2, 0), Vector3(11.6, 3.4, 0)])
+	await eje(JOY_AXIS_LEFT_X, -1.0)
+	await pasos(20)
+	revisar(g[2].global_position.x < 10.4 and g[2].correr and g[0].global_position.x > 0.9, "la palanca mueve al 3, y a fondo corre")
+	await eje(JOY_AXIS_LEFT_X, 0.0)
+	var b := InputEventJoypadButton.new()
+	b.button_index = m.mando.pie.saltar
+	b.pressed = true
+	Input.parse_input_event(b)
+	await pasos(8)
+	revisar(g[2].global_position.y > 3.5, "el botón lo hace saltar")
+	b = b.duplicate()
+	b.pressed = false
+	Input.parse_input_event(b)
+	await eje(JOY_AXIS_RIGHT_X, 0.7)
+	await eje(JOY_AXIS_RIGHT_Y, -0.7)
+	revisar(g[2].giro < 0.0 and absf(g[2].inclinacion - 0.78) < 0.1, "la otra palanca apunta")
+	await eje(JOY_AXIS_RIGHT_X, 0.0)
+	await eje(JOY_AXIS_RIGHT_Y, 0.0)
+	m.controles[2] = Costado.C.LETRAS
 	# De un piso al otro, de un salto
 	await _solos(g, [Vector3(3.7, 0.2, 0), Vector3(-19, 0.2, 0), Vector3(-15, 0.2, 0)])
 	await tecla(KEY_W, true)
@@ -122,7 +151,7 @@ func _teclado() -> void:
 		await process_frame
 	var cam := m.jugador.camara
 	var pantalla := Rect2(Vector2.ZERO, root.get_visible_rect().size)
-	revisar(g.all(func(p): return not cam.is_position_behind(p.pecho()) and pantalla.has_point(cam.unproject_position(p.pecho()))), "la cámara encuadra a los tres aunque estén en las puntas")
+	revisar(g.all(func(p): return not cam.is_position_behind(p.pecho()) and pantalla.has_point(cam.unproject_position(p.pecho()))), "la cámara encuadra a los tres aunque estén en las puntas %s %s %s" % [g.map(func(p): return cam.unproject_position(p.pecho())), pantalla, cam.global_position])
 
 func _salidas() -> void:
 	m.poner_en_casa(1)
@@ -136,8 +165,7 @@ func _salidas() -> void:
 		var e := InputEventMouseMotion.new()
 		e.position = cam.unproject_position(p.pecho() + Vector3(5.0 * lado, 3, 0))
 		e.global_position = e.position
-		root.push_input(e)
-		Input.warp_mouse(e.position)
+		root.push_input(e, true)
 		await pasos(3)
 		var hacia := (p.punto_mira - p.pecho()).normalized()
 		revisar(hacia.x * lado > 0.6 and hacia.y > 0.3 and absf(p.punto_mira.z) < 0.01, "apunta adonde está el mouse (%.2f, %.2f)" % [hacia.x, hacia.y])

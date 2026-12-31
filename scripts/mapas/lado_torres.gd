@@ -23,9 +23,9 @@ func armar() -> void:
 	barriles([Vector3(-19.6, 6.4, 0), Vector3(19.4, 0, 0)])
 	baldes([Vector3(3.2, 6.4, 0), Vector3(-11, 0, 0)])
 	recorridos = [[Vector3(1.5, 3.2, 0), Vector3(6.2, 3.2, 0)], [Vector3(-15.4, 6.4, 0), Vector3(-10.6, 6.4, 0)]]
-	apariciones = [Vector3(-19, 0.2, 0), Vector3(-13, 3.4, 0), Vector3(-17, 6.6, 0), Vector3(1, 0.2, 0), Vector3(10, 0.2, 0), Vector3(17, 0.2, 0), Vector3(1.5, 3.4, 0), Vector3(16, 3.4, 0), Vector3(-1, 6.6, 0)]
-	puntos([Vector3(-15, 0, 0), Vector3(-10.4, 3.2, 0), Vector3(-15.8, 3.2, 0), Vector3(-18, 6.4, 0), Vector3(-9.4, 6.4, 0), Vector3(0, 6.4, 0), Vector3(5.4, 0, 0), Vector3(15, 0, 0), Vector3(-0.4, 3.2, 0), Vector3(8, 3.2, 0), Vector3(13.4, 3.2, 0)])
-	for p in [Vector3(-17.4, 0, 0), Vector3(17, 0, 0), Vector3(17.4, 3.2, 0)]:
+	apariciones = [Vector3(-19, 0.2, 0), Vector3(-13, 3.4, 0), Vector3(-17, 6.6, 0), Vector3(1, 0.2, 0), Vector3(11.5, 0.2, 0), Vector3(14.4, 0.2, 0), Vector3(1.5, 3.4, 0), Vector3(16, 3.4, 0), Vector3(-1, 6.6, 0)]
+	puntos([Vector3(-15, 0, 0), Vector3(-10.4, 3.2, 0), Vector3(-15.8, 3.2, 0), Vector3(-18, 6.4, 0), Vector3(-9.4, 6.4, 0), Vector3(0, 6.4, 0), Vector3(5.4, 0, 0), Vector3(13.6, 0, 0), Vector3(-0.4, 3.2, 0), Vector3(8, 3.2, 0), Vector3(13.4, 3.2, 0)])
+	for p in [Vector3(-17.4, 0, 0), Vector3(16.0, 0, 0), Vector3(17.4, 3.2, 0)]:
 		objetos.append([Objetos.BOTIQUIN, p])
 	objetos.append([Objetos.CHALECO, Vector3(-14, 3.2, 0)])
 
@@ -65,7 +65,7 @@ func _petisa() -> void:
 
 func _cartel() -> void:
 	plano(-8, 5.6, 6.4, ROJO.darkened(0.25), 0.25)
-	fondo(-3.6, 5.6, 6.6, 10.4, ROJO, -2.3)
+	fondo(-5.8, 7.8, 6.6, 10.4, ROJO, -2.3)
 	cartel("MATES DON PEPE", Vector3(1, 8.6, -2.0), 0.0, Color(1, 0.93, 0.7), 150)
 	for x in [-0.6, 5.0]:
 		bloque(Vector3(x, 3.2, -1.7), Vector3(0.3, 3.0, 0.3), LOSA.darkened(0.3))

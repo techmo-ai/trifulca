@@ -63,6 +63,7 @@ func _controles() -> void:
 	revisar(yo.estado in [Peleador.E.RODAR, Peleador.E.TACKLE] and not yo.correr, "Shift rueda")
 	await tecla(KEY_SHIFT, false)
 	m.jugador.set_physics_process(false)
+	m.lado.set_physics_process(false)
 	yo.soltar_ordenes()
 	await pasos(60)
 

@@ -897,10 +897,11 @@ func _joystick(m, yo, otro) -> void:
 	menu.abrir("partida")
 	await cuadros(3)
 	var vistas := 0
-	for i in 6:
+	var todas := Menu.SECCIONES.size()
+	for i in todas:
 		await boton(JOY_BUTTON_RIGHT_SHOULDER)
-		vistas += int(menu._paginas[Menu.SECCIONES.keys()[(i + 2) % 6]].visible)
-	revisar(vistas == 6, "RB recorre las seis secciones (%d)" % vistas)
+		vistas += int(menu._paginas[Menu.SECCIONES.keys()[(i + 2) % todas]].visible)
+	revisar(vistas == todas, "RB recorre todas las secciones (%d)" % vistas)
 	# Se llega con la cruceta a todos los botones de cada sección
 	var faltan := []
 	for s in Menu.SECCIONES:

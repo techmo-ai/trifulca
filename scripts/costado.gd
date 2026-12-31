@@ -28,6 +28,7 @@ var _toco := [{}, {}, {}] # última vez que cada uno apretó cada dirección
 var _antes := [{}, {}, {}] # botones del joystick que ya estaban apretados
 var _t_morir := 0.0
 var _recien := true
+var _cursor := Vector2.ZERO
 
 func _ready() -> void:
 	process_physics_priority = -10 # las órdenes se leen antes de mover a los personajes
@@ -56,7 +57,7 @@ func control(k: int) -> int:
 func disparador(k: int) -> int:
 	var j := Input.get_connected_joypads()
 	var n := control(k) - C.JOY1
-	return j[n] if n >= 0 and n < j.size() else -1
+	return j[n] if n >= 0 and n < j.size() else (0 if n == 0 else -1)
 
 func usa_mouse() -> bool:
 	for k in partida.mios().size():
@@ -65,6 +66,8 @@ func usa_mouse() -> bool:
 	return false
 
 func _input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		_cursor = e.position
 	if not vale():
 		return
 	var tecla := e as InputEventKey
@@ -214,7 +217,7 @@ func _al_mas_cercano(p: Peleador, lado: float) -> Vector2:
 # El punto del plano de la pelea que está debajo del cursor.
 func _raton() -> Vector2:
 	var cam := partida.jugador.camara
-	var m := get_viewport().get_mouse_position()
+	var m := _cursor
 	var desde := cam.project_ray_origin(m)
 	var hacia := cam.project_ray_normal(m)
 	var r := desde + hacia * (-desde.z / minf(hacia.z, -0.01))
@@ -233,7 +236,7 @@ func encuadrar(cam: Camera3D, delta: float, sacudon: float) -> void:
 			caja = caja.expand(_punto(p))
 	var pantalla := get_viewport().get_visible_rect().size
 	var forma := pantalla.x / maxf(1.0, pantalla.y)
-	var alto := clampf(maxf(caja.size.y + 6.5, (caja.size.x + 9.0) / forma), 9.5, 27.0)
+	var alto := clampf(maxf(caja.size.y + 6.5, (caja.size.x + 9.0) / forma), 11.5, 27.0 * maxf(1.0, 1.7 / forma))
 	var c := caja.get_center()
 	var z := partida.mapa.zona
 	var medio_ancho := alto * forma * 0.5
