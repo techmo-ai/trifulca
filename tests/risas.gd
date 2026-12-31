@@ -42,6 +42,8 @@ func _initialize() -> void:
 			raro += int(not otro._cuerpo.transform.is_finite() or otro._cuerpo.scale.y <= 0.0)
 		revisar(bien and raro == 0 and otro.global_position.distance_to(donde) < 9.0, "muerte graciosa %d: se dibuja bien y el cuerpo no se va lejos" % c)
 		revisar(Risas.frase(c) != "" and Risas.sonido(c) in Sonidos.LISTA, "tiene frase y sonido")
+	for s in ["desinfle", "silbido", "campanita", "resorte", "trompo", "apagar"]:
+		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s" % s)
 	otro.aparecer(m.mapa.apariciones[0])
 	await pasos(12)
 	revisar(otro.vivo() and otro._cuerpo.scale.is_equal_approx(Vector3.ONE) and otro._cuerpo.position.length() < 0.01, "al volver queda entero y en su lugar")

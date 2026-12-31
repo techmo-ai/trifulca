@@ -268,10 +268,10 @@ func _caja(o: Dictionary) -> StaticBody3D:
 	b.add_child(f)
 	var color: Color = CALIDAD[o.tipo - 110].color
 	if not _malla_caja.has(o.tipo):
-		_malla_caja[o.tipo] = [_dibujar_caja(o.tipo - 110), _dibujar_tela(color), _dibujar_halo(o.tipo - 110)]
+		_malla_caja[o.tipo] = [_dibujar_todo(o.tipo - 110), _dibujar_tela(color)]
 	var m := MeshInstance3D.new()
 	m.mesh = _malla_caja[o.tipo][0]
-	m.material_override = Modelo.material_liso()
+	m.material_override = _material_halo()
 	m.visibility_range_end = 75.0
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(m)
@@ -282,12 +282,6 @@ func _caja(o: Dictionary) -> StaticBody3D:
 	tela.visible = o.desde.y - o.pos.y > 0.5
 	tela.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.add_child(tela)
-	var halo := MeshInstance3D.new() # resplandor de su color, que se apaga hacia arriba
-	halo.mesh = _malla_caja[o.tipo][2]
-	halo.material_override = _material_halo()
-	halo.visibility_range_end = 75.0
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	b.add_child(halo)
 	b.position = o.desde
 	b.set_meta("id", o.id)
 	b.set_meta("color", color)
@@ -328,6 +322,25 @@ static func _dibujar_caja(cual: int) -> Mesh:
 		var z := 0.575 if k < 4 else 0.605
 		Modelo.caja(n, Vector3(0.84, 0.84, 0.04), centro + b * Vector3(0, 0, z), placa, b.get_euler() * GRADOS)
 	return Rompibles._fundir(n)
+
+# La caja, el dibujo y el resplandor en una sola malla: una orden de dibujo por caja. El material no recibe luz, así
+# que la sombra de cada cara va pintada.
+static func _dibujar_todo(cual: int) -> Mesh:
+	var d := MeshDataTool.new()
+	var caja := ArrayMesh.new()
+	caja.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _dibujar_caja(cual).surface_get_arrays(0))
+	d.create_from_surface(caja, 0)
+	for i in d.get_vertex_count():
+		var n := d.get_vertex_normal(i).abs()
+		var c := d.get_vertex_color(i).darkened(0.0 if n.y > 0.7 else (0.14 if n.z > n.x else 0.28))
+		d.set_vertex_color(i, Color(c, 1.0))
+	caja.clear_surfaces()
+	d.commit_to_surface(caja)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(caja, 0, Transform3D())
+	st.append_from(_dibujar_halo(cual), 0, Transform3D()) # al final: es lo transparente
+	return st.commit()
 
 static func _dibujar_tela(color: Color) -> Mesh:
 	var n := Node3D.new()
@@ -386,6 +399,7 @@ static func _material_halo() -> StandardMaterial3D:
 		_mat_halo.vertex_color_use_as_albedo = true
 		_mat_halo.vertex_color_is_srgb = true
 		_mat_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_halo.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 		_mat_halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return _mat_halo
 
