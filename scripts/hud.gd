@@ -136,10 +136,10 @@ func _dibujar_barras() -> void:
 	var letra := ThemeDB.fallback_font
 	var y := _barras.size.y - 44.0
 	var x := 16.0
-	for b in [[_visto[1], Peleador.VIDA_MAX, Color(0.86, 0.2, 0.16) if _visto[1] < 35 else Color(0.25, 0.72, 0.3), "Vida"], [_visto[2], Peleador.CHALECO_MAX, Color(0.25, 0.5, 0.9), "Chaleco"]]:
+	for b in [[_visto[1], partida.local.vida_max if partida.local.poder else Peleador.VIDA_MAX, Color(0.86, 0.2, 0.16) if _visto[1] < 35 else Color(0.25, 0.72, 0.3), "Vida"], [_visto[2], Peleador.CHALECO_MAX, Color(0.25, 0.5, 0.9), "Chaleco"]]:
 		if b[0] <= 0:
 			continue
-		var ancho: float = 2.4 * b[1]
+		var ancho: float = minf(2.4 * b[1], 420.0)
 		_barras.draw_rect(Rect2(x - 3, y - 3, ancho + 6, 30), Color(0, 0, 0, 0.6))
 		_barras.draw_rect(Rect2(x, y, ancho * b[0] / b[1], 24), b[2])
 		_barras.draw_string(letra, Vector2(x + 8, y + 18), "%s %d" % [b[3], b[0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
@@ -169,7 +169,7 @@ func _ver_vida_y_balas() -> void:
 		_visto = ahora
 		_barras.queue_redraw()
 	var a := Armas.LISTA[p.arma]
-	_municion.visible = not partida.campana.en_cine and not a.melee and p.vivo() and not p.al_volante() and not p.en_torreta() and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
+	_municion.visible = not partida.campana.en_cine and not a.melee and p.poder == 0 and p.vivo() and not p.al_volante() and not p.en_torreta() and p.estado != Peleador.E.MONTADO and not partida.prueba.activa and not panel_abierto()
 	if not _municion.visible:
 		return
 	var n := p.balas[p.arma]
@@ -284,7 +284,7 @@ func _process(delta: float) -> void:
 	var a := Armas.LISTA[p.arma]
 	for l in [_estado, _fps, _tabla, _azules, _rojos, _bajas]: # con el menú abierto, que no se mezclen
 		l.modulate.a = 0.0 if panel_abierto() or partida.campana.en_cine else 1.0
-	_punto = (p.pilotea() or p.artilla() or p.en_torreta() or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
+	_punto = (p.pilotea() or p.artilla() or p.en_torreta() or p.poder > 0 or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
 	if not p.vivo():
 		_estado.text = "Te derribaron: un compañero te puede levantar quedándose a tu lado" if partida.campana.activa else "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.al_volante():
@@ -356,7 +356,9 @@ func _process(delta: float) -> void:
 		_estado.text = "VUELTA %s%s\n" % [Cronometro.texto(reloj.va), "   MEJOR %s" % Cronometro.texto(reloj.mejor) if reloj.mejor > 0.0 else ""] + _estado.text
 	for l in [_tabla, _azules, _rojos]:
 		l.visible = not partida.campana.activa
-	if partida.campana.tiene("gancho") and p.vivo() and p.auto == null:
+	if p.poder and p.vivo():
+		_estado.text = "%s\n%s" % [Poderes.nombre(p.poder), partida.mando.t(Poderes.DATOS[p.poder].ayuda)]
+	elif partida.campana.tiene("gancho") and p.vivo() and p.auto == null:
 		_estado.text += partida.mando.t("\nQ: gancho")
 	if partida.campana.activa:
 		return

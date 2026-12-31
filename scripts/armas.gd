@@ -6,7 +6,7 @@ class_name Armas
 # sierra: pega todo el tiempo mientras se aprieta. premio: arma especial, ver Campana.premios().
 # jefe: cuánto de su daño les entra a los jefes.
 # cadencia = segundos entre disparos; dispersion en radianes.
-enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA, LANZALLAMAS, MOTOSIERRA, MOLOTOV, BALLESTA, LASER, MINA, GRAVEDAD, CONFETI }
+enum { PUNOS, BATE, PISTOLA, SUBFUSIL, RIFLE, ESPADA, ESCOPETA, BAZOOCA, MINIGUN, LANZAGRANADAS, HACHA, LANZALLAMAS, MOTOSIERRA, MOLOTOV, BALLESTA, LASER, MINA, GRAVEDAD, CONFETI, RAYOS }
 # La del helicóptero: balas infinitas.
 const TORRETA := {"nombre": "Minigun", "sonido": "minigun", "dano": 9, "cadencia": 0.075, "alcance": 140.0, "empuje": 0.6, "dispersion": 0.013}
 const CABEZA := 2.0 # cuánto se multiplica el daño de una bala en la cabeza
@@ -31,4 +31,5 @@ const LISTA: Array[Dictionary] = [
 	{"nombre": "Minas", "slot": 3, "modelo": "mina", "sonido": "aire", "melee": false, "dano": 0, "misil": true, "granada": true, "mina": true, "premio": "mina", "mira": 0.3, "ojo": 0.5, "fov": 66.0, "cadencia": 0.7, "alcance": 14.0, "empuje": 0.0, "cargador": 1, "reserva": 5, "recarga": 0.7, "dispersion": 0.01, "dispersion_mira": 0.005, "pos": Vector3(0.2, 0.2, -0.36), "apoyo": Vector3(-0.2, 0, 0)},
 	{"nombre": "Impulsor", "slot": 3, "modelo": "gravedad", "sonido": "gravedad", "melee": false, "dano": 16, "pulso": true, "premio": "gravedad", "jefe": 0.6, "mira": 0.24, "ojo": 0.45, "fov": 62.0, "cadencia": 1.0, "alcance": 13.0, "empuje": 0.0, "cargador": 6, "reserva": 18, "recarga": 1.8, "dispersion": 0.0, "pos": Vector3(0.14, 0.26, -0.3), "apoyo": Vector3(0, 0.0, -0.34)},
 	{"nombre": "Cañón de confeti", "slot": 3, "modelo": "confeti", "sonido": "confeti", "melee": false, "dano": 9, "perdigones": 10, "confeti": true, "premio": "confeti", "jefe": 0.7, "mira": 0.27, "ojo": 0.45, "fov": 62.0, "cadencia": 0.95, "alcance": 24.0, "empuje": 1.6, "cargador": 4, "reserva": 16, "recarga": 1.7, "dispersion": 0.085, "dispersion_mira": 0.06, "pos": Vector3(0.14, 0.26, -0.3), "apoyo": Vector3(0, -0.02, -0.36)},
+	{"nombre": "Rayos", "slot": 2, "sonido": "laser", "melee": false, "dano": 15, "jefe": 0.8, "mira": 0.2, "ojo": 0.5, "fov": 55.0, "cadencia": 0.17, "alcance": 110.0, "empuje": 1.0, "cargador": 99, "reserva": 99, "recarga": 0.5, "dispersion": 0.008, "pos": Vector3(0.12, 0.3, -0.28), "apoyo": Vector3.ZERO}, # las manos del Colibrí: ver poderes.gd
 ]

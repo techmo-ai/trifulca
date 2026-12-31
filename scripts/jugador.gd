@@ -170,7 +170,7 @@ func _process(delta: float) -> void:
 	if p.partida.mando.activo and not p.partida.hud.panel_abierto() and not p.partida.campana.en_cine and p.partida.mando.mirar(p, delta):
 		_al_frente = 0.0
 	var melee: bool = Armas.LISTA[p.arma].melee
-	if melee and p.vivo() and p.auto == null:
+	if melee and not p.poder and p.vivo() and p.auto == null:
 		var o := p.rival_cercano(3.4, 0.25)
 		if o:
 			_marca.show()
@@ -216,11 +216,17 @@ func _process(delta: float) -> void:
 		hombro = 0.0
 	else:
 		_alto = lerpf(_alto, 1.05 if p.agachado else 1.65, minf(1.0, 12.0 * delta))
-		centro = p.global_position + Vector3.UP * _alto
+		centro = p.global_position + Vector3.UP * _alto * p.escala
 		if melee: # más lejos y más alta: así se mide mejor la distancia
 			meta = 4.7
 			hombro = 0.95
 			centro += Vector3.UP * 0.6
+		if p.poder: # se mueve rápido y ocupa más: se ve de más lejos
+			meta = 5.0 * p.escala + (1.5 if p.volando or p.estado == Peleador.E.COLUMPIO else 0.0)
+			hombro = 0.8 * p.escala
+			if p.volando or p.estado == Peleador.E.COLUMPIO: # que el cuerpo no tape la mira
+				hombro = 1.3
+				centro += Vector3.UP * 0.8
 		if p.estado == Peleador.E.MUERTO:
 			meta = 5.5
 		elif p.partida.campana.estado.jefes: # contra un jefe se ve más lejos
@@ -271,7 +277,7 @@ func _mirar_manejando(delta: float) -> void:
 
 # Pasa la cámara al ojo del personaje y le pone el arma adelante, con la mira en el centro.
 func _apuntar(delta: float) -> void:
-	_mira = move_toward(_mira, float(p.en_mira()), delta / 0.12)
+	_mira = move_toward(_mira, float(p.en_mira()), delta / 0.12) if p.poder == 0 else 0.0
 	p.primera = _mira > 0.45
 	var a := Armas.LISTA[p.arma]
 	_vista.visible = p.primera and not a.melee

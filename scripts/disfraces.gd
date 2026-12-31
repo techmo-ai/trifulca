@@ -1,12 +1,15 @@
 class_name Disfraces
 # Cuerpos de los enemigos y jefes de la campaña. Usan el mismo esqueleto que los demás personajes.
-const TIPOS := ["MIMO", "FORZUDO", "MATARIFE", "PIRO", "MAGO", "CARNICERO", "FOSFORO", "FOSFORA", "FORAJIDO", "GUARDIA", "SOLDADO", "ROBOT", "GENERAL", "COLOSO", "ENFERMO", "CORREDOR", "INFLADO", "PACIENTE", "DOCTORA", "MARINERO", "ALMIRANTE", "RAPTOR", "REX", "CARCAJADA", "COPIA", "VISITANTE", "ZIRA", "SALTON", "CUSTODIO", "TITAN", "RISOTADA"]
+const TIPOS := ["BOLEADOR", "COLIBRI", "MAMUT", "MIMO", "FORZUDO", "MATARIFE", "PIRO", "MAGO", "CARNICERO", "FOSFORO", "FOSFORA", "FORAJIDO", "GUARDIA", "SOLDADO", "ROBOT", "GENERAL", "COLOSO", "ENFERMO", "CORREDOR", "INFLADO", "PACIENTE", "DOCTORA", "MARINERO", "ALMIRANTE", "RAPTOR", "REX", "CARCAJADA", "COPIA", "VISITANTE", "ZIRA", "SALTON", "CUSTODIO", "TITAN", "RISOTADA"]
 const PIEL := Color(0.87, 0.63, 0.47)
 const NEGRO := Color(0.12, 0.11, 0.14)
 const BLANCO := Color(0.95, 0.94, 0.92)
 
 static func vestir(c: Cuerpo, e: String) -> void:
 	match e:
+		"BOLEADOR": _boleador(c)
+		"COLIBRI": _colibri(c)
+		"MAMUT": _mamut(c)
 		"MIMO": _mimo(c)
 		"FORZUDO": _forzudo(c)
 		"MATARIFE": _matarife(c)
@@ -46,6 +49,94 @@ static func _rayas(c: Cuerpo, a: Color, b: Color) -> void:
 	for k in 4:
 		var r: float = [0.187, 0.222, 0.292, 0.318][k]
 		c._t("torso", [[0.05 + k * 0.12, r, r * 0.68 + 0.01], [0.1 + k * 0.12, r + 0.014, r * 0.68 + 0.02]], b if k % 2 == 0 else a.lerp(b, 0.85))
+
+# --- Los de los poderes de la Ciudad ---
+
+# Gaucho acróbata: poncho rayado, sombrero ancho, y sogas y boleadoras en la cintura.
+static func _boleador(c: Cuerpo) -> void:
+	var tela := Color(0.93, 0.88, 0.76)
+	var poncho := Color(0.16, 0.3, 0.5)
+	var raya := Color(0.93, 0.55, 0.16)
+	var soga := Color(0.85, 0.7, 0.42)
+	var cuero := Color(0.32, 0.18, 0.11)
+	c._miembros(0.15, 0.1, 0.1, 0.09, tela, cuero, tela, tela, PIEL.darkened(0.1), 0.26, 0.09)
+	for l in ["i", "d"]: # bombachas
+		c._t("rodilla_" + l, [[-0.16, 0.09, 0.09], [-0.08, 0.16, 0.16], [0.05, 0.15, 0.15]], tela)
+	c._t("cadera", [[-0.1, 0.2, 0.16], [0.08, 0.19, 0.15]], tela)
+	c._tronco(tela)
+	c._t("torso", [[0.02, 0.36, 0.25], [0.12, 0.35, 0.24], [0.5, 0.31, 0.19], [0.58, 0.12, 0.12]], poncho, 8)
+	for k in 3:
+		c._t("torso", [[0.05 + 0.14 * k, 0.362 - 0.012 * k, 0.252 - 0.015 * k], [0.1 + 0.14 * k, 0.36 - 0.012 * k, 0.25 - 0.015 * k]], raya if k != 1 else tela, 8)
+	for k in 3: # el lazo enrollado
+		c._t("cadera", [[0.0 + 0.045 * k, 0.235, 0.2], [0.035 + 0.045 * k, 0.235, 0.2]], soga.darkened(0.12 * (k % 2)), 9)
+	for l in [-1.0, 1.0]: # boleadoras
+		c._c("cadera", Vector3(0.025, 0.22, 0.025), Vector3(0.24 * l, -0.1, 0.02), soga)
+		c._t("cadera", [[-0.06, 0.03, 0.03], [0.0, 0.065, 0.065], [0.06, 0.03, 0.03]], cuero, 7, Vector3(0.24 * l, -0.24, 0.02))
+	c._cabeza_base(PIEL.darkened(0.1), NEGRO, 12)
+	c._pelo_atras(NEGRO)
+	c._c("cabeza", Vector3(0.13, 0.035, 0.03), Vector3(0, 0.075, -0.148), NEGRO)
+	c._t("cabeza", [[-0.05, 0.13, 0.13], [0.0, 0.11, 0.12]], raya) # pañuelo
+	c._t("cabeza", [[0.235, 0.3, 0.3], [0.26, 0.3, 0.3]], cuero, 10)
+	c._t("cabeza", [[0.25, 0.17, 0.17], [0.37, 0.14, 0.14], [0.38, 0.05, 0.05]], cuero, 10)
+	c._t("cabeza", [[0.26, 0.174, 0.174], [0.29, 0.17, 0.17]], raya, 10)
+
+# Traje de vuelo de pájaro: casco con pico largo, alas de plumas de chapa y dos turbinas chicas.
+static func _colibri(c: Cuerpo) -> void:
+	var verde := Color(0.08, 0.55, 0.42)
+	var claro := Color(0.3, 0.85, 0.62)
+	var violeta := Color(0.72, 0.16, 0.6)
+	var hueso := Color(0.93, 0.92, 0.85)
+	var luz := Color(0.6, 1.0, 0.8)
+	c._miembros(0.105, 0.09, 0.09, 0.088, verde, violeta, verde, hueso, violeta, 0.2, 0.085)
+	c._t("cadera", [[-0.09, 0.17, 0.13], [0.08, 0.175, 0.135]], hueso)
+	c._tronco(verde)
+	for k in 5: # pechera de plumas
+		for n in 3:
+			c._c("torso", Vector3(0.1, 0.08, 0.03), Vector3((n - 1) * 0.1 + 0.04 * (k % 2), 0.12 + k * 0.085, -0.17 - 0.004 * k), violeta.lerp(claro, k / 5.0), Vector3(-14, 0, 0))
+	for l in ["i", "d"]:
+		var s := -1.0 if l == "i" else 1.0
+		c._c("mano_" + l, Vector3(0.06, 0.03, 0.06), Vector3(0, -0.1, 0), luz)
+		for k in 5: # alas
+			c._c("torso", Vector3(0.09, 0.62 - 0.07 * k, 0.02), Vector3((0.16 + 0.085 * k) * s, 0.2 + 0.05 * k, 0.24 + 0.012 * k), claro if k % 2 else verde.lightened(0.12), Vector3(-6, 0, (16.0 + 9.0 * k) * s))
+		c._t("torso", [[0.1, 0.045, 0.045], [0.16, 0.065, 0.065], [0.4, 0.06, 0.06], [0.45, 0.03, 0.03]], hueso, 7, Vector3(0.12 * s, 0, 0.2))
+	c._t("cabeza", [[-0.05, 0.1, 0.1], [0.05, 0.145, 0.15], [0.18, 0.16, 0.17], [0.3, 0.1, 0.12]], verde)
+	c._t("cabeza", [[0.0, 0.05, 0.04], [0.12, 0.026, 0.022], [0.36, 0.006, 0.006]], hueso, 6, Vector3(0, 0.1, -0.13), Vector3(-84, 0, 0)) # pico
+	for l in [-1.0, 1.0]:
+		c._t("cabeza", [[0.0, 0.05, 0.05], [0.04, 0.035, 0.035]], NEGRO, 8, Vector3(0.085 * l, 0.16, -0.125), Vector3(-90, -28 * l, 0))
+		c._c("cabeza", Vector3(0.03, 0.03, 0.02), Vector3(0.1 * l, 0.17, -0.165), luz)
+	for k in 3: # copete
+		c._c("cabeza", Vector3(0.03, 0.2 - 0.03 * k, 0.05), Vector3(0, 0.33 - 0.02 * k, 0.02 + 0.07 * k), violeta, Vector3(35 + 14 * k, 0, 0))
+
+# Bestia lanuda de la edad de hielo: colmillos, trompa, orejas y mechones por todos lados.
+static func _mamut(c: Cuerpo) -> void:
+	var lana := Color(0.55, 0.3, 0.17)
+	var oscura := Color(0.38, 0.2, 0.12)
+	var cuero := Color(0.62, 0.5, 0.45)
+	var marfil := Color(0.97, 0.93, 0.8)
+	c._miembros(0.2, 0.19, 0.19, 0.18, lana, oscura, lana, oscura, cuero, 0.1, 0.16)
+	c._t("cadera", [[-0.14, 0.32, 0.28], [0.12, 0.36, 0.32]], oscura)
+	c._t("torso", [[0.0, 0.36, 0.32, -0.03], [0.22, 0.43, 0.37, -0.03], [0.46, 0.5, 0.36, 0.02], [0.62, 0.36, 0.28, 0.05], [c.m.torso + 0.04, 0.2, 0.18]], lana)
+	c._t("torso", [[0.02, 0.25, 0.08], [0.4, 0.27, 0.08]], cuero, 8, Vector3(0, 0, -0.32))
+	for k in 12: # mechones
+		var g := TAU * k / 12.0
+		c._t("torso", [[-0.16, 0.012, 0.012], [0.06, 0.1, 0.08]], oscura if k % 2 else lana.lightened(0.08), 5, Vector3(cos(g) * 0.42, 0.42 + 0.07 * (k % 3), sin(g) * 0.32), Vector3(0, 0, 0))
+		c._t("cadera", [[-0.26, 0.01, 0.01], [0.0, 0.1, 0.08]], lana if k % 2 else oscura, 5, Vector3(cos(g) * 0.29, 0.0, sin(g) * 0.25))
+	for l in ["i", "d"]:
+		for k in 5:
+			var g := TAU * k / 5.0
+			c._t("codo_" + l, [[-0.2, 0.01, 0.01], [0.02, 0.09, 0.07]], lana if k % 2 else oscura, 5, Vector3(cos(g) * 0.14, -0.06, sin(g) * 0.14))
+			c._t("rodilla_" + l, [[-0.24, 0.01, 0.01], [0.02, 0.1, 0.08]], lana, 5, Vector3(cos(g) * 0.14, 0.0, sin(g) * 0.14))
+	c._t("cabeza", [[-0.08, 0.17, 0.16], [0.06, 0.22, 0.2, -0.02], [0.22, 0.2, 0.19], [0.36, 0.12, 0.13]], lana)
+	for k in 5: # trompa enrollada hacia arriba
+		c._t("cabeza", [[0.0, 0.085 - 0.012 * k, 0.085 - 0.012 * k], [0.11, 0.075 - 0.012 * k, 0.075 - 0.012 * k]], cuero.darkened(0.05 * (k % 2)), 7, Vector3(0, 0.08 - 0.085 * minf(k, 3) + 0.03 * maxf(0, k - 3), -0.2 - 0.045 * k), Vector3(200 - 22 * k, 0, 0))
+	for l in [-1.0, 1.0]:
+		for k in 4: # colmillos curvos
+			c._t("cabeza", [[0.0, 0.045 - 0.009 * k, 0.045 - 0.009 * k], [0.13, 0.036 - 0.009 * k, 0.036 - 0.009 * k]], marfil, 6, Vector3((0.13 + 0.035 * k) * l, 0.0 + 0.018 * k * k - 0.05 * k, -0.18 - 0.1 * k), Vector3(-115 + 24 * k, 0, 0))
+		c._c("cabeza", Vector3(0.05, 0.26, 0.17), Vector3(0.25 * l, 0.1, 0.04), cuero.darkened(0.12), Vector3(0, 20 * l, 14 * l))
+		c._c("cabeza", Vector3(0.045, 0.035, 0.02), Vector3(0.085 * l, 0.17, -0.205), Color(1.0, 0.85, 0.35))
+		c._c("cabeza", Vector3(0.1, 0.03, 0.04), Vector3(0.085 * l, 0.205, -0.2), oscura, Vector3(0, 0, 16 * l))
+	for k in 5: # jopo
+		c._t("cabeza", [[0.0, 0.07, 0.07], [0.2, 0.008, 0.008, -0.05]], oscura, 5, Vector3(-0.08 + 0.04 * k, 0.3, -0.02 + 0.03 * (k % 2)), Vector3(10 * (k % 3), 0, 20 - 10 * k))
 
 static func _mimo(c: Cuerpo) -> void:
 	c._miembros(0.11, 0.09, 0.09, 0.09, NEGRO, NEGRO, BLANCO, BLANCO, BLANCO, 0.05, 0.08)

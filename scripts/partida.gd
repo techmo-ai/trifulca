@@ -536,7 +536,7 @@ func usar(p: Peleador) -> void:
 	if p.auto:
 		p.auto.bajar(p)
 		return
-	if not p.vivo():
+	if not p.vivo() or p.poder: # con poderes no usa armas ni vehículos
 		return
 	var o := objetos.para_agarrar(p)
 	if o:

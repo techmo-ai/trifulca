@@ -252,7 +252,7 @@ func reaparece(p: Peleador) -> bool:
 func baja(p: Peleador) -> bool:
 	if pedales(p):
 		return aprieta(manejar.bajar)
-	return aprieta(pie.rodar) if p.auto or p.nadando else agacha and _vale()
+	return aprieta(pie.rodar) if p.auto or p.nadando or p.volando else agacha and _vale()
 
 # --- Jugar ---
 
@@ -283,7 +283,7 @@ func _boton(b: int) -> void:
 		"saltar":
 			p.saltar = not p.adentro()
 			agacha = false
-		"rodar": p.rodar = p.auto == null
+		"rodar": p.rodar = p.auto == null and not p.volando
 		"recargar": p.pide_recargar = true
 		"usar": p.pide_auto = true
 		"gancho": p.pide_gancho = p.auto == null
@@ -371,11 +371,11 @@ func t(texto: String) -> String:
 	var maneja := pedales(p)
 	var m := manejar if maneja else pie
 	var salta := nombre(m.saltar)
-	var baja := nombre(manejar.bajar if maneja else (pie.rodar if p.auto else pie.agachar))
+	var baja := nombre(manejar.bajar if maneja else (pie.rodar if p.auto or p.poder == Poderes.COLIBRI else pie.agachar))
 	var clic := nombre(m.atacar)
 	for c in [["Clic derecho", nombre(m.apuntar)], ["Q: gancho", nombre(pie.gancho) + ": gancho"], ["Clic:", clic + ":"], [": clic", ": " + clic], ["el clic", "el " + nombre(pie.atacar)], ["W: volar", nombre(manejar.acelerar) + ": volar"], ["WASD", "Palanca izquierda"],
 			["Espacio / Ctrl", salta + " / " + baja], ["Espacio", salta], ["Ctrl", baja], ["C: rodar", nombre(pie.rodar) + ": rodar"], ["rodá con C", "rodá con " + nombre(pie.rodar)], ["E:", nombre(m.usar) + ":"], ["(E)", "(" + nombre(m.usar) + ")"],
-			["Mantené T", "Mantené " + nombre(m.reaparecer)], ["Enter:", botones().A + ":"], ["con el mouse", "con la palanca derecha"], ["pistolas (2)", "pistolas"], ["golpes (1)", "golpes"]]:
+			["Q: bolear", nombre(pie.gancho) + ": bolear"], ["R: enlazar", nombre(pie.recargar) + ": enlazar"], ["Shift", nombre(pie.correr)], ["Mantené T", "Mantené " + nombre(m.reaparecer)], ["Enter:", botones().A + ":"], ["con el mouse", "con la palanca derecha"], ["pistolas (2)", "pistolas"], ["golpes (1)", "golpes"]]:
 		texto = texto.replace(c[0], c[1])
 	return texto
 

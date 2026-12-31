@@ -332,7 +332,7 @@ static func sumar(st: SurfaceTool, pieza: MeshInstance3D, t: Transform3D, hueso 
 
 static func arma_unida(tipo: String, borde := true) -> MeshInstance3D:
 	if not _armas.has(tipo):
-		var n := _botiquin() if tipo == "botiquin" else (_municion() if tipo == "municion" else (_chaleco() if tipo == "chaleco" else arma(tipo)))
+		var n := _poder(int(tipo.right(1))) if tipo.begins_with("poder") else _botiquin() if tipo == "botiquin" else (_municion() if tipo == "municion" else (_chaleco() if tipo == "chaleco" else arma(tipo)))
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for p: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
@@ -394,6 +394,29 @@ static func _chaleco() -> Node3D:
 	for s in [-1.0, 1.0]:
 		caja(n, Vector3(0.12, 0.1, 0.05), Vector3(0.08 * s, -0.08, -0.14), CHALECO.darkened(0.3))
 	caja(n, Vector3(0.2, 0.05, 0.02), Vector3(0, 0.08, -0.145), Color(0.95, 0.85, 0.3))
+	return n
+
+# Lo que se agarra para tener un poder: las boleadoras, una pluma y un colmillo, sobre su disco.
+static func _poder(cual: int) -> Node3D:
+	var n := Node3D.new()
+	var tono: Color = [Color(0.95, 0.6, 0.2), Color(0.3, 0.9, 0.65), Color(0.6, 0.35, 0.2)][cual - 1]
+	poner(n, torno([[-0.3, 0.26, 0.26], [-0.24, 0.26, 0.26]], 10), Vector3.ZERO, tono)
+	poner(n, torno([[-0.24, 0.19, 0.19], [-0.22, 0.19, 0.19]], 10), Vector3.ZERO, Color(0.98, 0.96, 0.88))
+	match cual:
+		1:
+			for k in 3:
+				var g := TAU * k / 3.0
+				var p := Vector3(cos(g) * 0.15, -0.08, sin(g) * 0.15)
+				poner(n, torno([[-0.07, 0.03, 0.03], [0.0, 0.075, 0.075], [0.07, 0.03, 0.03]], 7), p, Color(0.35, 0.2, 0.12))
+				caja(n, Vector3(0.03, 0.3, 0.03), Vector3(cos(g) * 0.08, 0.1, sin(g) * 0.08), Color(0.9, 0.78, 0.5), Vector3(rad_to_deg(sin(g)) * -0.4, 0, rad_to_deg(cos(g)) * 0.4))
+		2:
+			for k in 6:
+				for s in [-1.0, 1.0]:
+					caja(n, Vector3(0.15 - 0.015 * k, 0.05, 0.02), Vector3((0.06 - 0.005 * k) * s, -0.1 + 0.08 * k, 0), tono if k % 2 else Color(0.72, 0.2, 0.6), Vector3(0, 0, 38 * s))
+			caja(n, Vector3(0.02, 0.6, 0.03), Vector3(0, 0.08, 0), Color(0.98, 0.96, 0.88))
+		3:
+			for k in 5:
+				poner(n, torno([[0.0, 0.085 - 0.015 * k, 0.085 - 0.015 * k], [0.14, 0.072 - 0.015 * k, 0.072 - 0.015 * k]], 7), Vector3(-0.12 + 0.012 * k * k, -0.2 + 0.115 * k, 0), Color(0.97, 0.93, 0.8), Vector3(0, 0, -6 * k))
 	return n
 
 static func _municion() -> Node3D:

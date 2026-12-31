@@ -104,6 +104,22 @@ func pulso(desde: Vector3, hasta: Vector3) -> void:
 		var g := TAU * k / 14.0
 		_nube(desde, d / 0.35 * 0.8 + b * Vector3(cos(g), sin(g), 0) * d.length() * 0.75, 0.5, 0.35, Color(0.8, 0.5, 1.0) if k % 2 else Color(0.95, 0.85, 1.0))
 
+# Estela del que vuela.
+func brillo(pos: Vector3, vel: Vector3) -> void:
+	_nube(pos, vel, 0.1, 0.14, Color(0.55, 1.0, 0.8) if _n % 2 else Color(1.0, 0.95, 0.6))
+
+# Soga que cruza el aire, y rayo de luz.
+func cinta(desde: Vector3, hasta: Vector3, color: Color) -> void:
+	var n := clampi(int(desde.distance_to(hasta) / 0.7), 4, 40)
+	for k in n:
+		_nube(desde.lerp(hasta, (k + 0.5) / n), Vector3.DOWN * 0.6, 0.12, 0.22, color)
+
+func rayo(desde: Vector3, hasta: Vector3, color: Color) -> void:
+	var n := clampi(int(desde.distance_to(hasta) / 1.6), 3, 26)
+	for k in n:
+		_nube(desde.lerp(hasta, (k + 0.5) / n), Vector3.ZERO, 0.2, 0.12, color)
+	disparo(desde, hasta)
+
 func disparo(desde: Vector3, hasta: Vector3) -> void:
 	var largo := desde.distance_to(hasta)
 	if largo < 0.1:

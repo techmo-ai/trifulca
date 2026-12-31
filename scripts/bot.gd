@@ -418,7 +418,9 @@ func _decidir(n: Dictionary) -> void:
 	_meta = {}
 	var cerca := 20.0
 	for o in p.partida.objetos.lista if p.rol.is_empty() else []:
-		var sirve: bool = p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.chaleco < 20 if o.tipo == Objetos.CHALECO else p.libre(Armas.LISTA[o.tipo].slot))
+		if p.poder and o.tipo != Objetos.BOTIQUIN:
+			continue
+		var sirve: bool = true if o.tipo in Objetos.PODERES else p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.chaleco < 20 if o.tipo == Objetos.CHALECO else p.libre(Armas.LISTA[o.tipo].slot))
 		var lejos: float = p.global_position.distance_to(o.pos)
 		if sirve and lejos < cerca and absf(o.pos.y - p.global_position.y) < 1.5:
 			cerca = lejos

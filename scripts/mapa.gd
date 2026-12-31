@@ -14,6 +14,7 @@ const LISTA := [
 	["Archipiélago", preload("res://scripts/mapas/archipielago.gd")],
 	["Obra", preload("res://scripts/mapas/obra.gd")],
 	["Circuito", preload("res://scripts/mapas/circuito.gd")],
+	["Ciudad", preload("res://scripts/mapas/ciudad.gd")],
 ]
 # Los de la campaña van aparte: se numeran desde Campana.DESDE.
 var portones := {} # nombre -> cuerpo que se corre cuando la historia lo abre

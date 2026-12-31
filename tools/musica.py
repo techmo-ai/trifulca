@@ -414,6 +414,23 @@ def circuito():  # sintetizadores a fondo, para ir a doscientos
         t.nota(k * 4 + (0 if k % 3 else 0.5), n, 3.2, "sierra", 0.12, ataque=0.02, caida=1.2, sost=0.5, corte=3600, vib=1.8)
     return t.x
 
+def ciudad():  # funk de avenida: bajo que salta, guitarrita cortada y bronces
+    t = Tema(60 / 112, 80)
+    for c, b in enumerate([28, 28, 33, 33, 28, 28, 31, 33, 36, 38, 28, 28, 33, 35, 28, 28, 36, 36, 38, 38]):
+        for q, n, d in [(0, 0, 0.5), (0.75, 12, 0.2), (1.5, 10, 0.3), (2, 0, 0.3), (2.75, 7, 0.2), (3.25, 10, 0.2), (3.5, 12, 0.3)]:
+            t.nota(c * 4 + q, b + n, d, "sierra", 0.34, caida=0.16, corte=700)
+        for q in (0, 1.75, 2.5): t.bombo(c * 4 + q, 0.8)
+        for q in (1, 3): t.caja(c * 4 + q, 0.4)
+        for k in range(16): t.plato(c * 4 + k / 4, 0.1 if k % 4 == 2 else 0.04)
+        for q in (0.5, 1.25, 2.25, 3.0, 3.75):
+            for n in (b + 24, b + 28 if b in (33, 31, 36, 38) else b + 27, b + 34):
+                t.nota(c * 4 + q, n, 0.12, "cuad", 0.06, caida=0.05, corte=3000)
+    for c, frase in enumerate([[(0, 64), (0.5, 67), (1.5, 71), (2.5, 69)], [(0, 69), (1, 72), (1.5, 71), (2.5, 67)], [(0.5, 64), (1, 67), (2, 74), (3, 71)], [(0, 71), (0.75, 69), (1.5, 67), (2.5, 64)], [(0, 72), (1, 76), (2, 74), (3, 78)]] * 2):
+        for q, n in frase:
+            for a, v in ((0, 0.11), (-5, 0.05)):
+                t.nota(c * 8 + 4 + q, n + a, 0.45, "sierra", v, ataque=0.02, caida=0.35, corte=2800, vib=1.0)
+    return t.x
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -447,6 +464,7 @@ def main():
     guardar("musica_obra", obra(), 0.8)
     guardar("musica_circuito", circuito(), 0.8)
     guardar("musica_islas", islas(), 0.8)
+    guardar("musica_ciudad", ciudad(), 0.8)
     n = int(0.6 * R); t = np.arange(n) / R
     guardar("gravedad", (np.sin(2 * np.pi * (60 * t + 260 * t * np.exp(-5 * t))) + desliza(0.6, 900, 70) * 0.5 * env(n, 0.002, 0.12)) * env(n, 0.004, 0.22), 0.8)
     n = int(0.55 * R)
