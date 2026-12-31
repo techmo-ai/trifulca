@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 	if conductor and sano():
 		_arma.rotation = Vector3(clampf(conductor.inclinacion, -0.3, 0.5), conductor.giro - rumbo, 0)
 
-# En la partida común hay que haberlo ganado.
+# En la partida común es un premio: ver Campana.premios().
 func trabado() -> bool:
 	return not partida.campana.tiene("buggy") and not partida.campana.activa
 

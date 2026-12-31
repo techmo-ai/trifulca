@@ -101,10 +101,10 @@ func titulo(chico: String, grande: String) -> void:
 	_t_titulo = 3.2
 	_acomodar(-150)
 
-func gano(nombre_mision: String, premio: Array) -> void:
+func gano(nombre_mision: String) -> void:
 	_grande.text = "¡MISIÓN CUMPLIDA!"
 	_grande.modulate = Color(1.0, 0.85, 0.3)
-	_chico.text = nombre_mision + ("\n\nNUEVO:  %s\n%s" % premio if premio else "")
+	_chico.text = nombre_mision
 	_t_titulo = 8.5
 	_acomodar(-130)
 

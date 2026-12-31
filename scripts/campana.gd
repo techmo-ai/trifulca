@@ -31,19 +31,6 @@ const MISIONES := [
 	{"nombre": "Visita de arriba", "mapa": preload("res://scripts/mapas/observatorio.gd"), "guion": preload("res://scripts/misiones/observatorio.gd"), "premio": "gravedad"},
 	{"nombre": "La última risa", "mapa": preload("res://scripts/mapas/palacio.gd"), "guion": preload("res://scripts/misiones/palacio.gd"), "premio": "confeti"},
 ]
-const PREMIOS := {
-	"gancho": ["GANCHO", "Q: se clava donde apuntas y te lleva volando"],
-	"motosierra": ["MOTOSIERRA", "Mantén apretado el clic. También aparece en los demás mapas"],
-	"molotov": ["MOLOTOV", "Prende fuego el piso. También aparece en los demás mapas"],
-	"buggy": ["BUGGY ARTILLADO", "El que maneja también dispara. Te espera en el Salar"],
-	"ballesta": ["BALLESTA", "Pega muy fuerte y nadie la escucha. También aparece en los demás mapas"],
-	"laser": ["RIFLE LÁSER", "Rayo continuo de 100 cargas. También aparece en los demás mapas"],
-	"mina": ["MINAS", "Se tiran al piso y explotan cuando alguien pasa cerca. También aparecen en los demás mapas"],
-	"mochila": ["MOCHILA COHETE", "Aparece en los mapas: E para ponértela, y volás como un misil"],
-	"gravedad": ["IMPULSOR", "Manda a volar todo lo que está adelante. También aparece en los demás mapas"],
-	"confeti": ["CAÑÓN DE CONFETI", "La fiesta de Carcajada, ahora de tu lado. También aparece en los demás mapas"],
-	"dino": ["PANCHO, EL DINOSAURIO", "Corre, salta y con Ctrl muerde. Te espera en el Salar"],
-}
 var partida: Partida
 var activa := false
 var numero := 0
@@ -138,9 +125,9 @@ func _vaciar() -> void:
 func tiene(premio: String) -> bool:
 	return premio in estado.premios if activa or partida.red.es_cliente() else premios().has(premio) # en línea valen los del que creó la partida
 
-# Lo que ya ganó esta PC.
+# Lo especial (gancho, armas y vehículos) está para todos desde el principio. Las misiones sí van en orden.
 func premios() -> Array:
-	return MISIONES.slice(0, hechas).map(func(x): return x.premio)
+	return MISIONES.map(func(x): return x.premio)
 
 # --- Empezar, ganar, perder y salir. Solo quien hace de servidor ---
 
@@ -180,8 +167,6 @@ func _intento(desde: int) -> void:
 	_vaciar()
 	_t_visto = 0.0
 	estado.premios = premios()
-	if numero > hechas: # jugó con el servidor de otro
-		estado.premios = MISIONES.slice(0, numero).map(func(x): return x.premio)
 	partida.tiempo = 0.0
 	partida.terminada = false
 	partida.limpiar_mapa()
@@ -226,14 +211,13 @@ func llego_a(i: int) -> void:
 func ganar() -> void:
 	for i in range(HEROES, TODOS):
 		_retirar(partida.peleadores[i])
-	var nueva: bool = not (MISIONES[numero].premio in estado.premios)
 	hechas = maxi(hechas, numero + 1)
 	guardada = [mini(numero + 1, MISIONES.size() - 1), 0]
 	_guardar()
 	cambiar("musica", "")
 	cambiar("objetivo", "")
 	cambiar("meta", Vector3.INF)
-	emitir("gano", [numero, MISIONES[numero].premio if nueva else ""])
+	emitir("gano", [numero])
 	_t_fin = 9.0
 
 func salir() -> void:
@@ -337,7 +321,7 @@ func ver(que: String, d: Array) -> void:
 			if partida.red.es_cliente() and int(d[0]) + 1 > hechas:
 				hechas = mini(MISIONES.size(), int(d[0]) + 1)
 				_guardar()
-			relato.gano(MISIONES[int(d[0])].nombre, PREMIOS.get(d[1], []))
+			relato.gano(MISIONES[int(d[0])].nombre)
 			partida.sonidos.propio("triunfo")
 
 func abrir(puerta: String) -> void:

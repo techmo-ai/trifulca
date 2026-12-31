@@ -25,7 +25,7 @@ func _initialize() -> void:
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	await physics_frame
-	m.campana.hechas = 0 # sin premios: que no dependa de lo que se jugó en esta PC
+	m.campana.hechas = 0 # que no dependa de lo que se jugó en esta PC
 	m.elegir_mapa(0)
 	await physics_frame
 	quien = opcion("cliente", "servidor")

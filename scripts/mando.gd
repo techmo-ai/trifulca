@@ -264,7 +264,7 @@ func t(texto: String) -> String:
 	var b := botones()
 	var p := partida.local
 	var maneja := pedales(p)
-	for c in [["Clic derecho", b.LB if maneja else b.LT], ["Clic:", (b.RB if maneja else b.RT) + ":"], [": clic", ": " + (b.RB if maneja else b.RT)], ["el clic", "el " + b.RT], ["W: volar", b.RT + ": volar"], ["WASD", "Palanca izquierda"],
+	for c in [["Clic derecho", b.LB if maneja else b.LT], ["Q: gancho", b.LB + ": gancho"], ["Clic:", (b.RB if maneja else b.RT) + ":"], [": clic", ": " + (b.RB if maneja else b.RT)], ["el clic", "el " + b.RT], ["W: volar", b.RT + ": volar"], ["WASD", "Palanca izquierda"],
 			["Espacio / Ctrl", b.A + " / " + b.B], ["Espacio", b.A], ["Ctrl", b.B if p.auto else "R3"], ["C: rodar", b.B + ": rodar"], ["rodá con C", "rodá con " + b.B], ["E:", b.Y + ":"], ["(E)", "(" + b.Y + ")"],
 			["Enter:", b.A + ":"], ["con el mouse", "con la palanca derecha"], ["pistolas (2)", "pistolas"], ["golpes (1)", "golpes"]]:
 		texto = texto.replace(c[0], c[1])
@@ -274,7 +274,7 @@ func lista() -> Array:
 	var b := botones()
 	return [["Palanca izquierda", "Moverse. Apretándola (L3): correr"], ["Palanca derecha", "Mirar. Apretándola (R3): agacharse"], [b.RT, "Pegar o disparar"], [b.LT, "Apuntar con mira (cruceta arriba y abajo: zoom), o bloquear"],
 		[b.A, "Saltar y trepar bordes"], [b.B, "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], [b.X, "Recargar"], [b.Y, "Agarrar un arma, subir o bajar de un vehículo"],
-		[b.RB + " / " + b.LB, "Cambiar de arma / gancho (si ya lo ganaste)"], ["Cruceta", "Izquierda: golpes. Arriba: pistola. Derecha: arma grande. Abajo: tirarla"],
+		[b.RB + " / " + b.LB, "Cambiar de arma / gancho"], ["Cruceta", "Izquierda: golpes. Arriba: pistola. Derecha: arma grande. Abajo: tirarla"],
 		["Al manejar", "%s: acelerar. %s: frenar y atrás. %s: disparar. R3: mirar adelante" % [b.RT, b.LT, b.RB]], ["Motos y bici", "%s: saltar (moto GP: frenar). %s: willy" % [b.A, b.B]],
 		["Helicóptero", "%s: subir. %s: bajar. %s: minigun. %s: misiles" % [b.A, b.B, b.RT, b.LT]], ["Mochila cohete", "%s: volar. %s: a fondo. %s / %s: subir y bajar" % [b.RT, b.RB, b.A, b.B]],
 		[b.START, "Este menú"], ["En el menú", "Cruceta: moverse. %s: elegir. %s: volver. %s / %s: cambiar de sección" % [b.A, b.B, b.LB, b.RB]]]
