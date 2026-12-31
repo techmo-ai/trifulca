@@ -63,7 +63,7 @@ func _calle() -> void:
 	for s in [-7.6, 7.3]:
 		cinta(p, s, s + 0.3, 0.05, AVISO)
 	for t in [[Vector3(-60, 0, 66), Vector2(9, 38)], [Vector3(66, 0, -12), Vector2(38, 9)], [Vector3(-2, 0, -62), Vector2(9, 46)]]: # entradas
-		adorno(t[0] + Vector3.UP * 0.02, Vector3(t[1].x, 0.02, t[1].y), ASFALTO.lightened(0.06))
+		adorno(t[0] + Vector3.UP * 0.045, Vector3(t[1].x, 0.02, t[1].y), ASFALTO.lightened(0.06))
 	var r := RandomNumberGenerator.new()
 	r.seed = 9
 	for k in 60: # huellas y manchas de barro

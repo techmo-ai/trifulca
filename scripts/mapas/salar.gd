@@ -55,7 +55,7 @@ func _manchas() -> void:
 		if k % 3 == 0:
 			adorno(p + Vector3.UP * 0.008, Vector3(r.randf_range(5, 13), 0.02, r.randf_range(4, 9)), SAL.lightened(r.randf_range(0.12, 0.3)), false, giro)
 		else:
-			adorno(p + Vector3.UP * 0.014, Vector3(r.randf_range(3, 9), 0.02, 0.16), SAL.darkened(0.22), false, giro)
+			adorno(p + Vector3.UP * 0.022, Vector3(r.randf_range(3, 9), 0.02, 0.16), SAL.darkened(0.22), false, giro)
 
 func _horizonte() -> void:
 	dibujo(Vector3(1200, 0.4, 1200), Transform3D(Basis.IDENTITY, Vector3(0, -1.6, 0)), SAL.lightened(0.12), true)

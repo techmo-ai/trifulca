@@ -1756,6 +1756,22 @@ func _correr() -> void:
 	await cuadros(75)
 	yo.soltar_ordenes()
 	revisar(yo.global_position.y > 2.9 and yo.is_on_floor(), "sube la escalera (y %.1f)" % yo.global_position.y)
+	# Sin pared atrás: se sube por los dos lados y no se la traspasa
+	for lado in [1.0, -1.0]:
+		m.mapa.escaleras.clear()
+		m.mapa.escalera(Vector3(0, 0, 20), 3, Vector3.FORWARD)
+		await cuadros(3)
+		yo.aparecer(Vector3(0, 0.1, 19.6 + 1.6 * lado))
+		yo.giro = 0.0 if lado > 0 else PI
+		yo.mover = Vector2(0, 1)
+		var alto_max := 0.0
+		var paso_abajo := false
+		for i in 70:
+			await physics_frame
+			alto_max = maxf(alto_max, yo.global_position.y)
+			paso_abajo = paso_abajo or ((yo.global_position.z - 19.6) * lado < 0.0 and yo.global_position.y < 2.0 and alto_max < 2.5)
+		yo.soltar_ordenes()
+		revisar(alto_max > 2.8 and not paso_abajo, "escalera sin pared, lado %d: sube a %.1f m y no la traspasa" % [lado, alto_max])
 	m.mapa.escaleras.clear()
 	m.elegir_mapa(1)
 	m.elegir_mapa(0)
