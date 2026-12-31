@@ -187,7 +187,7 @@ func _tomar_rol() -> void:
 
 func _armar_cuerpo() -> void:
 	_tomar_rol()
-	_cuerpo = Cuerpo.new(rol.estilo if poder else estilo)
+	_cuerpo = Cuerpo.new(rol.get("estilo", estilo) if poder else estilo)
 	add_child(_cuerpo)
 	_cuerpo.hornear()
 
@@ -228,7 +228,7 @@ func poner_poder(n: int) -> void:
 			revisar_slot()
 		_vida_vista = vida
 		partida.efectos.explosion(pecho(), 0.5)
-		partida.sonidos.en("rugido" if n == Poderes.MAMUT else "propulsor", pecho())
+		partida.sonidos.en("rugido" if n >= Poderes.MAMUT else "propulsor", pecho())
 		if self == partida.local:
 			partida.hud.aviso("¡Ahora sos %s!" % Poderes.nombre(n), 3.0)
 
@@ -1175,11 +1175,15 @@ func _pegar() -> void:
 	if not a.get("melee", false): # le cambiaron el arma en medio del golpe
 		return
 	var dano := roundi(a.dano * COMBO[estado][3] * (rol.fuerza if poder else 1.0))
-	var tira: bool = COMBO[estado][4] or poder == Poderes.MAMUT
+	var tira: bool = COMBO[estado][4] or poder >= Poderes.MAMUT
 	var lejos: float = a.alcance + 0.9 * (escala - 1.0) * float(poder > 0)
 	var filo := arma in [Armas.ESPADA, Armas.HACHA]
 	partida.rompibles.pegar(self, _dir, lejos, dano * (2 if arma == Armas.HACHA else 1))
 	partida.campana.pegar_maquina(self, _dir, a.alcance, dano)
+	for v in partida.autos:
+		var l := v.global_position - global_position
+		if v is Animal and v != auto and absf(l.y) < 1.6 and Vector2(l.x, l.z).length() < lejos + 0.9 and _dir.dot(Vector3(l.x, 0, l.z).normalized()) > 0.35:
+			v.recibir(self, _dir, dano)
 	for o in partida.peleadores:
 		if o == self or not o.vivo() or o.adentro() or aliado(o):
 			continue

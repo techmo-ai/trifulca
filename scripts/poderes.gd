@@ -1,8 +1,8 @@
 class_name Poderes
-# Los tres poderes que se encuentran en la Ciudad. Duran hasta morir y reemplazan a las armas.
+# Los tres poderes que se encuentran en la Ciudad, y el choclo de la Granja, que agranda sin cambiar el aspecto. Duran hasta morir y reemplazan a las armas.
 # El Boleador revolea sogas y se hamaca de los edificios, el Colibrí vuela y tira rayos, y el Mamut es enorme.
 # Lo que mueve al que los tiene se calcula igual en su PC y en el servidor; lo que le hace a los demás, solo en el servidor.
-enum { NADA, BOLEADOR, COLIBRI, MAMUT }
+enum { NADA, BOLEADOR, COLIBRI, MAMUT, GRANDOTE }
 const E := Peleador.E
 const PRIMERO := 103 # el tipo de objeto del Boleador; los otros siguen (ver Objetos)
 # salto: velocidad al despegar. sigue: cuánto conserva en el aire de lo que venía rápido.
@@ -13,6 +13,8 @@ const DATOS := {
 		"ayuda": "Espacio en el aire: volar   |   Shift: embestir   |   Ctrl: bajar   |   Clic: rayos   |   Clic derecho: rayo fuerte"},
 	MAMUT: {"nombre": "El Mamut", "estilo": "MAMUT", "vida": 500, "escala": 1.75, "vel": 1.3, "peso": true, "fuerza": 4.5, "salto": 26.0, "sigue": 14.0,
 		"ayuda": "Espacio: súper salto   |   Clic: trompadas   |   Clic derecho: aplauso que voltea a todos"},
+	GRANDOTE: {"nombre": "Grandote", "vida": 300, "escala": 1.55, "vel": 0.72, "peso": true, "fuerza": 3.4, "salto": 8.5, "sigue": 7.0,
+		"ayuda": "Más vida y más fuerza, pero más lento   |   Clic: trompadas que voltean"},
 }
 const APLAUSO := {"alcance": 15.0, "dano": 24, "sonido": "derrumbe", "fuerza": 1.5}
 const RAYO := {"nombre": "Rayo fuerte", "sonido": "laser", "dano": 42, "alcance": 130.0, "empuje": 5.0}

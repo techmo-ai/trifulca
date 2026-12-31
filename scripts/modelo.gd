@@ -399,7 +399,7 @@ static func _chaleco() -> Node3D:
 # Lo que se agarra para tener un poder: las boleadoras, una pluma y un colmillo, sobre su disco.
 static func _poder(cual: int) -> Node3D:
 	var n := Node3D.new()
-	var tono: Color = [Color(0.95, 0.6, 0.2), Color(0.3, 0.9, 0.65), Color(0.6, 0.35, 0.2)][cual - 1]
+	var tono: Color = [Color(0.95, 0.6, 0.2), Color(0.3, 0.9, 0.65), Color(0.6, 0.35, 0.2), Color(0.45, 0.72, 0.25)][cual - 1]
 	poner(n, torno([[-0.3, 0.26, 0.26], [-0.24, 0.26, 0.26]], 10), Vector3.ZERO, tono)
 	poner(n, torno([[-0.24, 0.19, 0.19], [-0.22, 0.19, 0.19]], 10), Vector3.ZERO, Color(0.98, 0.96, 0.88))
 	match cual:
@@ -417,6 +417,12 @@ static func _poder(cual: int) -> Node3D:
 		3:
 			for k in 5:
 				poner(n, torno([[0.0, 0.085 - 0.015 * k, 0.085 - 0.015 * k], [0.14, 0.072 - 0.015 * k, 0.072 - 0.015 * k]], 7), Vector3(-0.12 + 0.012 * k * k, -0.2 + 0.115 * k, 0), Color(0.97, 0.93, 0.8), Vector3(0, 0, -6 * k))
+		4: # el choclo
+			for k in 5:
+				poner(n, torno([[0.0, 0.1 - 0.012 * k, 0.1 - 0.012 * k], [0.05, 0.13 - 0.018 * k, 0.13 - 0.018 * k], [0.1, 0.1 - 0.018 * k, 0.1 - 0.018 * k]], 8), Vector3(0, -0.14 + 0.1 * k, 0), Color(1.0, 0.82, 0.2).darkened(0.07 * (k % 2)))
+			for s in [-1.0, 1.0]:
+				caja(n, Vector3(0.05, 0.4, 0.16), Vector3(0.13 * s, -0.04, 0), tono, Vector3(0, 0, -16 * s))
+				caja(n, Vector3(0.16, 0.34, 0.05), Vector3(0, -0.07, 0.13 * s), tono.darkened(0.12), Vector3(16 * s, 0, 0))
 	return n
 
 static func _municion() -> Node3D:

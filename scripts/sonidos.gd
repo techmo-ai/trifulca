@@ -44,6 +44,8 @@ const LISTA := {
 	"propulsor": preload("res://sonidos/propulsor.wav"),
 	"gravedad": preload("res://sonidos/gravedad.wav"),
 	"confeti": preload("res://sonidos/confeti.wav"),
+	"muu": preload("res://sonidos/muu.wav"),
+	"oinc": preload("res://sonidos/oinc.wav"),
 }
 # Las hace tools/musica.py. Se repiten sin corte.
 const MUSICAS := {
@@ -73,11 +75,13 @@ const MUSICAS := {
 	"obra": preload("res://sonidos/musica_obra.wav"),
 	"circuito": preload("res://sonidos/musica_circuito.wav"),
 	"ciudad": preload("res://sonidos/musica_ciudad.wav"),
+	"granja": preload("res://sonidos/musica_granja.wav"),
+	"puente": preload("res://sonidos/musica_puente.wav"),
 }
 const MUSICA_DB := -13.0
 const MUSICA_MENU_DB := -15.0
 const MUSICA_MAPA_DB := -21.0 # bajita: acá los pasos y los tiros importan más
-const DE_MAPA := ["patio", "azoteas", "planta", "puerto", "deposito", "base", "salar", "islas", "obra", "circuito", "ciudad"] # en el orden de Mapa.LISTA
+const DE_MAPA := ["patio", "azoteas", "planta", "puerto", "deposito", "base", "salar", "islas", "obra", "circuito", "ciudad", "granja", "puente"] # en el orden de Mapa.LISTA
 static var con_musica := true
 var suena := "" # la música que corresponde, aunque esté apagada
 var _pedida := "" # la que pide la campaña

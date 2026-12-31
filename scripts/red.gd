@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 19
+const PROTOCOLO := 20
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -343,7 +343,7 @@ func ataque(i: int, desde: Vector3, hasta: PackedVector3Array) -> void:
 		for fin in hasta:
 			p._hasta = fin # de dónde se cuelga el Boleador
 			Poderes.ver(p, desde, fin)
-		partida.sonidos.en(["", "gancho", "laser", "derrumbe"][p.poder], desde)
+		partida.sonidos.en(["", "gancho", "laser", "derrumbe", "aire"][p.poder], desde)
 		return
 	for fin in hasta:
 		if a.has("fuego") and not p.pilotea():
@@ -630,7 +630,7 @@ func _mandar_foto() -> void:
 	for p: Peleador in partida.peleadores.slice(0, partida.lugares()):
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 32 + (p.slots[3] + 1) * 1024, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64 + p.poder * 128 + int(p.volando) * 512, p.chaleco, p.quema, partida.autos.find(p.sobre)])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 32 + (p.slots[3] + 1) * 1024, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64 + p.poder * 128 + int(p.volando) * 1024, p.chaleco, p.quema, partida.autos.find(p.sobre)])
 	f.append_array([partida.tiempo, float(partida.terminada), partida.numero_mapa])
 	for a in partida.autos:
 		var x := a.global_position
@@ -801,9 +801,9 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 	if i != _yo:
 		p.agachado = int(f[b + 21]) % 2 == 1
 	p.collision_layer = 2 if p.vivo() else 0
-	p.poner_poder(int(f[b + 21]) / 128 % 4)
+	p.poner_poder(int(f[b + 21]) / 128 % 8)
 	if i != _yo:
-		p.volando = int(f[b + 21]) & 512 != 0
+		p.volando = int(f[b + 21]) & 1024 != 0
 	var se_ve := p.activo and not p.adentro()
 	if p.visible != se_ve:
 		p.activar(se_ve)
@@ -851,7 +851,7 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 		p.balas[p.arma] = int(f[b + 15])
 		p.reservas[p.arma] = int(f[b + 16])
 	if p.poder: # si acá vuela o se hamaca y en el servidor no (o al revés), al rato manda el servidor
-		var alla_vuela := int(f[b + 21]) & 512 != 0
+		var alla_vuela := int(f[b + 21]) & 1024 != 0
 		var hamaca := p.estado == Peleador.E.COLUMPIO and int(f[b + 11]) != Peleador.E.COLUMPIO
 		_distinto = _distinto + 1 if alla_vuela != p.volando or hamaca else 0
 		if _distinto > 12:

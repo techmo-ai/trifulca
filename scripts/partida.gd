@@ -218,6 +218,8 @@ func _armar_vehiculos() -> void:
 			Auto.Clase.MOTO_GP: a = MotoGP.new()
 			Auto.Clase.EXCAVADORA, Auto.Clase.DEMOLEDORA, Auto.Clase.APLANADORA: a = Pesada.new()
 			Auto.Clase.COHETE: a = Cohete.new()
+			Auto.Clase.VACA, Auto.Clase.CHANCHO: a = Animal.new()
+			Auto.Clase.ELEVADOR: a = Elevador.new()
 			_: a = Auto.new()
 		a.partida = self
 		a.clase = v[0]

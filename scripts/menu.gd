@@ -292,7 +292,7 @@ func _pagina_partida(panel: Control) -> void:
 	var nombres := ["Ir cambiando"]
 	for m in Mapa.LISTA:
 		nombres.append(m[0])
-	_mapas = _elegir(v, "MAPA", nombres, func(i): partida.elegir_mapa(i - 1), 4)
+	_mapas = _elegir(v, "MAPA", nombres, func(i): partida.elegir_mapa(i - 1), 5)
 	_hueco(v, 6)
 	_modos = _elegir(v, "MODO", ["Todos contra todos", "Azules contra rojos"], func(i): partida.poner_equipos(i == 1))
 	_hueco(v, 6)
