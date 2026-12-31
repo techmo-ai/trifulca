@@ -48,6 +48,7 @@ const LISTA := {
 	"oinc": preload("res://sonidos/oinc.wav"),
 	"desinfle": preload("res://sonidos/desinfle.wav"),
 	"silbido": preload("res://sonidos/silbido.wav"),
+	"gallina": preload("res://sonidos/gallina.wav"),
 	"campanita": preload("res://sonidos/campanita.wav"),
 	"resorte": preload("res://sonidos/resorte.wav"),
 	"trompo": preload("res://sonidos/trompo.wav"),
@@ -127,7 +128,7 @@ func musica(cual: String) -> void:
 func _elegir_musica() -> void:
 	var cual := _pedida
 	if not partida.campana.activa:
-		cual = "menu" if partida.hud.panel_abierto() else (DE_MAPA[partida.numero_mapa] if partida.numero_mapa < DE_MAPA.size() else "")
+		cual = "menu" if partida.hud.panel_abierto() else "jefe" if partida.mapa.gigante else (DE_MAPA[partida.numero_mapa] if partida.numero_mapa < DE_MAPA.size() else "")
 	if cual == suena or partida.red.dedicado:
 		return
 	if _musica and suena in DE_MAPA + ["menu"]:

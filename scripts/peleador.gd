@@ -194,6 +194,7 @@ func _armar_cuerpo() -> void:
 	_cuerpo = Cuerpo.new(rol.get("estilo", estilo) if poder else estilo)
 	add_child(_cuerpo)
 	_cuerpo.hornear()
+	_cabezon = 1.0
 
 func poner_estilo(e: String) -> void:
 	if e == estilo or not Cuerpo.ESTILOS.has(e):
@@ -239,6 +240,8 @@ func poner_poder(n: int) -> void:
 func aliado(o: Peleador) -> bool:
 	if o == null or o == self:
 		return false
+	if partida.mapa.gigante: # todos contra el robot
+		return (auto is Gigante) == (o.auto is Gigante)
 	# Los que comparten vehículo no se lastiman entre ellos, aunque jueguen todos contra todos
 	return auto != null and auto == o.auto or partida.con_equipos and equipo > 0 and equipo == o.equipo
 
@@ -390,6 +393,7 @@ func aparecer(pos: Vector3) -> void:
 	_ultimo = null
 	slots.assign([-1, Armas.PUNOS, Armas.PISTOLA, -1])
 	slot = 2
+	partida.sorpresa.armar(self)
 	llenar_balas()
 	revisar_slot()
 	volver_a_pararse()
@@ -403,6 +407,12 @@ func levantar(con: int) -> void:
 	velocity = Vector3.ZERO
 	_pico = global_position.y
 	volver_a_pararse()
+
+var _cabezon := 1.0
+func cabezon(k: float) -> void:
+	if k != _cabezon and _cuerpo and _cuerpo.esqueleto:
+		_cabezon = k
+		_cuerpo.esqueleto.set_bone_pose_scale(_cuerpo.esqueleto.find_bone("cabeza"), Vector3.ONE * k)
 
 func volver_a_pararse() -> void:
 	estado = E.NORMAL
@@ -496,6 +506,10 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 	if adentro(): # todo el daño es para el vehículo, que puede explotar y bajarlo
 		auto.danar(cantidad, autor)
 		return true
+	if partida.sorpresa.cual == Sorpresa.C.LUNA and tipo == "caida":
+		return false
+	if partida.sorpresa.cual == Sorpresa.C.UN_TOQUE and autor and autor != self:
+		cantidad = 999
 	vida = maxi(0, vida - cantidad)
 	partida.dolor(self, autor)
 	if vida == 0:
@@ -690,7 +704,7 @@ func _simular(delta: float) -> void:
 		elif reaparece <= 0.0 and not partida.terminada:
 			aparecer(partida.mejor_aparicion(self))
 		return
-	if pide_morir and not cliente:
+	if pide_morir and not cliente and not auto is Gigante:
 		rendirse()
 		return
 	if pide_auto and not cliente and estado == E.NORMAL:
@@ -855,7 +869,7 @@ func _deslizar(meta: Vector3, acel: float, delta: float) -> void:
 		velocity = Vector3(plano.x, move_toward(velocity.y, sube, (70.0 if velocity.y < -4.0 else 26.0) * delta), plano.z) + partida.mapa.corriente(global_position) * minf(1.0, delta * 8.0)
 		_pico = global_position.y
 	else:
-		velocity = Vector3(plano.x, velocity.y - GRAVEDAD * delta, plano.z)
+		velocity = Vector3(plano.x, velocity.y - GRAVEDAD * partida.sorpresa.gravedad() * delta, plano.z)
 	move_and_slide()
 	_ver_sobre()
 	_pico = maxf(_pico, global_position.y)
@@ -957,7 +971,7 @@ func _normal(delta: float) -> void:
 	if a.has("sierra") and atacar and espera_ataque <= 0.0:
 		_aserrar(a)
 	var rapidez := CORRER if corre else (CAMINAR * (0.55 if bloqueando() or agachado else 1.0))
-	rapidez *= rol.get("vel", 1.0)
+	rapidez *= rol.get("vel", 1.0) * partida.sorpresa.velocidad()
 	if a.has("pesada"):
 		rapidez *= 0.72
 	if tirando: # en el aire conserva el envión: se puede saltar y tirar
@@ -1315,7 +1329,8 @@ func _disparar(a: Dictionary) -> void:
 	if balas[arma] <= 0:
 		recargar()
 		return
-	balas[arma] -= 1
+	if not partida.sorpresa.sin_limite(arma):
+		balas[arma] -= 1
 	espera_ataque = a.cadencia
 	_t_tiro = 0.0
 	var desde := pecho()
@@ -1510,7 +1525,7 @@ func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Di
 		if c[0].distance_to(c[1]) < 0.36 * maxf(1.0, o.escala * 0.85) + ayuda:
 			t.victima = o
 			t.fin = c[0]
-			t.cabeza = partida.es_persona(self) and c[0].y - pie.y > o.alto() - 0.1 and not o.en_piso()
+			t.cabeza = partida.es_persona(self) and c[0].y - pie.y > o.alto() - (0.55 if partida.sorpresa.cual == Sorpresa.C.CABEZONES else 0.1) and not o.en_piso()
 	return t
 
 func _lanzar_misil(a: Dictionary, desde: Vector3, hacia: Vector3, disp: float) -> void:

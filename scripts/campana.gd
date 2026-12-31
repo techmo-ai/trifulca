@@ -298,6 +298,11 @@ func ver(que: String, d: Array) -> void:
 		"dice": relato.dice(d[0], d[1], d[2])
 		"titulo": relato.titulo(d[0], d[1])
 		"marca": marcas.poner(d[0], d[1], d[2])
+		"sorpresa": partida.sorpresa.ver(d[0])
+		"cae": partida.sorpresa.caer(d[0], d[1], d[2])
+		"robot":
+			if partida.robot():
+				partida.robot().empezar(d[0], d[1], d[2])
 		"boca":
 			bocas.avisar(d[0], d[1])
 			partida.sonidos.en("aviso", d[0])
@@ -711,6 +716,8 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
 			q.danar(ceili(dano * (1.0 - d / radio)), autor)
 
 func pegar_maquina(p: Peleador, dir: Vector3, alcance: float, dano: int) -> void:
+	if partida.robot():
+		partida.robot().pegar(p, dir, alcance, dano)
 	for q in maquinas:
 		if q.sana():
 			var l := q.global_transform.affine_inverse() * p.pecho()

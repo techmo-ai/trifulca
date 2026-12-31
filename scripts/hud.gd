@@ -3,6 +3,7 @@ extends CanvasLayer
 var partida: Partida
 var menu: Menu
 var _barras: Control
+var _robot: Control
 var _visto := [] # lo que muestran las barras
 var _fps: Label
 var _estado: Label
@@ -89,6 +90,7 @@ func _ready() -> void:
 	_estado.offset_top -= 40
 	_estado.offset_bottom -= 40
 	_barras = _capa(_dibujar_barras)
+	_robot = _capa(_dibujar_robot)
 	_reticula = _capa(_dibujar_reticula)
 	_aviso = _texto(Control.PRESET_CENTER_TOP, 26)
 	_bajas = _texto(Control.PRESET_BOTTOM_RIGHT, 20)
@@ -143,6 +145,28 @@ func _dibujar_marca() -> void:
 		_marca.draw_line(c + d * 8.0, c + d * 18.0, _color_marca, 3.0)
 
 # Vida y, si lleva, el chaleco.
+# La vida del robot, arriba de todo, y dónde hay que pegarle.
+func _dibujar_robot() -> void:
+	var g := partida.robot()
+	if g == null:
+		return
+	var letra := ThemeDB.fallback_font
+	var ancho := minf(620.0, _robot.size.x * 0.5)
+	var x := (_robot.size.x - ancho) * 0.5
+	_robot.draw_rect(Rect2(x - 3, 93, ancho + 6, 24), Color(0, 0, 0, 0.6))
+	_robot.draw_rect(Rect2(x, 96, ancho * g.vida / g.VIDA_MAX, 18), Color(0.92, 0.3, 0.2) if not g.abierto() else Color(1.0, 0.8, 0.2))
+	_robot.draw_string(letra, Vector2(x, 111), "EL TOSTATRÓN", HORIZONTAL_ALIGNMENT_CENTER, ancho, 16)
+	if partida.local.auto == g or not g.sano():
+		return
+	var cam := partida.jugador.camara
+	for n in ["nucleo"] if g.abierto() else ["rodilla_i", "rodilla_d", "ojo"]:
+		var q: Vector3 = g.partes[n].centro()
+		if g.rotas.has(n) or cam.is_position_behind(q):
+			continue
+		var s := cam.unproject_position(q)
+		var r := clampf(1700.0 / maxf(8.0, cam.global_position.distance_to(q)), 12.0, 90.0)
+		_robot.draw_arc(s, r, 0, TAU, 28, Color(1.0, 0.8, 0.25, 0.8), 3)
+
 func _dibujar_barras() -> void:
 	if _visto.is_empty() or not _visto[0]:
 		return
@@ -292,6 +316,9 @@ func _process(delta: float) -> void:
 	_reticula.visible = _punto and partida.local.primera
 	var costado := partida.mapa.costado # ahí cada jugador tiene su ficha: ver costado.gd
 	_barras.visible = not costado
+	_robot.visible = partida.robot() != null and not panel_abierto()
+	if _robot.visible:
+		_robot.queue_redraw()
 	_estado.visible = not costado
 	if costado:
 		_mira.hide()
@@ -335,7 +362,7 @@ func _process(delta: float) -> void:
 	var a := Armas.LISTA[p.arma]
 	for l in [_estado, _fps, _tabla, _azules, _rojos, _bajas]: # con el menú abierto, que no se mezclen
 		l.modulate.a = 0.0 if panel_abierto() or partida.campana.en_cine else 1.0
-	_punto = (p.pilotea() or p.artilla() or p.en_torreta() or p.poder > 0 or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
+	_punto = (p.pilotea() or p.artilla() or p.en_torreta() or p.poder > 0 or p.auto is Gigante or not a.melee and not p.al_volante()) and p.vivo() and not partida.prueba.activa and not panel_abierto() and not partida.campana.en_cine
 	if not p.vivo():
 		_estado.text = "Te derribaron: un compañero te puede levantar quedándose a tu lado" if partida.campana.activa else "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.al_volante():
@@ -348,6 +375,8 @@ func _process(delta: float) -> void:
 				aviso("Hasta acá llega la cúpula")
 			elif _consejo > 0.0:
 				aviso("Chocá gente volando: la tirás lejos")
+		elif p.auto is Gigante:
+			_estado.text = "W A S D: caminar y girar   Clic: puñetazo (a lo alto, manotazo)\nClic derecho: rayo   Espacio: pisotón   R: tostadas"
 		elif p.auto is Pesada:
 			_estado.text += "\nClic: %s   E: bajar" % {Auto.Clase.EXCAVADORA: "bajar la pala", Auto.Clase.DEMOLEDORA: "revolear la bola", Auto.Clase.APLANADORA: "acelerón"}[p.auto.clase]
 			if p.auto.vida < p.auto.VIDA_MAX * 0.25:
@@ -418,10 +447,13 @@ func _process(delta: float) -> void:
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)
 	var seg := int(maxf(0, partida.tiempo))
-	var filas := "%d:%02d   a %d kills\n" % [seg / 60, seg % 60, Partida.META_EQUIPO if partida.con_equipos else Partida.META_BAJAS]
-	_azules.visible = partida.con_equipos
-	_rojos.visible = partida.con_equipos
-	if partida.con_equipos:
+	var filas := "%d:%02d   a %d kills\n" % [seg / 60, seg % 60, Partida.META_EQUIPO if partida.con_equipos else Partida.META_BAJAS] if not partida.mapa.gigante else "%d:%02d   daño al robot\n" % [seg / 60, seg % 60]
+	var de_a_equipos := partida.con_equipos and not partida.mapa.gigante
+	_azules.visible = de_a_equipos
+	_rojos.visible = de_a_equipos
+	if partida.sorpresa.cual:
+		filas = "%s\n" % Sorpresa.DATOS[partida.sorpresa.cual][0] + filas
+	if de_a_equipos:
 		var lados: Array[String] = ["", "AZULES   %d\n" % partida.puntos(1), "ROJOS   %d\n" % partida.puntos(2)]
 		for o in orden:
 			lados[o.equipo] += "%s   %d\n" % [o.nombre, o.bajas]

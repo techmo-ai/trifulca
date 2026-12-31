@@ -60,6 +60,8 @@ func _initialize() -> void:
 	yo.pide_baile = true
 	await pasos(30)
 	revisar(yo.estado == E.BAILE and yo.cuenta.bailes > 0, "baila")
+	await pasos(60)
+	revisar(m.sonidos.veces.get("ritmo", 0) > 0, "suena: ritmo")
 	yo.mover = Vector2(0, 1)
 	await pasos(2)
 	revisar(yo.estado == E.NORMAL, "al moverse deja de bailar")

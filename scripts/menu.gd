@@ -21,6 +21,8 @@ var _paginas := {}
 var _titulo: Label
 var _jugar: Button
 var _mapas: Array[Button] = []
+var _sorpresas: Array[Button] = []
+var _pilotos: Array[Button] = []
 var _modos: Array[Button] = []
 var _calidades: Array[Button] = []
 var _mandos: Array[Button] = []
@@ -300,7 +302,19 @@ func _pagina_partida(panel: Control) -> void:
 		nombres.append(m[0])
 	_mapas = _elegir(v, "MAPA", nombres, func(i): partida.elegir_mapa(i - 1), 5)
 	_hueco(v, 6)
-	_modos = _elegir(v, "MODO", ["Todos contra todos", "Azules contra rojos"], func(i): partida.poner_equipos(i == 1))
+	_modos = _elegir(v, "MODO", ["Todos contra todos", "Azules contra rojos", "Contra el robot"], func(i):
+		if i == 2:
+			partida.elegir_mapa(Mapa.ROBOT)
+			return
+		if partida.mapa.gigante:
+			partida.elegir_mapa(Mapa.CIUDAD)
+		partida.poner_equipos(i == 1))
+	var dos := _fila(v, 30)
+	_sorpresas = _elegir(_columna(dos, 4), "RONDAS SORPRESA Y LLUVIA DE ANIMALES", ["No", "Cada tanto", "En todas"], func(i): partida.sorpresas = i)
+	_pilotos = _elegir(_columna(dos, 4), "EL ROBOT GIGANTE LO MANEJA", ["La máquina", "Nosotros, por turnos"], func(i):
+		partida.robot_persona = i == 1
+		if partida.mapa.gigante:
+			partida.reiniciar())
 	_hueco(v, 6)
 	_texto(v, "BOTS", 18, Color(1, 1, 1, 0.6))
 	var h := _fila(v)
@@ -640,7 +654,9 @@ func ver() -> void:
 	# En una partida ajena, el mapa y los bots los elige quien la creó
 	var cliente := partida.red.es_cliente()
 	_marcar(_mapas, partida.mapa_elegido + 1, cliente or partida.campana.activa)
-	_marcar(_modos, int(partida.con_equipos), cliente or partida.campana.activa)
+	_marcar(_sorpresas, partida.sorpresas, cliente or partida.campana.activa)
+	_marcar(_pilotos, int(partida.robot_persona), cliente or partida.campana.activa)
+	_marcar(_modos, 2 if partida.mapa and partida.mapa.gigante else int(partida.con_equipos), cliente or partida.campana.activa)
 	_marcar(niveles, partida.dificultad, cliente)
 	_marcar(_calidades, partida.calidad + 1)
 	_marcar(_bordes, 0 if Modelo.borde_activo else 1)

@@ -6,6 +6,7 @@ const META_EQUIPO := 30
 const LUGARES := 10
 const COLORES: Array[Color] = [Color.WHITE, Color(0.25, 0.55, 1.0), Color(1.0, 0.28, 0.22)]
 const DURACION := 300.0
+const DURACION_ROBOT := 420.0
 const PERSONAJES := {"BR": "Rulo", "P8": "Carcajada", "P3": "Cero", "P5": "Fierro", "P1": "Tano", "P2": "Yuri", "P4": "Bruno", "P6": "Vito", "P7": "Nico", "B": "Chispa", "BT": "Tuerca", "BM": "Mora"}
 const OPCIONES := "user://opciones.cfg"
 var cantidad_bots := 3
@@ -13,6 +14,10 @@ var con_equipos := false
 var plantel: Array[Dictionary] = [] # lo elegido en esta PC para cada lugar: estilo y equipo
 var dificultad := 0
 var mapa_elegido := -1 # -1: cambia en cada ronda
+var sorpresa: Sorpresa
+var sorpresas := 1 # rondas sorpresa: 0 no, 1 cada tanto, 2 en todas
+var robot_persona := false # si al robot gigante lo maneja una persona, por turnos
+var _turno := 0
 var con_sombras := true
 const CALIDADES: Array[Dictionary] = [{"nombre": "mínima", "escala": 0.5}, {"nombre": "baja", "escala": 0.75}, {"nombre": "media", "escala": 1.0}, {"nombre": "alta", "escala": 1.0}]
 const FPS_MINIMO := 50.0
@@ -70,6 +75,7 @@ func _ready() -> void:
 	red.partida = self
 	add_child(red)
 	campana = Campana.new()
+	sorpresa = Sorpresa.new()
 	campana.partida = self
 	objetos = Objetos.new()
 	objetos.partida = self
@@ -107,6 +113,8 @@ func _ready() -> void:
 	mando.partida = self
 	add_child(mando)
 	add_child(campana)
+	sorpresa.partida = self
+	add_child(sorpresa)
 	add_child(prueba)
 	con_sombras = nivel == 3
 	poner_mapa(mapa_elegido if mapa_elegido >= 0 else 1)
@@ -229,6 +237,7 @@ func _armar_vehiculos() -> void:
 			Auto.Clase.COHETE: a = Cohete.new()
 			Auto.Clase.VACA, Auto.Clase.CHANCHO: a = Animal.new()
 			Auto.Clase.ELEVADOR: a = Elevador.new()
+			Auto.Clase.GIGANTE: a = Gigante.new()
 			_: a = Auto.new()
 		a.partida = self
 		a.clase = v[0]
@@ -348,7 +357,11 @@ func _leer_opciones() -> void:
 		en_casa = clampi(int(c.get_value("costado", "en_casa", 1)), 1, Costado.MAXIMO)
 		for k in Costado.MAXIMO:
 			controles[k] = clampi(int(c.get_value("costado", "control%d" % k, controles[k])), 0, Costado.NOMBRES.size() - 1)
-		mapa_elegido = clampi(int(c.get_value("juego", "mapa", -1)), -1, Mapa.LISTA.size() - 1)
+		mapa_elegido = int(c.get_value("juego", "mapa", -1))
+		if mapa_elegido != Mapa.ROBOT:
+			mapa_elegido = clampi(mapa_elegido, -1, Mapa.LISTA.size() - 1)
+		sorpresas = clampi(int(c.get_value("juego", "sorpresas", 1)), 0, 2)
+		robot_persona = bool(c.get_value("juego", "robot_persona", false))
 		calidad = clampi(int(c.get_value("juego", "calidad", -1)), -1, CALIDADES.size() - 1)
 		nivel = calidad if calidad >= 0 else clampi(int(c.get_value("juego", "nivel", nivel)), 0, nivel)
 		Sonidos.con_musica = bool(c.get_value("juego", "musica", true))
@@ -371,6 +384,8 @@ func guardar_opciones() -> void:
 		c.set_value("plantel", "estilo%d" % i, plantel[i].estilo)
 		c.set_value("plantel", "equipo%d" % i, plantel[i].equipo)
 	c.set_value("juego", "mapa", mapa_elegido)
+	c.set_value("juego", "sorpresas", sorpresas)
+	c.set_value("juego", "robot_persona", robot_persona)
 	c.set_value("juego", "calidad", calidad)
 	c.set_value("costado", "en_casa", en_casa)
 	c.set_value("costado", "rota", rota_costado)
@@ -567,6 +582,10 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador, escala := 
 	objetos.explotar(pos, radio, dano, autor)
 	campana.explotar(pos, radio, dano, autor)
 	for a in autos:
+		if a is Gigante:
+			if autor != a.conductor or autor == null and a.accion == Gigante.A.NADA: # las suyas no lo lastiman
+				a.explotar(pos, radio, dano, autor)
+			continue
 		var lejos := a.global_position.distance_to(pos)
 		if lejos < radio: # vuela por el aire, esté entero o roto
 			var fuerza := (1.0 - lejos / radio) * dano / 85.0 / a.masa
@@ -658,13 +677,14 @@ func limpiar_mapa() -> void:
 	objetos.reiniciar()
 	misiles.reiniciar()
 
-func reiniciar() -> void:
+func reiniciar(sigue := false) -> void:
 	hud.premios([])
 	if red.modo == Red.Modo.SERVIDOR:
 		red.premios.rpc([])
-	tiempo = DURACION
+	tiempo = DURACION_ROBOT if mapa.gigante else DURACION
 	terminada = false
 	limpiar_mapa()
+	sorpresa.empezar(sigue)
 	for i in peleadores.size():
 		peleadores[i].bajas = 0
 		peleadores[i].muertes = 0
@@ -674,6 +694,45 @@ func reiniciar() -> void:
 		var hacia := mapa.centro - donde
 		peleadores[i].giro = atan2(-hacia.x, -hacia.z)
 		peleadores[i].inclinacion = 0.0
+	if robot():
+		_empezar_robot()
+
+# --- Todos contra el robot ---
+
+func robot() -> Gigante:
+	return autos[-1] as Gigante if mapa.gigante and autos else null
+
+func _empezar_robot() -> void:
+	var g := robot()
+	var gente := peleadores.filter(func(p): return p.activo and es_persona(p))
+	var bots := peleadores.filter(func(p): return p.activo).size() - gente.size()
+	if robot_persona and gente.size() + bots > 1 and gente:
+		var p: Peleador = gente[_turno % gente.size()]
+		_turno += 1
+		gente.erase(p)
+		g.subir(p)
+		avisar("El robot lo maneja: %s. ¡Los demás, a bajarlo!" % p.nombre, 5.0)
+	else:
+		avisar("¡Llegó El Tostatrón! Rómpanle las dos rodillas y tírenle al pecho", 6.0)
+	g.dureza = maxf(0.6, 0.35 + gente.size() * 0.45 + bots * 0.2)
+
+func gano_robot(si: bool, _autor: Peleador = null) -> void:
+	terminada = true
+	_reinicio = 11.0
+	var lista := Risas.premios(peleadores.filter(func(p): return p.activo))
+	hud.premios(lista)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.premios.rpc(lista)
+	var c := robot().conductor
+	if si:
+		avisar("Se acabó el tiempo: ganó %s. Otra vez en 11 s" % (c.nombre if c else "El Tostatrón"), 11.0)
+	else:
+		var g := peleadores[0]
+		for p in peleadores:
+			if p.bajas > g.bajas:
+				g = p
+		avisar("¡LO HICIERON CHATARRA! El que más le pegó: %s. Otra vez en 11 s" % g.nombre, 11.0)
+		_festejar(peleadores.filter(func(p): return p.auto == null))
 
 func mejor_aparicion(quien: Peleador) -> Vector3:
 	if campana.activa:
@@ -685,6 +744,8 @@ func mejor_aparicion(quien: Peleador) -> Vector3:
 		for o in peleadores:
 			if o != quien and o.vivo() and o.visible and not o.aliado(quien):
 				cerca = minf(cerca, punto.distance_to(o.global_position))
+		if robot():
+			cerca = punto.distance_to(robot().global_position)
 		cerca = minf(cerca, 45.0) - (maxf(0.0, cerca - 60.0) * 0.5 if cerca < 1000.0 else 0.0) + randf() * 6.0
 		if cerca > record:
 			record = cerca
@@ -704,7 +765,7 @@ func anotar_baja(autor: Peleador, victima: Peleador) -> void:
 		red.baja.rpc(peleadores.find(autor), peleadores.find(victima), causa)
 	if autor and not terminada and not campana.activa and not es_persona(autor) and randf() < 0.3:
 		autor.set_meta("festeja", 0.5) # ver bot.gd
-	if autor and (puntos(autor.equipo) >= META_EQUIPO if con_equipos else autor.bajas >= META_BAJAS) and not prueba.activa and not campana.activa:
+	if autor and not mapa.gigante and (puntos(autor.equipo) >= META_EQUIPO if con_equipos else autor.bajas >= META_BAJAS) and not prueba.activa and not campana.activa:
 		_terminar()
 
 func puntos(equipo: int) -> int:
@@ -715,6 +776,9 @@ func puntos(equipo: int) -> int:
 	return n
 
 func _terminar() -> void:
+	if robot():
+		gano_robot(true)
+		return
 	terminada = true
 	_reinicio = 9.0
 	var lista := Risas.premios(peleadores.filter(func(p): return p.activo))
@@ -762,8 +826,9 @@ func _process(delta: float) -> void:
 		if _reinicio <= 0.0:
 			if rota_costado if mapa.costado else mapa_elegido < 0:
 				poner_mapa(mapa_siguiente())
-			reiniciar()
-			avisar("Mapa: " + Mapa.LISTA[numero_mapa][0], 3.0)
+			reiniciar(true)
+			if sorpresa.cual == Sorpresa.C.NADA:
+				avisar("Mapa: " + Mapa.nombre_de(numero_mapa), 3.0)
 	elif (red.en_linea() or not hud.panel_abierto()) and not prueba.activa:
 		tiempo -= delta
 		if tiempo <= 0.0:

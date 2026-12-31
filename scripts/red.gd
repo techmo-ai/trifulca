@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 24
+const PROTOCOLO := 25
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -52,6 +52,7 @@ func _ready() -> void:
 	process_physics_priority = -10 # antes que los peleadores
 	process_priority = -5 # y antes que los vehículos
 	multiplayer.peer_disconnected.connect(_se_fue)
+	multiplayer.peer_connected.connect(_sin_freno)
 	multiplayer.connected_to_server.connect(func(): saludar.rpc_id(1, PROTOCOLO, _nombre, partida.plantel[0].estilo))
 	multiplayer.connection_failed.connect(func(): if not encuentro.probando: salir("No se pudo conectar. Revisa la dirección y que el servidor esté abierto."))
 	multiplayer.server_disconnected.connect(func(): salir("Se cortó la conexión con el servidor."))
@@ -218,6 +219,7 @@ func saludar(protocolo: int, nombre: String, estilo: String) -> void:
 	rompibles.rpc_id(id, partida.rompibles.empaquetar(), partida.rompibles.empaquetar_zonas())
 	objetos.rpc_id(id, partida.objetos.empaquetar())
 	campana_estado.rpc_id(id, partida.campana.para_mandar())
+	campana_evento.rpc_id(id, "sorpresa", [partida.sorpresa.cual])
 	mandar_plantel()
 	partida.avisar("%s entró a la partida" % p.nombre, 3.0)
 	print("Entró %s (lugar %d)" % [p.nombre, lugar])
@@ -227,6 +229,14 @@ func _rechazar(id: int, motivo: String) -> void:
 	await get_tree().create_timer(1.0).timeout
 	if modo == Modo.SERVIDOR and multiplayer.get_peers().has(id):
 		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+# Si la demora pega un salto, ENet empieza a tirar paquetes a propósito, a veces todos, y se ve a los tirones.
+# Lo que se manda es poco y parejo: que nunca lo haga. (El tercer número es cuánto afloja en cada salto.)
+func _sin_freno(id: int) -> void:
+	var red := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var otro := red.get_peer(id) if red and (modo == Modo.SERVIDOR or id == 1) else null
+	if otro:
+		otro.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
 
 func _se_fue(id: int) -> void:
 	if modo != Modo.SERVIDOR or not _lugar_de.has(id):
@@ -541,6 +551,9 @@ func avisar_acierto(tirador: int, cabeza: bool, mato: bool, victima: int) -> voi
 
 @rpc("authority", "unreliable")
 func acierto(cabeza: bool, mato: bool, victima: int) -> void:
+	if victima < 0:
+		partida.hud.acierto(cabeza, mato)
+		return
 	partida.ver_acierto(cabeza, mato, partida.peleadores[clampi(victima, 0, partida.peleadores.size() - 1)])
 
 # Dónde estaba "o" en la pantalla de quien dispara. Sin esto, online hay que tirar adelantado.

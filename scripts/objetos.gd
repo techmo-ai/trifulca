@@ -100,13 +100,15 @@ func para_agarrar(p: Peleador) -> Dictionary:
 	var mejor := {}
 	for o in lista:
 		var d: float = p.global_position.distance_to(o.pos)
-		if d < radio and o.tipo < BOTIQUIN and p.slots[Armas.LISTA[o.tipo].slot] != o.tipo:
+		if d < radio and o.tipo < BOTIQUIN and partida.sorpresa.deja_agarrar(o.tipo) and p.slots[Armas.LISTA[o.tipo].slot] != o.tipo:
 			radio = d
 			mejor = o
 	return mejor
 
 # E: cambia el arma de ese slot por la del piso.
 func agarrar(p: Peleador, o: Dictionary, a_la_mano := false) -> void:
+	if not partida.sorpresa.deja_agarrar(o.tipo):
+		return
 	var s: int = Armas.LISTA[o.tipo].slot
 	var tenia := p.slots[s]
 	if tenia > Armas.PUNOS:

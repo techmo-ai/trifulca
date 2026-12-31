@@ -1827,7 +1827,10 @@ func _correr() -> void:
 	await cuadros(190)
 	yo.mover = Vector2.ZERO
 	revisar(yo.global_position.y > 3.5, "se sube la rampa a pie (altura %.1f)" % yo.global_position.y)
-	# Auto
+	# Auto. Sin cajas del cielo: si cae una justo adelante, el auto choca con ella (se prueban en cajas.gd)
+	m.objetos.lista = m.objetos.lista.filter(func(o): return not o.tipo in Objetos.CAJAS)
+	m.objetos.cambio()
+	m.objetos._t_caja = 9999.0
 	yo.aparecer(m.auto.global_position + Vector3(-2, 0, 0))
 	otro.aparecer(m.auto.global_position + Vector3(0, 0, -14))
 	await cuadros(70)
@@ -1881,7 +1884,7 @@ func _correr() -> void:
 	await foto("5_resultado")
 	yo.recargar()
 	await cuadros(3)
-	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo", "laser", "ballesta", "alarma", "chillido", "quejido", "propulsor", "gravedad", "confeti", "muu", "oinc", "desinfle", "silbido", "campanita", "resorte", "trompo"]): # esos son de la campaña, y los de muertes graciosas se prueban en risas.gd
+	for s in Sonidos.LISTA.keys().filter(func(x): return not x in ["aviso", "gancho", "motosierra", "rugido", "triunfo", "laser", "ballesta", "alarma", "chillido", "quejido", "propulsor", "gravedad", "confeti", "muu", "oinc", "gallina", "desinfle", "silbido", "campanita", "resorte", "trompo", "ritmo"]): # esos son de la campaña, y los de muertes graciosas y bailes se prueban en risas.gd
 		revisar(m.sonidos.veces.get(s, 0) > 0, "suena: %s (%d)" % [s, m.sonidos.veces.get(s, 0)])
 	# Música: el menú, cada mapa y la campaña tienen la suya
 	revisar(Sonidos.DE_MAPA.size() == Mapa.LISTA.size() and Sonidos.DE_MAPA.all(func(x): return Sonidos.MUSICAS.has(x)), "cada mapa tiene su música")

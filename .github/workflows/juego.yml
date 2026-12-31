@@ -30,6 +30,8 @@ jobs:
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/colgadas.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/costado.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/risas.gd
+      - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/sorpresa.gd
+      - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/robot.gd
       - name: Servidores públicos para encontrarse (no frena)
         continue-on-error: true
         run: /tmp/godot/godot --headless --path . -s tests/internet.gd
@@ -38,6 +40,7 @@ jobs:
       - run: /tmp/godot/godot --headless --path . -s tests/red_poderes.gd
       - run: /tmp/godot/godot --headless --path . -s tests/red_granja.gd
       - run: /tmp/godot/godot --headless --path . -s tests/red_costado.gd
+      - run: /tmp/godot/godot --headless --path . -s tests/red_robot.gd
   publicar:
     if: github.event_name == 'push'
     needs: probar

@@ -16,7 +16,7 @@ func _initialize() -> void:
 	m.jugador.set_physics_process(false)
 	m.lado.set_physics_process(false)
 	seed(5)
-	var cuales := range(Mapa.LISTA.size()) + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size())
+	var cuales := range(Mapa.LISTA.size()) + [Mapa.ROBOT] + range(Campana.DESDE, Campana.DESDE + Campana.MISIONES.size())
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--mapa="):
 			cuales = [int(a.trim_prefix("--mapa="))]
@@ -88,7 +88,7 @@ func _desde_el_agua(m) -> Dictionary:
 	return r
 
 func _mapa(m, k: int) -> void:
-	var nombre: String = Mapa.LISTA[k][0] if k < Campana.DESDE else Campana.MISIONES[k - Campana.DESDE].nombre
+	var nombre: String = Mapa.nombre_de(k) if k < Campana.DESDE else Campana.MISIONES[k - Campana.DESDE].nombre
 	m.campana.hechas = 0 if k < Campana.DESDE else 99 # sin guardar: las armas ganadas también tienen que estar apoyadas
 	m.pausar_bots(true)
 	m.bot_local.set_physics_process(false) # la pelea del mapa anterior lo deja prendido y con teclas apretadas
@@ -135,7 +135,7 @@ func _mapa(m, k: int) -> void:
 				mal.append(a)
 	revisar(mal.is_empty(), "%s: apariciones libres y unidas entre sí %s" % [nombre, str(mal.slice(0, 6)) if mal else ""])
 	mal = []
-	for a in m.autos.filter(func(x): return not x is Nave and not (x is Elevador and x.viaje.y == 0.0)): # esas vuelan solas
+	for a in m.autos.filter(func(x): return not x is Nave and not x is Gigante and not (x is Elevador and x.viaje.y == 0.0)): # esas vuelan solas
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = a._forma.shape
 		q.transform = Transform3D(Basis(Vector3.UP, a.giro_inicial), a.lugar) * a._forma.transform
@@ -173,7 +173,7 @@ func _mapa(m, k: int) -> void:
 		if p.roto or p.global_position.distance_to(p.origen) > 0.15:
 			mal.append([Pieza.T.keys()[p.tipo], p.origen, p.global_position])
 	revisar(mal.is_empty(), "%s: %d cosas rompibles bien apoyadas %s" % [nombre, m.rompibles.piezas.size(), str(mal.slice(0, 8)) if mal else ""])
-	if k >= Campana.DESDE: # la pelea de estos la hace el guion: ver tests/campana.gd
+	if k >= Campana.DESDE or k == Mapa.ROBOT: # su pelea se prueba en tests/campana.gd y tests/robot.gd
 		return
 	await _saltar(m, nombre)
 	m.objetos._t_caja = Objetos.CADA_CAJA
@@ -190,7 +190,7 @@ func _mapa(m, k: int) -> void:
 	var antes := {}
 	var solas := 0
 	var seg := 0
-	for i in 3600: # 25 segundos, o hasta 60 si todavía no hubo dos kills
+	for i in (7200 if m.mapa.pista else 3600): # 25 segundos, o hasta 60 si todavía no hubo dos kills (120 en la pista: corren carreras y se cruzan poco)
 		if i >= 1500 and m.peleadores.reduce(func(n, p): return n + p.bajas, 0) >= 2:
 			break
 		seg = i / 60 + 1

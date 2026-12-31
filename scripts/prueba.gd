@@ -71,7 +71,7 @@ func _terminar() -> void:
 	for i in n:
 		peor += orden[orden.size() - 1 - i]
 	var tam := DisplayServer.window_get_size()
-	var texto := "RESULTADO\nMapa: %s   Calidad: %s\nFPS promedio: %.1f\nFPS en el peor 1%%: %.1f\nTirones (más de 50 ms): %d\nEscala 3D: %d%%\nVentana: %dx%d\nProcesador: %s\nGráfico: %s\nControlador: %s\nSistema: %s" % [Mapa.LISTA[partida.numero_mapa][0], partida.nombre_calidad(),
+	var texto := "RESULTADO\nMapa: %s   Calidad: %s\nFPS promedio: %.1f\nFPS en el peor 1%%: %.1f\nTirones (más de 50 ms): %d\nEscala 3D: %d%%\nVentana: %dx%d\nProcesador: %s\nGráfico: %s\nControlador: %s\nSistema: %s" % [Mapa.nombre_de(partida.numero_mapa), partida.nombre_calidad(),
 		1000.0 * _cuadros.size() / suma, 1000.0 * n / peor, tirones, roundi(partida.get_viewport().scaling_3d_scale * 100), tam.x, tam.y,
 		OS.get_processor_name(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), OS.get_distribution_name() + " " + OS.get_version()]
 	print(texto)

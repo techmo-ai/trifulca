@@ -131,7 +131,8 @@ static func anotar(autor: Peleador, victima: Peleador, causa: int) -> void:
 	var tipo: String = {M.GOLPE: "cuerpo", M.CORTE: "cuerpo", M.CABEZA: "cabeza", M.EXPLOSION: "boom", M.ATROPELLO: "auto", M.FUEGO: "fuego"}.get(causa, "tiros")
 	a[tipo] = a.get(tipo, 0) + 1
 
-const PREMIOS := [ # [qué se cuenta, mínimo, título, texto]
+const PREMIOS := [["robot", 1, "HACE CHATARRA", "%d de daño al robot"],
+	 # [qué se cuenta, mínimo, título, texto]
 	["racha", 3, "IMPARABLE", "%d seguidas sin caer"],
 	["cuerpo", 2, "MANO PESADA", "%d a las piñas y a los golpes"],
 	["boom", 2, "PIROTECNIA", "%d por el aire"],

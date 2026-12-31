@@ -78,6 +78,8 @@ def main():
     guardar("desinfle", capa(1.7, lambda t: (0.6 if math.sin(2 * math.pi * (95 + 60 * math.sin(t * 9) + 90 * t) * t) > 0.3 else -0.5) * (0.6 + 0.4 * math.sin(2 * math.pi * 23 * t)) * min(1, t / 0.02) * (1 - t / 1.7)), 0.5, 1.0)
     guardar("silbido", capa(1.15, lambda t: math.sin(2 * math.pi * (1500 * t - 480 * t * t)) * min(1, t / 0.04) * (1 - t / 1.2)), 0.4)
     guardar("campanita", mezclar(tono(0.9, 2090, 2090, 0.22, 0.9), tono(0.9, 3140, 3140, 0.16, 0.5), tono(0.7, 4180, 4180, 0.1, 0.3, 0.05)), 0.5)
+    cloc = lambda d, f, l: [0.0] * int(d * R) + capa(l, lambda t: (math.sin(2 * math.pi * (f + 260 * math.sin(math.pi * t / l)) * t) + 0.5 * math.sin(4 * math.pi * f * t)) * math.sin(math.pi * t / l) * (0.7 + 0.3 * math.sin(2 * math.pi * 55 * t)))
+    guardar("gallina", mezclar(cloc(0.0, 620, 0.09), cloc(0.14, 600, 0.09), cloc(0.27, 640, 0.09), cloc(0.41, 760, 0.42)), 0.5, 1.4)
     guardar("resorte", capa(0.7, lambda t: math.sin(2 * math.pi * 150 * t + 5 * math.sin(2 * math.pi * 11 * t)) * math.exp(-t / 0.2)), 0.7, 1.4)
     guardar("trompo", capa(1.8, lambda t: math.sin(2 * math.pi * (180 * t + 210 * t * t)) * (0.55 + 0.45 * math.sin(2 * math.pi * (4 * t + 6 * t * t))) * min(1, t / 0.05) * (1 - t / 1.8)), 0.45, 1.2)
     bombo = lambda d: [0.0] * int(d * R) + tono(0.16, 130, 45, 0.07, 1.3)
