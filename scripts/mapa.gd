@@ -17,6 +17,10 @@ const LISTA := [
 	["Ciudad", preload("res://scripts/mapas/ciudad.gd")],
 	["Granja", preload("res://scripts/mapas/granja.gd")],
 	["Puente ácido", preload("res://scripts/mapas/puente.gd")],
+	["Oficinas", preload("res://scripts/mapas/oficinas.gd")],
+	["Refinería", preload("res://scripts/mapas/refineria.gd")],
+	["Andamios", preload("res://scripts/mapas/andamios.gd")],
+	["Molino", preload("res://scripts/mapas/molino.gd")],
 ]
 # Los de la campaña van aparte: se numeran desde Campana.DESDE.
 var portones := {} # nombre -> cuerpo que se corre cuando la historia lo abre
@@ -453,6 +457,18 @@ func saltos(puntos: Array, color: Color, base := 0.0, lado := 2.4) -> void:
 	for p: Vector3 in puntos.slice(1):
 		bloque(Vector3(p.x, base, p.z), Vector3(0.6, p.y - 0.4 - base, 0.6), color.darkened(0.35))
 		bloque(Vector3(p.x, p.y - 0.4, p.z), Vector3(lado, 0.4, lado), color)
+
+# Andamio: parantes, cruces en X a los costados y un piso arriba de cada nivel.
+func andamio(pos: Vector3, tam: Vector2, alto: float, niveles: int, metal := Color(0.62, 0.64, 0.68), tabla := Color(0.66, 0.5, 0.3)) -> void:
+	var h := alto / niveles
+	for x in [-0.5, 0.5]:
+		for z in [-0.5, 0.5]:
+			bloque(pos + Vector3(x * (tam.x - 0.2), 0, z * (tam.y - 0.2)), Vector3(0.16, alto - 0.2, 0.16), metal)
+	for k in niveles:
+		bloque(pos + Vector3.UP * (h * (k + 1) - 0.2), Vector3(tam.x, 0.2, tam.y), tabla)
+		for s in [-1.0, 1.0]:
+			for g in [-1.0, 1.0]:
+				adorno(pos + Vector3(0, h * (k + 0.5), s * (tam.y * 0.5 - 0.1)), Vector3(Vector2(tam.x, h).length() * 0.94, 0.07, 0.07), metal.darkened(0.15), false, Vector3(0, 0, g * atan2(h, tam.x)))
 
 func baranda(a: Vector3, b: Vector3, color := Color(0.85, 0.7, 0.2)) -> void:
 	var d := b - a

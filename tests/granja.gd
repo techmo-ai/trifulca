@@ -118,7 +118,8 @@ func _initialize() -> void:
 		if alto > 5.0:
 			bajo = minf(bajo, yo.global_position.y)
 	revisar(alto > 5.2 and bajo < 0.6 and yo.vida == 100, "el elevador sube y baja con uno arriba (%.1f a %.1f m)" % [bajo, alto])
-	e.global_position.y = 5.0
+	e._k = 5.0
+	e._quieta = 0.0
 	e._sube = -1.0
 	await _poner(yo, Vector3(-38.6, 0.1, 0))
 	await pasos(240)

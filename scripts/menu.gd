@@ -200,7 +200,7 @@ func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, 
 	if columnas:
 		(caja as GridContainer).columns = columnas
 	for s in ["separation", "h_separation", "v_separation"]:
-		caja.add_theme_constant_override(s, 10)
+		caja.add_theme_constant_override(s, 6 if columnas and s == "v_separation" else 10)
 	padre.add_child(caja)
 	var lista: Array[Button] = []
 	for i in opciones.size():
@@ -209,7 +209,7 @@ func _elegir(padre: Control, titulo: String, opciones: Array, accion: Callable, 
 			partida.guardar_opciones()
 			ver())
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(170 if columnas else ancho, 44)
+		b.custom_minimum_size = Vector2(170 if columnas else ancho, 34 if columnas else 44)
 		lista.append(b)
 	return lista
 

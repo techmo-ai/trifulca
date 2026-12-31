@@ -18,7 +18,8 @@ const COMBO := {
 }
 const PRIMER_GOLPE := {Armas.PUNOS: E.GOLPE1, Armas.BATE: E.BATAZO, Armas.ESPADA: E.TAJO, Armas.HACHA: E.HACHA1}
 const VIDA_MAX := 100
-const CHALECO_MAX := 75 # balas y la mitad de las explosiones le pegan primero al chaleco
+const CHALECO_MAX := 75 # balas y la mitad de las explosiones le pegan primero al chaleco; el casco tapa la cabeza
+const RETROCESO := 4.2 # metros por segundo que la minigun lo lleva para atrás
 const CORRE_Y_DISPARA := false # true: vuelve a como era antes, correr y disparar a la vez
 const LENTO := 3.2 # velocidad mientras dispara
 const QUEMA_FUERTE := 2.0 # segundos prendido hasta que el fuego se agranda
@@ -479,7 +480,10 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 		_ultimo = autor
 		_t_ultimo = 4.0
 		cantidad = maxi(1, roundi(cantidad * partida.factor_dano(autor, self)))
-	if chaleco > 0 and causa != M.CABEZA and tipo in ["bala", "explosion"]:
+	if chaleco > 0 and causa == M.CABEZA: # el casco: vale como un tiro al cuerpo
+		cantidad = maxi(1, roundi(cantidad / multiplo_cabeza()))
+		causa = M.BALA
+	if chaleco > 0 and tipo in ["bala", "explosion"]:
 		var tapa := mini(chaleco, cantidad if tipo == "bala" else cantidad / 2)
 		chaleco -= tapa
 		cantidad -= tapa
@@ -498,6 +502,9 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 
 # A los jefes, las armas que tiran sin parar les hacen menos (Armas "jefe"), y en la cabeza un tercio más en vez del
 # doble. Lo que se pierde al redondear queda para el próximo tiro.
+func multiplo_cabeza() -> float:
+	return Armas.CABEZA if partida.campana.activa else Armas.CABEZA_VERSUS
+
 var _resto := 0.0
 func _aguantar(cantidad: int, autor: Peleador, causa: int) -> int:
 	var real: float = cantidad * Armas.LISTA[autor.arma].get("jefe", 1.0) * (1.35 / Armas.CABEZA if causa == M.CABEZA else 1.0) + _resto
@@ -941,7 +948,10 @@ func _normal(delta: float) -> void:
 			velocity.y = maxf(velocity.y, -3.5 + GRAVEDAD * delta)
 	if not piso and dir.length() > 0.3 and velocity.y < 1.5 and e.is_empty() and poder != Poderes.MAMUT and _buscar_borde(dir.normalized()):
 		return
-	_deslizar(dir * rapidez, 70.0 if piso else 28.0, delta)
+	var atras := Vector3.ZERO
+	if a.has("pesada") and atacar and _arranque >= a.arranque and recargando <= 0.0 and balas[arma] > 0: # la minigun lo arrastra; agachado, menos
+		atras = Basis(Vector3.UP, giro) * Vector3.BACK * (RETROCESO * 0.4 if agachado else RETROCESO)
+	_deslizar(dir * rapidez + atras, 70.0 if piso else 28.0, delta)
 	if poder:
 		Poderes.limitar(self)
 	_arranque = move_toward(_arranque, 1.0 if atacar and recargando <= 0.0 else 0.0, delta)
@@ -1339,6 +1349,8 @@ func _escupir(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) ->
 		r.collider.danar(4, self)
 	elif r and r.collider is Maquina:
 		r.collider.danar(5, self)
+	elif r and r.collider.has_meta("id"):
+		partida.objetos.golpear(r.collider.get_meta("id"), 4, self)
 	elif r and r.collider is Pieza:
 		partida.rompibles.golpear(r.collider, 5, "bala", r.position, r.normal, hacia, self)
 	if balas[arma] % 5 == 0:
@@ -1348,7 +1360,8 @@ func _escupir(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) ->
 func _empujar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) -> void:
 	var fin: Vector3 = desde + hacia * a.alcance
 	partida.efectos.pulso(origen, origen + hacia * 7.0)
-	var golpea: float = a.get("fuerza", 1.0)
+	var versus: float = a.get("versus", 1.0) if not partida.campana.activa else 1.0
+	var golpea: float = a.get("fuerza", 1.0) * (0.6 if versus < 1.0 else 1.0)
 	partida.sonidos.en(a.sonido, origen)
 	partida.red.difundir_ataque(self, origen, PackedVector3Array([origen + hacia * 7.0]))
 	if partida.red.es_cliente():
@@ -1360,7 +1373,7 @@ func _empujar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) ->
 		if d.length() > a.alcance or (d.length() > 1.5 and d.normalized().dot(hacia) < 0.72) or not _llega(o):
 			continue
 		var fuerza: float = 1.0 - 0.45 * d.length() / a.alcance
-		if o.danar(a.dano * (3 if o.rol.has("jefe") else 1), Vector3.ZERO, self, "explosion"):
+		if o.danar(roundi(a.dano * versus) * (3 if o.rol.has("jefe") else 1), Vector3.ZERO, self, "explosion"):
 			partida.acierto(self, false, not o.vivo(), o)
 			if o.derribable():
 				o.derribar((Vector3(hacia.x, 0, hacia.z).normalized() * 15.0 + Vector3.UP * 11.0) * fuerza * golpea)
@@ -1377,6 +1390,7 @@ func _empujar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3) ->
 func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp: float, ayuda: float) -> void:
 	var fines := PackedVector3Array()
 	var pinchazos := [] # [vehículo, rueda]
+	var cajas := {}
 	var tocados := {} # rival -> [perdigones, en la cabeza]
 	var autos := {}
 	var maquinas := {}
@@ -1396,6 +1410,8 @@ func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp
 				var rueda := v.rueda_en(desde, t.fin + dir * (0.5 if t.auto == v else 0.0)) if v != auto else -1
 				if rueda >= 0:
 					pinchazos.append([v, rueda])
+			if t.caja:
+				cajas[t.caja] = cajas.get(t.caja, 0) + 1
 			if t.maquina:
 				maquinas[t.maquina] = maquinas.get(t.maquina, 0) + 1
 			if t.auto:
@@ -1412,12 +1428,15 @@ func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp
 	partida.sonidos.en(a.sonido, origen)
 	partida.red.difundir_ataque(self, origen, fines)
 	partida.campana.ruido(self, a)
+	for q in cajas:
+		partida.objetos.golpear(q.get_meta("id"), a.dano * cajas[q], self)
 	for q in maquinas:
 		q.danar(maxi(1, roundi(a.dano * maquinas[q] * a.get("jefe", 1.0))), self)
+	var justo: float = 1.0 if partida.campana.activa else a.get("versus", Armas.VERSUS)
 	for o: Peleador in tocados:
 		var n: int = tocados[o][0]
 		var cabeza: bool = tocados[o][1]
-		if o.danar(roundi(a.dano * n * (Armas.CABEZA if cabeza else 1.0)), hacia * a.empuje * n, self, "bala", M.CABEZA if cabeza else (M.ESCOPETA if n >= 4 else M.BALA)):
+		if o.danar(maxi(1, roundi(a.dano * n * justo * (multiplo_cabeza() if cabeza else 1.0))), hacia * a.empuje * n, self, "bala", M.CABEZA if cabeza else (M.ESCOPETA if n >= 4 else M.BALA)):
 			partida.acierto(self, cabeza, not o.vivo(), o)
 			if n >= 6 and o.vivo(): # escopetazo de cerca: lo tira
 				o.derribar(hacia * 7.0 + Vector3.UP * 3.5)
@@ -1450,7 +1469,9 @@ func _trazar(desde: Vector3, hacia: Vector3, alcance: float, ayuda: float) -> Di
 			break
 		q.exclude = q.exclude + [z.get_rid()]
 		r = get_world_3d().direct_space_state.intersect_ray(q)
-	var t := {"piezas": piezas, "fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto, "maquina": r.get("collider") as Maquina}
+	var t := {"piezas": piezas, "fin": r.position if r else q.to, "victima": null, "cabeza": false, "auto": r.get("collider") as Auto, "maquina": r.get("collider") as Maquina, "caja": null}
+	if r and r.collider.has_meta("id"):
+		t.caja = r.collider
 	# A los rivales se les apunta donde el tirador los ve, no donde ya están en el servidor.
 	for o in partida.peleadores:
 		if o == self or not o.vivo() or o.adentro() or aliado(o) or o.sumergido():

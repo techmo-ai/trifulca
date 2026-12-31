@@ -68,6 +68,18 @@ func _servidor() -> void:
 	if ana.auto:
 		ana.auto.bajar(ana)
 	ana.poner_poder(Poderes.GRANDOTE)
+	await espera(1.0)
+	ana.aparecer(Vector3(5, 0.2, 29)) # lejos de la vaca
+	ana.poner_poder(Poderes.GRANDOTE)
+	await espera(0.5)
+	var lugar := Vector3(5, 0, 27.2)
+	m.objetos._agregar(Objetos.CAJAS[3], lugar, lugar + Vector3.UP * 12.0, Objetos.VIDA_CAJA, 0, -2)
+	m.objetos.cambio()
+	limite = 8.0
+	while m.objetos.lista.any(func(o): return o.tipo == Objetos.CAJAS[3] and o.pos == lugar) and limite > 0.0:
+		await espera(0.05)
+		limite -= 0.05
+	revisar(limite > 0.0, "Ana rompe la caja que cayó")
 	limite = 10.0
 	while OS.is_process_running(otro) and limite > 0.0:
 		await espera(0.05)
@@ -125,4 +137,20 @@ func _cliente() -> void:
 		await espera(0.05)
 		limite -= 0.05
 	revisar(yo.poder == Poderes.GRANDOTE and yo.vida == 300, "se agranda")
+	limite = 4.0
+	while not m.objetos.lista.any(func(o): return o.tipo == Objetos.CAJAS[3] and o.pos.distance_to(yo.global_position) < 3.0) and limite > 0.0:
+		await espera(0.05)
+		limite -= 0.05
+	revisar(limite > 0.0, "ve caer la caja dorada")
+	var cual: Array = m.objetos.lista.filter(func(o): return o.tipo == Objetos.CAJAS[3] and o.pos.distance_to(yo.global_position) < 3.0).map(func(o): return o.id)
+	await espera(1.4)
+	limite = 5.0
+	while cual and m.objetos.lista.any(func(o): return o.id == cual[0]) and limite > 0.0:
+		yo.giro = 0.0
+		yo.atacar = fmod(limite, 0.4) < 0.2
+		await espera(0.05)
+		limite -= 0.05
+	yo.atacar = false
+	revisar(limite > 0.0, "la rompe a trompadas")
+	await espera(0.4)
 	m.red.salir()

@@ -462,6 +462,24 @@ def puente():  # goteo, alarma lejana y bajo pesado
                 t.nota(c * 4 + q, b + n, 0.9, "cuad", 0.08, ataque=0.02, caida=0.5, corte=1900, vib=1.2)
     return t.x
 
+def _tema(bpm, bajos, patron, frases, voz, arpegio, bombos, cajas_):  # base común de los mapas chicos
+    t = Tema(60 / bpm, len(bajos) * 4)
+    for c, b in enumerate(bajos):
+        for q, n in patron: t.nota(c * 4 + q, b + n, 0.4, "tri", 0.45, caida=0.18, corte=800)
+        for q in bombos: t.bombo(c * 4 + q, 0.6)
+        for q in cajas_: t.caja(c * 4 + q, 0.26)
+        for k in range(8):
+            t.plato(c * 4 + k / 2, 0.05 if k % 2 else 0.025)
+            t.nota(c * 4 + k / 2, b + 24 + arpegio[k], 0.3, "cuad", 0.06, caida=0.09, corte=2800)
+        for q, n in frases[c % len(frases)] if c >= 4 else []:
+            t.nota(c * 4 + q, b + 24 + n, 0.7, voz, 0.13, ataque=0.02, caida=0.4, corte=3600, vib=1.0)
+    return t.x
+
+def oficinas(): return _tema(118, [36, 41, 34, 39] * 4, [(0, 0), (1.5, 12), (2.5, 7), (3.5, 10)], [[(0, 15), (1.5, 14), (2.5, 10)], [(0.5, 12), (2, 7)], [(0, 14), (1, 17), (3, 15)], []], "seno", [0, 7, 10, 14, 10, 7, 14, 10], (0, 2.5), (1, 3))
+def refineria(): return _tema(140, [31, 31, 34, 30] * 4, [(k / 2, 0 if k % 3 else 12) for k in range(8)], [[(0, 12), (0.75, 15), (1.5, 18)], [], [(0, 17), (2, 13)], [(1, 12), (3, 6)]], "sierra", [0, 12, 3, 12, 6, 12, 3, 12], (0, 0.75, 2, 2.75), (1, 3))
+def andamios(): return _tema(108, [38, 38, 43, 45] * 4, [(0, 0), (0.75, 0), (2, 7), (3, 12)], [[(0, 12), (1, 16), (2, 19)], [(0, 21), (1.5, 19)], [(0, 16), (2, 12)], [(0.5, 14), (1.5, 11), (3, 7)]], "tri", [0, 4, 7, 12, 7, 4, 16, 12], (0, 0.75, 2), (1, 1.75, 3))
+def molino(): return _tema(96, [40, 45, 47, 40] * 4, [(0, 0), (1, 7), (2, 12)], [[(0, 19), (1, 15), (2, 12)], [(0, 15), (2, 19)], [(0, 16), (1.5, 14), (3, 11)], [(0, 12)]], "seno", [0, 7, 12, 7, 15, 12, 7, 12], (0, 2), (3,))
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -498,6 +516,10 @@ def main():
     guardar("musica_ciudad", ciudad(), 0.8)
     guardar("musica_granja", granja(), 0.8)
     guardar("musica_puente", puente(), 0.8)
+    guardar("musica_oficinas", oficinas(), 0.78)
+    guardar("musica_refineria", refineria(), 0.78)
+    guardar("musica_andamios", andamios(), 0.78)
+    guardar("musica_molino", molino(), 0.78)
     n = int(1.2 * R); t = np.arange(n) / R
     guardar("muu", grave(np.tanh(2 * desliza(1.2, 150, 118, "sierra") * (1 + 0.15 * np.sin(2 * np.pi * 6 * t))), 620) * env(n, 0.12, 0.9, 0.35), 0.7)
     n = int(0.42 * R); t = np.arange(n) / R

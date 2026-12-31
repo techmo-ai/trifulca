@@ -1,7 +1,8 @@
 class_name Elevador
 extends Auto
-# Plataforma que sube y baja sola. Es un vehículo sin volante: así el que va parado arriba se mueve con ella también online.
-const ALTO := 5.0
+# Plataforma que va y viene sola: elevador o balsa, según "viaje". Es un vehículo sin volante: así el que va parado arriba se mueve con ella también online.
+var viaje := Vector3.UP * 5.0 # hasta dónde llega desde su lugar
+var _k := 0.0 # metros recorridos
 const ESPERA := 2.2
 var _sube := 1.0
 var _quieta := ESPERA
@@ -37,6 +38,7 @@ func impulso(_v: Vector3, _donde: Vector3) -> void:
 func reponer() -> void:
 	super()
 	_sube = 1.0
+	_k = 0.0
 	_quieta = ESPERA
 
 func _physics_process(delta: float) -> void:
@@ -44,13 +46,14 @@ func _physics_process(delta: float) -> void:
 	_quieta -= delta
 	if _quieta > 0.0:
 		return
-	if _sube < 0.0: # con alguien abajo, espera
+	if _sube < 0.0 and viaje.y > 0.0: # con alguien abajo, espera
 		for p in partida.peleadores:
 			var l := p.global_position - global_position
 			if p.vivo() and absf(l.x) < 1.8 and absf(l.z) < 1.8 and l.y < 0.0 and l.y > -p.alto() - 0.15:
 				return
-	global_position.y = clampf(global_position.y + _sube * 2.6 * delta, lugar.y, lugar.y + ALTO)
-	if (_sube < 0.0 and global_position.y < lugar.y + 0.01) or (_sube > 0.0 and global_position.y > lugar.y + ALTO - 0.01):
+	_k = clampf(_k + _sube * 2.6 * delta, 0.0, viaje.length())
+	global_position = lugar + viaje.normalized() * _k
+	if (_sube < 0.0 and _k <= 0.0) or (_sube > 0.0 and _k >= viaje.length()):
 		_sube = -_sube
 		_quieta = ESPERA
 		partida.sonar("metal", global_position)

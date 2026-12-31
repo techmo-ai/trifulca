@@ -339,6 +339,8 @@ func _process(delta: float) -> void:
 			aviso("¡TE ESTÁS QUEMANDO! " + ("C: rodar para apagarte" if p.auto == null else "E: bajate y rodá con C"))
 		elif o:
 			aviso("E: agarrar " + Objetos.nombre(o.tipo))
+		elif p.auto == null and partida.objetos.caja_cerca(p):
+			aviso(Objetos.nombre(partida.objetos.caja_cerca(p).tipo) + ": rompela a golpes o a tiros")
 		elif p.auto:
 			if _consejo > 0.0 and p.pasajero():
 				aviso("Vas con %s   Clic: disparar   E: bajar" % (p.auto.conductor.nombre if p.auto.conductor else "nadie"))
