@@ -213,6 +213,14 @@ func _acompanar_heroe(delta: float) -> bool:
 	if _esquivar():
 		return true
 	var caido := c.a_levantar(p)
+	if caido and p.auto and not p.pasajero(): # manejando: se acerca, y se baja a levantarlo
+		p.atacar = false
+		if caido.global_position.distance_to(p.global_position) > 9.0:
+			chofer._seguir(p.auto, caido.global_position, 0.7, delta)
+		else:
+			p.soltar_ordenes()
+			p.auto.bajar(p)
+		return true
 	if caido:
 		if caido.global_position.distance_to(p.global_position) > 1.4:
 			_caminar_a(caido.global_position, delta)

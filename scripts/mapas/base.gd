@@ -15,7 +15,7 @@ func armar() -> void:
 	zona = Rect2(-112, -92, 224, 184)
 	centro = Vector3(0, 0, 0)
 	vista = Vector3(88, 44, 2)
-	lado_zona = 110.0
+	lado_zona = 170.0
 	baldosa = 14.0
 	lejos = 460.0
 	con_auto = false
