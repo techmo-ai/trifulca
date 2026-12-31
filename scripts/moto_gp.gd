@@ -49,22 +49,6 @@ func _andar(delta: float) -> void:
 	_avanzar(delta, 12.0)
 	_atropellar(delta, 6.0, 1.5)
 
-# De costado contra la baranda, resbala. De frente, vuelan todos.
-func _chocar(fuerza: float, n: Vector3) -> void:
-	var de_lleno := fuerza * absf(basis.z.dot(n))
-	if conductor == null or de_lleno < 19.0:
-		return
-	partida.golpe(global_position + Vector3.UP * 0.7, true)
-	partida.sonar("derrumbe", global_position)
-	var sale := n * 5.0 - basis.z * 2.0 + Vector3.UP * 7.0
-	var todos := ocupantes()
-	vaciar()
-	for i in todos.size():
-		var p := todos[i]
-		p.danar(roundi((de_lleno - 12.0) * 1.6), Vector3.ZERO, null, "caida")
-		if p.vivo():
-			p.imponer(Peleador.E.CAIDO, sale + basis.x * [0.0, 2.6][(todos.size() - 1 - i) % 2])
-
 # El que se tira andando fuerte, rueda.
 func bajar(p: Peleador = null) -> void:
 	if p == null:

@@ -7,7 +7,7 @@ enum E { NORMAL, GOLPE1, GOLPE2, GOLPE3, BATAZO, PATADA, TACKLE, RODAR, GOLPEADO
 # Causas de muerte: cada una tiene su animación.
 enum M { BALA, CABEZA, GOLPE, CORTE, EXPLOSION, ATROPELLO, CAIDA, ESCOPETA, FUEGO, ACIDO }
 const CAUSA := {"bala": M.BALA, "melee": M.GOLPE, "patada": M.GOLPE, "auto": M.ATROPELLO, "explosion": M.EXPLOSION, "misil": M.EXPLOSION, "caida": M.CAIDA, "aplastado": M.CAIDA, "fuego": M.FUEGO, "acido": M.ACIDO}
-const CAIDA_LIBRE := 3.0 # metros que se pueden caer sin lastimarse
+const CAIDA_LIBRE := 7.0 # metros que se pueden caer sin lastimarse
 const DURA := {E.ATADO: 1.9, E.GOLPE1: 0.3, E.GOLPE2: 0.3, E.GOLPE3: 0.44, E.BATAZO: 0.55, E.TAJO: 0.5, E.RODAR: 0.45, E.GOLPEADO: 0.32, E.CAIDO: 1.3, E.AGARRADO: 1.2, E.AGARRE: 1.2, E.BATE2: 0.5, E.BATE3: 0.7, E.TAJO2: 0.46, E.TAJO3: 0.6, E.HACHA1: 0.64, E.HACHA2: 0.6, E.HACHA3: 0.8, E.TREPAR: 0.42}
 # Golpes en cadena. estado -> [siguiente, cuándo pega, desde cuándo se encadena, daño, ¿tira al rival?]
 const COMBO := {
@@ -52,7 +52,7 @@ var activo := true # lugar ocupado por alguien o por un bot
 var mover := Vector2.ZERO # x = derecha, y = adelante
 var correr := false
 var saltar := false
-var rodar := false # C: tackle si corre, rodada si no
+var rodar := false # Shift: tackle si corre, rodada si no
 var atacar := false
 var apuntar := false # con armas melee: bloquear
 var freno := false
@@ -864,7 +864,7 @@ func _aterrizar(caida: float) -> void:
 	if partida.red.es_cliente() or estado in [E.TACKLE, E.RODAR, E.AGARRE]:
 		return
 	danar(ceili((caida - CAIDA_LIBRE) * 11.0), Vector3.ZERO, culpable(), "caida")
-	if caida > 6.0 and vivo() and estado == E.NORMAL:
+	if caida > 10.0 and vivo() and estado == E.NORMAL:
 		imponer(E.CAIDO, Vector3.ZERO)
 
 # Quién se lleva la kill si se cae, se quema o termina en el ácido.

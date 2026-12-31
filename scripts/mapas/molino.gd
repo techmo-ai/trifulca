@@ -99,13 +99,13 @@ func _harinera() -> void:
 	lampara(Vector3(20, 7.3, -17), Color(1.0, 0.82, 0.5), 12, 2.0)
 
 func _grua() -> void: # base en el patio; el brazo pasa sobre el camino
-	bloque(Vector3(9, 0, 15), Vector3(2.4, 1.2, 2.4), PIEDRA)
-	bloque(Vector3(9, 1.2, 15), Vector3(0.9, 9.8, 0.9), AMARILLO)
-	bloque(Vector3(5, 11.0, 15), Vector3(18, 0.7, 0.9), AMARILLO)
-	bloque(Vector3(13, 9.8, 15), Vector3(1.8, 1.2, 1.4), METAL.darkened(0.3))
-	adorno(Vector3(5.5, 12.3, 15), Vector3(7.4, 0.12, 0.12), METAL, false, Vector3(0, 0, 0.3))
-	colgado(Vector3(-2.5, 6.0, 15), Vector3(2.2, 1.8, 2.2), 11.0)
-	colgado(Vector3(3.5, 6.6, 15), Vector3(1.8, 1.5, 1.8), 11.0)
+	bloque(Vector3(9, 0, 4.2), Vector3(2.4, 1.2, 2.4), PIEDRA)
+	bloque(Vector3(9, 1.2, 4.2), Vector3(0.9, 9.8, 0.9), AMARILLO)
+	bloque(Vector3(4, 11.0, 4.2), Vector3(21, 0.7, 0.9), AMARILLO)
+	bloque(Vector3(6, 9.8, 4.2), Vector3(1.8, 1.2, 1.4), METAL.darkened(0.3))
+	adorno(Vector3(5.5, 12.3, 4.2), Vector3(7.4, 0.12, 0.12), METAL, false, Vector3(0, 0, 0.3))
+	colgado(Vector3(-5, 3.4, 4.3), Vector3(2.2, 1.6, 2.2), 11.0)
+	colgado(Vector3(13.2, 2.5, 4.2), Vector3(2.2, 1.5, 2.2), 11.0)
 
 func _cosas() -> void:
 	cajas([Vector3(-22, 0, 16), Vector3(-23.3, 0, 16), Vector3(-22.6, 1.2, 16), Vector3(6, 0, -10), Vector3(25, 0, -20), Vector3(19, 0, 11), Vector3(4, 4, -21), Vector3(25, 4, 11), Vector3(-25, 0, -8)])

@@ -27,6 +27,7 @@ jobs:
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/poderes.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/granja.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/cajas.gd
+      - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/colgadas.gd
       - name: Servidores públicos para encontrarse (no frena)
         continue-on-error: true
         run: /tmp/godot/godot --headless --path . -s tests/internet.gd

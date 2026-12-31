@@ -203,8 +203,8 @@ func _grua() -> void:
 		baranda(o + Vector3(3.5 * s, 12, 3.5), o + Vector3(1.0 * s, 12, 3.5))
 		for z in [-3.3, 3.3]:
 			bloque(o + Vector3(3.3 * s, 0, z), Vector3(0.3, 11.75, 0.3), HIERRO)
-	colgado(o + Vector3(18, 9.0, 0), Vector3(3.2, 2.0, 3.2), 35.8)
-	colgado(o + Vector3(36, 12.0, 0), Vector3(5.0, 0.6, 1.4), 35.8)
+	colgado(o + Vector3(7.2, 10.4, 0), Vector3(3.2, 1.5, 3.2), 35.8)
+	colgado(o + Vector3(13.6, 11.3, 0), Vector3(5.0, 0.6, 1.8), 35.8)
 
 func _contenedor(p: Vector3, largo_x: bool, color: Color) -> void:
 	var tam := Vector3(7.0, 2.7, 2.7) if largo_x else Vector3(2.7, 2.7, 7.0)

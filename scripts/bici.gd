@@ -67,19 +67,12 @@ func _andar(delta: float) -> void:
 	_avanzar(delta, 12.0)
 	_atropellar(delta, 6.0, 0.9)
 
-# Solo se cae si va a fondo y de lleno contra algo. Rozando o más despacio, frena y sigue arriba.
+# Chocar no tira ni lastima a nadie: rebota un poco y sigue.
 func _chocar(fuerza: float, n: Vector3) -> void:
-	if conductor == null or fuerza < veloz_bici * 0.86 or absf(basis.z.dot(n)) < 0.8:
+	if conductor == null or fuerza < minf(veloz_bici * 0.6, 12.0) or absf(basis.z.dot(n)) < 0.8:
 		return
-	partida.golpe(global_position + Vector3.UP * 0.7, true)
-	var sale := (n * 2.5 - basis.z * 1.5) + Vector3.UP * 4.0
-	var todos := ocupantes()
-	vaciar()
-	for i in todos.size(): # cada uno para un lado
-		var p := todos[i]
-		p.danar(roundi((fuerza - 5.0) * 2.2), Vector3.ZERO, null, "caida")
-		if p.vivo():
-			p.imponer(Peleador.E.CAIDO, sale + basis.x * [0.0, 2.2, -2.2][(todos.size() - 1 - i) % 3])
+	partida.golpe(global_position + Vector3.UP * 0.7, fuerza > 19.0)
+	rapidez = -signf(rapidez) * minf(3.5, fuerza * 0.2)
 
 func _hundirse() -> void:
 	vaciar() # la bici vuelve sola; a la gente la alcanza el agua

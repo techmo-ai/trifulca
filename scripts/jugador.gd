@@ -16,6 +16,9 @@ var _vista: MeshInstance3D # el arma y las manos, pegadas a la cámara
 var _paso := 0.0
 var _balas := -1
 var _arma := -1
+var _corre := false # doble toque de W: corre hasta que la suelte
+var _toco_w := -9.0 # cuándo la apretó por última vez, en segundos
+const DOBLE_TOQUE := 0.32
 var _t_morir := 0.0 # hace cuánto que mantiene la T
 var _apretaba := false
 var _alto := 1.65
@@ -92,7 +95,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_1, KEY_2, KEY_3: p.elegir_slot(e.physical_keycode - KEY_1 + 1)
 			KEY_R: p.pide_recargar = true
-			KEY_C: p.rodar = p.auto == null
+			KEY_W:
+				var ahora := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
+				_corre = _corre or ahora - _toco_w < DOBLE_TOQUE
+				_toco_w = ahora
+			KEY_SHIFT: p.rodar = p.auto == null and not p.volando # volando, es embestir
 			KEY_Z: # para notebooks sin ruedita: pasa al siguiente y después vuelve
 				if p.en_mira():
 					acercar(1 if zoom < ZOOM.size() - 1 else -zoom)
@@ -123,12 +130,13 @@ func _physics_process(delta: float) -> void:
 			p.pide_morir = true
 	else:
 		_t_morir = 0.0
+	_corre = _corre and Input.is_physical_key_pressed(KEY_W) and p.auto == null
 	var vuela := p.pilotea()
 	if p.al_volante() and not vuela and not p.artilla():
 		p.apuntar = false
 		p.atacar = libre and (p.auto is Pesada or p.auto is Cohete) and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p)) # trabaja, o acelera a fondo
 		return
-	p.correr = Input.is_physical_key_pressed(KEY_SHIFT) or j.corre
+	p.correr = _corre or j.corre or (p.volando and Input.is_physical_key_pressed(KEY_SHIFT))
 	p.atacar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p))
 	p.apuntar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or j.apunta(p))
 	if not vuela and not p.artilla():

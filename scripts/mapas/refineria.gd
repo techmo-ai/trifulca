@@ -66,11 +66,11 @@ func _puentes() -> void:
 	piso(-1.4, -9.2, 1.4, -4, 4.2, ACERO, [], 0.3)
 	piso(-1.4, 4, 1.4, 9.2, 4.2, ACERO, [], 0.3)
 	piso(-1.4, 9.2, 8.2, 11.6, 4.2, ACERO, [], 0.3)
-	for p in [Vector3(-3, 0, -15.5), Vector3(3.5, 0, -15.5), Vector3(-18.5, 0, 0.0), Vector3(18.5, 0, -3.5), Vector3(-11, 0, 0)]:
+	for p in [Vector3(-6, 0, -15.2), Vector3(-0.6, 0, -15.2), Vector3(-18.5, 0, -6), Vector3(18.5, 0, 6), Vector3(-7.4, 0, 0)]:
 		bloque(Vector3(p.x, 12, p.z), Vector3(7, 0.5, 0.5), AMARILLO.darkened(0.3)) # viga con su carga
 		for s in [-1.0, 1.0]:
 			adorno(Vector3(p.x + 3.3 * s, 2.5, p.z), Vector3(0.35, 19, 0.35), AMARILLO.darkened(0.3))
-		colgado(p + Vector3.UP * 6.4, Vector3(2.0, 1.6, 2.0), 12)
+		colgado(p + Vector3.UP * 2.6, Vector3(2.0, 1.6, 2.0), 12)
 
 func _noroeste() -> void: # sala de control con techo transitable
 	muro(Vector2(-27, -21.5), Vector2(-9, -21.5), 0, 3.9, ROJO, [[3, 4, 1.0, 3.0, T.VIDRIO], [11, 4, 1.0, 3.0, T.VIDRIO]])

@@ -374,7 +374,7 @@ func t(texto: String) -> String:
 	var baja := nombre(manejar.bajar if maneja else (pie.rodar if p.auto or p.poder == Poderes.COLIBRI else pie.agachar))
 	var clic := nombre(m.atacar)
 	for c in [["Clic derecho", nombre(m.apuntar)], ["Q: gancho", nombre(pie.gancho) + ": gancho"], ["Clic:", clic + ":"], [": clic", ": " + clic], ["el clic", "el " + nombre(pie.atacar)], ["W: volar", nombre(manejar.acelerar) + ": volar"], ["WASD", "Palanca izquierda"],
-			["Espacio / Ctrl", salta + " / " + baja], ["Espacio", salta], ["Ctrl", baja], ["C: rodar", nombre(pie.rodar) + ": rodar"], ["rodá con C", "rodá con " + nombre(pie.rodar)], ["E:", nombre(m.usar) + ":"], ["(E)", "(" + nombre(m.usar) + ")"],
+			["Espacio / Ctrl", salta + " / " + baja], ["Espacio", salta], ["Ctrl", baja], ["Shift: rodar", nombre(pie.rodar) + ": rodar"], ["rodá con Shift", "rodá con " + nombre(pie.rodar)], ["E:", nombre(m.usar) + ":"], ["(E)", "(" + nombre(m.usar) + ")"],
 			["Q: bolear", nombre(pie.gancho) + ": bolear"], ["R: enlazar", nombre(pie.recargar) + ": enlazar"], ["Shift", nombre(pie.correr)], ["Mantené T", "Mantené " + nombre(m.reaparecer)], ["Enter:", botones().A + ":"], ["con el mouse", "con la palanca derecha"], ["pistolas (2)", "pistolas"], ["golpes (1)", "golpes"]]:
 		texto = texto.replace(c[0], c[1])
 	return texto

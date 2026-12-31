@@ -61,7 +61,7 @@ func armar() -> void:
 
 	# Oficinas arriba, al este
 	piso(20, -25, 40, 6, 4.5, CHAPA.lightened(0.1))
-	muro(Vector2(20.2, -24.5), Vector2(20.2, 6), 4.5, 3.4, PARED.lightened(0.1), [[0.4, 2.2, 0, 2.6, -1], [4.0, 2.6, 0, 2.7, -1], [8, 7.5, 0.8, 2.8, V], [17, 5, 0.8, 2.8, V], [25.8, 3.0, 0, 2.7, -1]], 0.3)
+	muro(Vector2(20.2, -24.5), Vector2(20.2, 6), 4.5, 3.4, PARED.lightened(0.1), [[0.4, 2.2, 0, 2.6, -1], [4.0, 2.6, 0, 2.7, -1], [8, 7.5, 0.8, 2.8, V], [17, 5, 0.0, 2.8, V], [25.8, 3.0, 0, 2.7, -1]], 0.3)
 	muro(Vector2(20, 5.8), Vector2(40, 5.8), 4.5, 3.4, PARED.lightened(0.1), [[2, 7.5, 0.8, 2.8, V], [12, 5, 0.8, 2.8, V]], 0.3)
 	muro(Vector2(20, -10), Vector2(40, -10), 4.5, 3.4, PARED.lightened(0.15), [[3, 2.6, 0, 2.6, -1], [10, 3, 0, 2.8, T.LADRILLO], [15.5, 2.6, 0, 2.6, M]], 0.3)
 	rampa(Vector3(10, 0, 2.8), Vector3(20.05, 4.5, 2.8), 3, CHAPA)
@@ -83,17 +83,21 @@ func armar() -> void:
 	for x in [-37, -28, -10, 5, 18]:
 		bloque(Vector3(x, 0, -22.4), Vector3(0.4, 4.25, 0.4), NARANJA)
 	baranda(Vector3(-34, 4.5, -22.05), Vector3(-10, 4.5, -22.05), NARANJA)
-	baranda(Vector3(-6, 4.5, -22.05), Vector3(18, 4.5, -22.05), NARANJA)
+	baranda(Vector3(-6, 4.5, -22.05), Vector3(8, 4.5, -22.05), NARANJA)
+	baranda(Vector3(12, 4.5, -22.05), Vector3(18, 4.5, -22.05), NARANJA)
 	escalera(Vector3(-36, 0, -21.4), 4.5, Vector3.FORWARD)
 	saltos([Vector3(-24, 4.5, -23.2), Vector3(-23, 5.9, -18.8), Vector3(-21.5, 7.2, -14.4), Vector3(-16.4, 7.2, -13.6), Vector3(-14, 7.4, -9), Vector3(-9, 7.4, -7.5)], NARANJA)
 	# Centro: cinta y cargas colgadas
 	bloque(Vector3(-2, 0, -3), Vector3(16, 0.9, 1.8), Color(0.22, 0.23, 0.26))
 	for k in 13:
 		adorno(Vector3(-9.6 + k * 1.27, 0.93, -3), Vector3(0.12, 0.05, 1.7), Color(0.4, 0.42, 0.45))
-	colgado(Vector3(0, 6.2, -9), Vector3(3.4, 2.4, 2.4), 10)
-	colgado(Vector3(13, 6.6, 0), Vector3(2.4, 2.2, 2.4), 10)
-	colgado(Vector3(-13, 6.4, -16), Vector3(2.4, 2.2, 2.4), 10)
-	colgado(Vector3(13, 6.4, 14), Vector3(2.4, 2.2, 3.4), 10)
+	bloque(Vector3(0, 10, -18.4), Vector3(26, 0.5, 0.5), CHAPA)
+	bloque(Vector3(14.7, 10, -5), Vector3(4, 0.5, 0.5), CHAPA)
+	colgado(Vector3(-8, 2.9, -18.4), Vector3(2.4, 1.6, 2.4), 10)
+	colgado(Vector3(10, 2.9, -18.4), Vector3(2.4, 1.6, 2.4), 10)
+	colgado(Vector3(16.4, 2.9, -5), Vector3(2.4, 1.6, 2.4), 10)
+	colgado(Vector3(-5, 5.6, -7.5), Vector3(2.4, 1.8, 2.4), 10)
+	bloque(Vector3(-2.5, 10, -7.5), Vector3(5.4, 0.5, 0.5), CHAPA)
 	for p in [[-30, 11], [-11, 13.8], [6, 11], [0, -13], [30, 15], [-33, -1]]:
 		lampara(Vector3(p[0], 6.8, p[1]), Color(1.0, 0.82, 0.55), 16, 2.4)
 	bloque(Vector3(33, 0, 15), Vector3(6, 2.6, 2.6), Color(0.62, 0.24, 0.16))

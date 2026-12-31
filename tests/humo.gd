@@ -282,7 +282,7 @@ func _vehiculos(m, yo, otro) -> void:
 	otro.mover = Vector2.ZERO
 	await cuadros(15)
 	revisar(yo.auto == null and yo.estado == Peleador.E.CAIDO, "una patada lo baja de la bici")
-	# Atropella con poco daño y se cae al chocar
+	# Atropella con poco daño, y chocar no tira a nadie
 	yo.aparecer(Vector3(26, 0.1, 26))
 	await cuadros(5)
 	bici.global_position = Vector3(26, 0.1, 26)
@@ -310,7 +310,8 @@ func _vehiculos(m, yo, otro) -> void:
 	bici.basis = Basis(Vector3.UP, bici.rumbo)
 	bici.rapidez = 13.8
 	await cuadros(30)
-	revisar(yo.auto == null and yo.vida < 100 and yo.vida > 70, "chocar fuerte lo tira y le duele un poco (vida %d)" % yo.vida)
+	revisar(yo.auto == bici and yo.vida == 100, "chocar a fondo tampoco lo tira ni le duele (vida %d)" % yo.vida)
+	bici.bajar()
 	yo.mover = Vector2.ZERO
 	# Un bazucazo a un helicóptero en vuelo
 	m.mapa.vehiculos = [[Auto.Clase.HELICOPTERO, Vector3(24, 0.1, 20), 0.0]]
@@ -755,7 +756,8 @@ func _maquinas(m, yo, otro) -> void:
 		a_fondo = maxf(a_fondo, moto.rapidez * 3.6)
 	revisar(a_fondo > 196.0 and a_fondo < 215.0, "la moto GP llega a doscientos (%.0f km/h)" % a_fondo)
 	await cuadros(140)
-	revisar(yo.auto == null and yo.vida < 100, "y chocar de frente a fondo te baja (vida %d)" % yo.vida)
+	revisar(yo.auto == moto and yo.vida == 100, "y chocar de frente a fondo no te baja ni te lastima (vida %d)" % yo.vida)
+	moto.bajar()
 	yo.mover = Vector2.ZERO
 	# Una vuelta entera, para el cronómetro
 	yo.vida = 100
@@ -820,7 +822,9 @@ func _maquinas(m, yo, otro) -> void:
 	coh.global_position = Vector3(-90, 2, 20)
 	yo.giro = PI * 0.5 # contra el paredón del costado
 	await cuadros(400)
-	revisar(yo.auto == null and yo.vida < 60, "de cabeza contra una pared, explota (vida %d)" % yo.vida)
+	revisar(yo.vida == 100, "de cabeza contra una pared rebota y no se lastima (vida %d)" % yo.vida)
+	if yo.auto:
+		coh.bajar()
 	yo.mover = Vector2.ZERO
 	# Máquinas
 	m.poner_mapa(8)
@@ -1586,12 +1590,12 @@ func _correr() -> void:
 	revisar(otro.vida < 100 and otro.marcado > 4.5, "acertarle lo marca 5 segundos")
 	yo.apuntar = false
 	# Caídas
-	for alto in [2.5, 6.0]:
+	for alto in [6.0, 10.0]:
 		await poner(yo, otro, 9.0)
 		yo.global_position.y = alto
 		yo._pico = alto
 		await cuadros(90)
-		revisar(yo.vida == 100 if alto < 3.0 else yo.vida < 80, "caer de %.1f m deja vida %d" % [alto, yo.vida])
+		revisar(yo.vida == 100 if alto < 7.0 else yo.vida < 80, "caer de %.1f m deja vida %d" % [alto, yo.vida])
 	await poner(yo, otro, 9.0)
 	yo.global_position.y = 9.0
 	yo._pico = 9.0
