@@ -4,7 +4,7 @@ extends Node3D
 const BOTIQUIN := 100
 const MUNICION := 101
 const CHALECO := 102
-const PODERES := [103, 104, 105] # en el orden de Poderes, desde el 1
+const PODERES := [103, 104, 105, 106] # en el orden de Poderes, desde el 1
 const VUELVE_PODER := 35.0
 const VUELVE := 12.0
 const VUELVE_BAZOOCA := 30.0
@@ -18,7 +18,7 @@ var _id := 0
 
 static func nombre(tipo: int) -> String:
 	if tipo in PODERES:
-		return Poderes.nombre(tipo - 102)
+		return "Choclo gigante" if tipo == 106 else Poderes.nombre(tipo - 102)
 	return {BOTIQUIN: "Botiquín", MUNICION: "Munición", CHALECO: "Chaleco"}.get(tipo, "") if tipo >= BOTIQUIN else str(Armas.LISTA[tipo].nombre)
 
 func reiniciar() -> void:

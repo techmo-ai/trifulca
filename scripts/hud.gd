@@ -343,7 +343,7 @@ func _process(delta: float) -> void:
 			if _consejo > 0.0 and p.pasajero():
 				aviso("Vas con %s   Clic: disparar   E: bajar" % (p.auto.conductor.nombre if p.auto.conductor else "nadie"))
 			elif _consejo > 0.0: # solo al principio
-				aviso("Espacio: frenar   Ctrl: willy   E: bajar" if p.auto is MotoGP else "Clic: disparar   Espacio: saltar   Ctrl: %s   E: bajar" % ("morder" if p.auto is Dino else "willy"))
+				aviso("Espacio: frenar   Ctrl: willy   E: bajar" if p.auto is MotoGP else "Clic: disparar   Espacio: saltar   Ctrl: %s   E: bajar" % ("embestir" if p.auto is Animal else "morder" if p.auto is Dino else "willy"))
 		elif p.paracaidas:
 			aviso("WASD: dirigir el paracaídas   Espacio: soltarlo")
 		elif partida.autos.any(func(v): return (v is Buggy or v is Dino or v is Cohete) and v.trabado() and v.global_position.distance_to(p.global_position) < 3.5):

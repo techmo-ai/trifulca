@@ -431,6 +431,37 @@ def ciudad():  # funk de avenida: bajo que salta, guitarrita cortada y bronces
                 t.nota(c * 8 + 4 + q, n + a, 0.45, "sierra", v, ataque=0.02, caida=0.35, corte=2800, vib=1.0)
     return t.x
 
+def granja():  # polquita de campo: bajo saltarín, banjo y silbido
+    t = Tema(60 / 126, 64)
+    for c, b in enumerate([43, 43, 48, 43, 43, 45, 50, 50, 43, 43, 48, 48, 43, 50, 43, 43]):
+        for q, n in [(0, 0), (1, 7), (2, 0), (3, 7)]:
+            t.nota(c * 4 + q, b - 12 + n, 0.5, "tri", 0.5, caida=0.18, corte=900)
+        for q in (1, 3): t.caja(c * 4 + q, 0.2)
+        for q in (0, 2): t.bombo(c * 4 + q, 0.5)
+        tercera = 3 if b == 45 else 4
+        for k in range(16):
+            t.nota(c * 4 + k / 4, b + 12 + [0, 7, 12, tercera, 7, 12, 12 + tercera, 7][k % 8], 0.2, "cuad", 0.075, caida=0.06, corte=3800)
+    for c, frase in enumerate([[(0, 74), (0.5, 76), (1, 79), (2, 76), (3, 74)], [(0, 72), (1, 76), (2, 79), (3, 71)], [(0, 74), (1, 79), (1.5, 81), (2, 83), (3, 79)], [(0, 78), (1, 81), (2, 79)]] * 2):
+        for q, n in frase:
+            t.nota(c * 8 + q, n, 0.8, "seno", 0.2, ataque=0.03, caida=0.5, corte=5000, vib=1.5)
+    return t.x
+
+def puente():  # goteo, alarma lejana y bajo pesado
+    t = Tema(60 / 132, 64)
+    for c, b in enumerate([29, 29, 30, 29, 29, 29, 32, 30, 29, 29, 30, 29, 34, 32, 30, 28]):
+        for k in range(8):
+            if k not in (3, 6):
+                t.nota(c * 4 + k / 2, b + (12 if k in (2, 7) else 0), 0.4, "sierra", 0.34, caida=0.14, corte=620)
+        for q in (0, 1.5, 2.5): t.bombo(c * 4 + q, 0.85)
+        for q in (1, 3): t.caja(c * 4 + q, 0.36)
+        for k in range(8): t.plato(c * 4 + k / 2, 0.07 if k % 2 else 0.03)
+        for q, n in [(0.75, 24), (1.75, 31), (3.25, 30)]:
+            t.nota(c * 4 + q, b + 24 + n, 0.3, "seno", 0.09, caida=0.09, corte=6000)
+        if c % 4 >= 2:
+            for q, n in [(0, 31), (1, 30), (2, 27), (3, 24)]:
+                t.nota(c * 4 + q, b + n, 0.9, "cuad", 0.08, ataque=0.02, caida=0.5, corte=1900, vib=1.2)
+    return t.x
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -465,6 +496,12 @@ def main():
     guardar("musica_circuito", circuito(), 0.8)
     guardar("musica_islas", islas(), 0.8)
     guardar("musica_ciudad", ciudad(), 0.8)
+    guardar("musica_granja", granja(), 0.8)
+    guardar("musica_puente", puente(), 0.8)
+    n = int(1.2 * R); t = np.arange(n) / R
+    guardar("muu", grave(np.tanh(2 * desliza(1.2, 150, 118, "sierra") * (1 + 0.15 * np.sin(2 * np.pi * 6 * t))), 620) * env(n, 0.12, 0.9, 0.35), 0.7)
+    n = int(0.42 * R); t = np.arange(n) / R
+    guardar("oinc", grave((ruido(0.42, 0.4, 1800, 0.02) * 1.5 + desliza(0.42, 190, 330, "sierra") * 0.7) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 34 * t))), 2200) * env(n, 0.02, 0.2, 0.3) * np.where((t > 0.17) & (t < 0.22), 0.1, 1.0), 0.6)
     n = int(0.6 * R); t = np.arange(n) / R
     guardar("gravedad", (np.sin(2 * np.pi * (60 * t + 260 * t * np.exp(-5 * t))) + desliza(0.6, 900, 70) * 0.5 * env(n, 0.002, 0.12)) * env(n, 0.004, 0.22), 0.8)
     n = int(0.55 * R)
