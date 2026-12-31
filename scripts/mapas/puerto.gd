@@ -41,7 +41,7 @@ func _grua(x: float) -> void:
 	adorno(Vector3(x + 1.6, 12.9, 7.24), Vector3(1.7, 1.0, 0.06), Color(1, 0.9, 0.5), true)
 
 func armar() -> void:
-	vehiculos = [[Auto.Clase.BICI, Vector3(-56, 0.3, -10), PI], [Auto.Clase.BICI, Vector3(56, 0.3, 4), 0.0]]
+	vehiculos = [[Auto.Clase.BICI, Vector3(-56, 0.3, -10), PI], [Auto.Clase.BICI, Vector3(56, 0.3, 4), 0.0], [Auto.Clase.COHETE, Vector3(8, 0.1, 10), 0.0]]
 	zona = Rect2(-60, -40, 120, 78)
 	centro = Vector3(0, 0, -2)
 	vista = Vector3(32, 17, 2)

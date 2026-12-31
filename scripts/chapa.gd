@@ -23,6 +23,14 @@ static func malla(tipo: String) -> MeshInstance3D:
 			"halcon": _halcon(n)
 			"platillo": _platillo(n)
 			"madre": _madre(n)
+			"moto gp 0", "moto gp 1", "moto gp 2", "moto gp 3", "moto gp 4": _moto_gp(n, [Color(0.93, 0.28, 0.12), Color(0.12, 0.4, 0.86), Color(0.98, 0.76, 0.1), Color(0.16, 0.66, 0.36), Color(0.6, 0.26, 0.74)][int(tipo.right(1))])
+			"orugas": _orugas(n)
+			"excavadora": _excavadora(n)
+			"pala": _pala(n)
+			"demoledora": _demoledora(n)
+			"bola": _bola(n)
+			"aplanadora": _aplanadora(n)
+			"rodillo": _rodillo(n)
 		_mallas[tipo] = Rompibles._fundir(n)
 	var m := MeshInstance3D.new()
 	m.mesh = _mallas[tipo]
@@ -454,3 +462,121 @@ static func _paracaidas(n: Node3D) -> void:
 		_poner(n, st.commit(), Color(0.92, 0.9, 0.82) if k % 2 else Color(0.9, 0.42, 0.14))
 		var a := TAU * k / gajos
 		_barra(n, Vector3(0.2 * signf(cos(a) + 0.01), 1.35, 0), Vector3(cos(a) * 2.0, 2.5, sin(a) * 2.0), 0.01, Color(0.85, 0.85, 0.8), 3)
+
+# Moto de carrera: carenado en cuña, colín levantado y escape. El dibujo es propio.
+static func _moto_gp(n: Node3D, c: Color) -> void:
+	var blanco := Color(0.95, 0.94, 0.9)
+	var negro := Color(0.11, 0.11, 0.13)
+	var gris := Color(0.6, 0.62, 0.67)
+	perfil(n, [[-0.92, 0.7, 0.1], [-0.78, 0.92, 0.17], [-0.42, 0.98, 0.2], [-0.2, 0.86, 0.17], [0.1, 0.62, 0.17], [0.2, 0.3, 0.13], [-0.3, 0.22, 0.13], [-0.55, 0.4, 0.17]], c)
+	perfil(n, [[-0.8, 0.9, 0.12], [-0.5, 1.14, 0.09], [-0.36, 1.1, 0.12], [-0.4, 0.97, 0.16]], Color(0.25, 0.32, 0.4)) # parabrisas
+	perfil(n, [[-0.3, 0.86, 0.15], [-0.18, 1.0, 0.16], [0.14, 0.98, 0.15], [0.26, 0.8, 0.12], [0.0, 0.7, 0.14]], blanco) # tanque
+	perfil(n, [[0.12, 0.78, 0.12], [0.2, 0.84, 0.14], [0.55, 0.88, 0.14], [0.95, 1.08, 0.07], [0.98, 1.02, 0.07], [0.6, 0.76, 0.12]], c)
+	perfil(n, [[0.2, 0.85, 0.12], [0.52, 0.9, 0.12], [0.5, 0.87, 0.12]], negro)
+	for s in [-1.0, 1.0]:
+		_c(n, Vector3(0.012, 0.2, 0.34), Vector3(0.172 * s, 0.66, -0.28), blanco, Vector3(0.35, 0, 0)) # número
+		_c(n, Vector3(0.014, 0.12, 0.05), Vector3(0.18 * s, 0.66, -0.28), negro, Vector3(0.35, 0, 0))
+		_barra(n, Vector3(0.1 * s, 0.32, 0.72), Vector3(0.12 * s, 0.42, 0.08), 0.035, gris) # basculante
+		_barra(n, Vector3(0.11 * s, 0.32, -0.72), Vector3(0.12 * s, 0.86, -0.46), 0.032, gris)
+		_barra(n, Vector3(0.12 * s, 0.92, -0.42), Vector3(0.34 * s, 0.9, -0.36), 0.022, negro)
+		_barra(n, Vector3(0.1 * s, 0.38, 0.28), Vector3(0.24 * s, 0.38, 0.3), 0.02, negro)
+		_c(n, Vector3(0.1, 0.05, 0.02), Vector3(0.07 * s, 0.8, -0.9), Color(1, 0.96, 0.75), Vector3(-0.6, 0, 0))
+		_c(n, Vector3(0.24, 0.015, 0.14), Vector3(0.2 * s, 0.56, -0.72), negro, Vector3(0.1, 0, -0.25 * s)) # alerón
+	_c(n, Vector3(0.24, 0.34, 0.44), Vector3(0, 0.42, 0.0), gris.darkened(0.35))
+	_barra(n, Vector3(0.17, 0.4, 0.1), Vector3(0.2, 0.6, 0.86), 0.05, gris, 7)
+	_c(n, Vector3(0.1, 0.03, 0.02), Vector3(0, 1.03, 0.99), Color(0.95, 0.1, 0.08))
+
+# --- Obra ---
+const AMARILLO := Color(0.96, 0.7, 0.1)
+const HIERRO := Color(0.2, 0.21, 0.24)
+
+static func _orugas(n: Node3D) -> void:
+	for s in [-1.0, 1.0]:
+		perfil(n, [[-2.1, 0.5, 0.32], [-1.8, 0.92, 0.32], [1.8, 0.92, 0.32], [2.1, 0.5, 0.32], [1.75, 0.02, 0.32], [-1.75, 0.02, 0.32]], HIERRO, 1.15 * s)
+		for k in 9:
+			_c(n, Vector3(0.7, 0.05, 0.2), Vector3(1.15 * s, 0.95, -1.72 + k * 0.43), HIERRO.lightened(0.18))
+		for z in [-1.55, -0.75, 0.0, 0.75, 1.55]:
+			_poner(n, Modelo.torno([[-0.36, 0.3, 0.3], [0.36, 0.3, 0.3]], 9), HIERRO.lightened(0.25), Vector3(1.15 * s, 0.45, z), Vector3(0, 0, PI / 2))
+			_poner(n, Modelo.torno([[-0.38, 0.12, 0.12], [0.38, 0.12, 0.12]], 6), AMARILLO, Vector3(1.15 * s, 0.45, z), Vector3(0, 0, PI / 2))
+	_c(n, Vector3(1.8, 0.45, 2.4), Vector3(0, 0.6, 0), HIERRO.lightened(0.08))
+	_poner(n, Modelo.torno([[0.0, 0.9, 0.9], [0.24, 0.9, 0.9]], 14), HIERRO, Vector3(0, 0.8, 0.2))
+
+# Cabina con vidrios, motor atrás y contrapeso. Es la parte que gira.
+static func _cabina_obra(n: Node3D, ancho: float, color: Color) -> void:
+	_c(n, Vector3(ancho, 0.3, 3.0), Vector3(0, 0.2, 0.3), color.darkened(0.25))
+	perfil(n, [[0.0, 0.3, ancho * 0.5], [0.0, 1.25, ancho * 0.5], [1.5, 1.35, ancho * 0.5], [1.95, 1.1, ancho * 0.5], [1.95, 0.25, ancho * 0.5]], color)
+	_c(n, Vector3(ancho * 0.96, 0.62, 0.3), Vector3(0, 0.62, 2.0), HIERRO) # contrapeso
+	for k in 5:
+		_c(n, Vector3(0.03, 0.5, 0.12), Vector3(ancho * 0.5, 0.8, 0.45 + k * 0.24), HIERRO)
+	var x := -ancho * 0.5 + 0.55
+	perfil(n, [[-1.15, 0.35, 0.52], [-1.2, 1.0, 0.52], [-0.95, 1.95, 0.48], [0.1, 1.95, 0.48], [0.15, 0.35, 0.52]], Color(0.22, 0.32, 0.4), x)
+	_c(n, Vector3(1.12, 0.1, 1.3), Vector3(x, 2.0, -0.4), color)
+	for s in [-0.5, 0.5]:
+		_barra(n, Vector3(x + s, 0.35, -1.18), Vector3(x + s, 1.0, -1.22), 0.05, color)
+		_barra(n, Vector3(x + s, 1.0, -1.22), Vector3(x + s, 1.98, -0.96), 0.05, color)
+		_barra(n, Vector3(x + s, 0.35, 0.1), Vector3(x + s, 1.98, 0.08), 0.05, color)
+	_c(n, Vector3(1.1, 0.4, 0.08), Vector3(x, 0.42, -1.2), color)
+	_c(n, Vector3(0.2, 0.14, 0.14), Vector3(x, 2.12, -0.3), Color(1.0, 0.45, 0.08)) # baliza
+	_poner(n, Modelo.torno([[0.0, 0.07, 0.07], [0.6, 0.07, 0.07]], 7), HIERRO, Vector3(ancho * 0.3, 1.3, 1.3))
+
+static func _excavadora(n: Node3D) -> void:
+	_cabina_obra(n, 2.5, AMARILLO)
+	# Pluma quebrada, con sus pistones
+	perfil(n, [[-0.7, 0.35, 0.17], [-0.9, 1.0, 0.17], [-2.1, 3.3, 0.16], [-2.5, 3.5, 0.16], [-3.95, 2.85, 0.13], [-3.95, 2.55, 0.13], [-2.5, 2.95, 0.16], [-1.35, 0.4, 0.17]], AMARILLO, 0.35)
+	_barra(n, Vector3(0.12, 0.5, -1.3), Vector3(0.12, 2.0, -1.75), 0.08, HIERRO, 7)
+	_barra(n, Vector3(0.58, 0.5, -1.3), Vector3(0.58, 2.0, -1.75), 0.08, HIERRO, 7)
+	_barra(n, Vector3(0.35, 3.45, -2.1), Vector3(0.35, 3.15, -3.5), 0.07, Color(0.75, 0.77, 0.8), 7)
+
+# Brazo con el balde, colgando de su punta (el origen).
+static func _pala(n: Node3D) -> void:
+	perfil(n, [[-0.16, 0.35, 0.12], [0.16, 0.35, 0.12], [0.2, 0.0, 0.13], [0.1, -2.9, 0.1], [-0.12, -2.9, 0.1], [-0.2, 0.0, 0.13]], AMARILLO)
+	perfil(n, [[-0.25, -2.75, 0.55], [0.35, -2.7, 0.55], [0.75, -3.2, 0.55], [0.55, -3.75, 0.55], [-0.35, -3.85, 0.55], [0.1, -3.4, 0.55]], HIERRO.lightened(0.15))
+	for k in 5: # dientes
+		_c(n, Vector3(0.12, 0.1, 0.34), Vector3(-0.44 + k * 0.22, -3.86, -0.45), Color(0.8, 0.8, 0.82), Vector3(0.2, 0, 0))
+
+static func _demoledora(n: Node3D) -> void:
+	var c := Color(0.86, 0.33, 0.14)
+	_cabina_obra(n, 2.7, c)
+	var a := Vector3(0, 0.6, -0.9)
+	var b := Pesada.PLUMA - Vector3(0, 1.0, 0.2)
+	for s in [-1.0, 1.0]: # pluma de reticulado
+		for y in [0.0, 0.55]:
+			_barra(n, a + Vector3(0.4 * s, y, 0), b + Vector3(0.12 * s, y * 0.3, 0), 0.05, c)
+		for k in 7:
+			var p := a.lerp(b, k / 7.0) + Vector3(lerpf(0.4, 0.12, k / 7.0) * s, 0, 0)
+			var q := a.lerp(b, (k + 1) / 7.0) + Vector3(lerpf(0.4, 0.12, (k + 1) / 7.0) * s, lerpf(0.55, 0.16, (k + 1) / 7.0), 0)
+			_barra(n, p, q, 0.03, c.darkened(0.15), 4)
+	for k in 6:
+		var p := a.lerp(b, k / 6.0)
+		_barra(n, p - Vector3(lerpf(0.4, 0.12, k / 6.0), 0, 0), p + Vector3(lerpf(0.4, 0.12, k / 6.0), 0, 0), 0.03, c.darkened(0.15), 4)
+	_barra(n, b + Vector3(0, 0.1, 0), Vector3(0, 1.9, 1.7), 0.03, HIERRO, 4) # tensor
+	_barra(n, Vector3(0, 0.7, 1.7), Vector3(0, 1.95, 1.7), 0.08, c)
+
+static func _bola(n: Node3D) -> void:
+	var l := Pesada.CABLE
+	_barra(n, Vector3.ZERO, Vector3(0, -l + 0.6, 0), 0.045, HIERRO, 5)
+	_poner(n, Modelo.torno([[-0.78, 0.2, 0.2], [-0.62, 0.5, 0.5], [-0.3, 0.74, 0.74], [0.1, 0.78, 0.78], [0.45, 0.62, 0.62], [0.72, 0.28, 0.28], [0.9, 0.12, 0.12]], 14), HIERRO.lightened(0.12), Vector3(0, -l, 0))
+
+static func _aplanadora(n: Node3D) -> void:
+	perfil(n, [[-0.7, 0.75, 0.95], [-0.7, 1.55, 0.95], [2.2, 1.6, 1.0], [2.45, 1.3, 1.0], [2.4, 0.6, 1.0], [0.2, 0.55, 0.95]], AMARILLO)
+	for s in [-1.0, 1.0]: # horquilla del rodillo
+		_c(n, Vector3(0.12, 0.3, 2.3), Vector3(1.24 * s, 0.95, -1.5), AMARILLO.darkened(0.15))
+		_c(n, Vector3(0.4, 0.3, 0.2), Vector3(1.05 * s, 0.95, -0.55), AMARILLO.darkened(0.15))
+		_poner(n, Modelo.torno([[-0.26, 0.76, 0.76], [0.26, 0.76, 0.76]], 14), HIERRO, Vector3(1.02 * s, 0.76, 1.6), Vector3(0, 0, PI / 2))
+		_poner(n, Modelo.torno([[-0.28, 0.36, 0.36], [0.28, 0.36, 0.36]], 9), AMARILLO, Vector3(1.02 * s, 0.76, 1.6), Vector3(0, 0, PI / 2))
+		for z in [-0.35, 1.45]:
+			_barra(n, Vector3(0.85 * s, 1.5, z), Vector3(0.85 * s, 2.75, z), 0.05, HIERRO)
+		for k in 4: # franjas de aviso
+			_c(n, Vector3(0.02, 0.24, 0.16), Vector3(1.0 * s, 1.05, 0.55 + k * 0.42), HIERRO, Vector3(0.6, 0, 0))
+	_c(n, Vector3(2.1, 0.12, 2.3), Vector3(0, 2.8, 0.55), AMARILLO)
+	_c(n, Vector3(2.7, 0.3, 0.2), Vector3(0, 0.95, -2.75), AMARILLO.darkened(0.15))
+	_silla(n, Vector3(0, 1.75, 0.8), HIERRO)
+	_barra(n, Vector3(0, 1.5, -0.4), Vector3(0, 2.05, -0.1), 0.05, HIERRO)
+	_c(n, Vector3(0.2, 0.14, 0.14), Vector3(0, 2.93, 0.4), Color(1.0, 0.45, 0.08))
+	_c(n, Vector3(1.7, 0.35, 0.05), Vector3(0, 1.1, 2.45), HIERRO)
+
+static func _rodillo(n: Node3D) -> void:
+	_poner(n, Modelo.torno([[-1.15, 0.8, 0.8], [-1.12, 0.85, 0.85], [1.12, 0.85, 0.85], [1.15, 0.8, 0.8]], 20), Color(0.6, 0.62, 0.66), Vector3.ZERO, Vector3(0, 0, PI / 2))
+	for k in 6: # marcas: se nota que gira
+		var g := TAU * k / 6.0
+		_c(n, Vector3(2.2, 0.04, 0.14), Vector3(0, cos(g) * 0.84, sin(g) * 0.84), Color(0.42, 0.42, 0.45), Vector3(g, 0, 0))

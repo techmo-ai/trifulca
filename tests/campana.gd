@@ -179,21 +179,18 @@ func _reglas() -> void:
 		await cuadros(45)
 		revisar(e.vida < vida_e and (e.global_position.z < 50.0 or arma == Armas.CONFETI), "%s pega (le quedan %d, terminó en z %.1f)" % [Armas.LISTA[arma].nombre, e.vida, e.global_position.z])
 		c.retirar(e)
-	# Mochila cohete
-	var alto := [0.0, 0.0]
-	for con in 2:
-		c.estado.premios = ["mochila"] if con else []
-		yo.aparecer(Vector3(12, 0.1, 50))
-		await cuadros(80)
-		yo.saltar = true
-		yo.freno = true
-		for i in 120:
-			await physics_frame
-			alto[con] = maxf(alto[con], yo.global_position.y)
-		yo.freno = false
-		await cuadros(80)
-	revisar(alto[1] > alto[0] + 2.5 and yo.vida == 100 and yo.is_on_floor(), "la mochila levanta más que un salto (%.1f y %.1f m)" % [alto[1], alto[0]])
-	c.estado.premios = []
+	# Los jefes aguantan más las armas que tiran sin parar
+	var saca := {}
+	for cual in [Armas.RIFLE, Armas.MINIGUN, Armas.LASER]:
+		var j := c.poner("COLOSO", Vector3(0, 0.2, 44), Armas.PUNOS)
+		await cuadros(2)
+		j.proteccion = 0.0
+		yo.arma = cual
+		saca[cual] = 0
+		for i in 100:
+			saca[cual] += j._aguantar(8, yo, Peleador.M.BALA)
+		c.retirar(j)
+	revisar(saca[Armas.RIFLE] > saca[Armas.MINIGUN] * 1.4 and saca[Armas.RIFLE] > saca[Armas.LASER] * 1.5, "a un jefe la minigun y el láser le sacan bastante menos (%s)" % [saca])
 	# Caen los tres: se repite la etapa
 	var vieja := c.mision
 	for h in c.heroes():

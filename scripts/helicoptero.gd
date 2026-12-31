@@ -166,24 +166,6 @@ func _andar(delta: float) -> void:
 	if cayendo and _t_cae > 12.0:
 		_reventar(ultimo)
 
-func en_limite() -> bool:
-	var c: Dictionary = partida.mapa.cupula
-	return not c.is_empty() and (global_position + Vector3.UP * 1.5).distance_to(c.centro) > c.radio - 5.0
-
-# La cúpula del mapa: no deja salir, resbala por adentro.
-func _limite() -> void:
-	var c: Dictionary = partida.mapa.cupula
-	if c.is_empty():
-		var z := partida.mapa.zona.grow(-3.0)
-		global_position = Vector3(clampf(global_position.x, z.position.x, z.end.x), minf(global_position.y, 34.0), clampf(global_position.z, z.position.y, z.end.y))
-		return
-	var d: Vector3 = global_position + Vector3.UP * 1.5 - c.centro
-	var tope: float = c.radio - 3.5
-	if d.length() > tope:
-		var n := d.normalized()
-		global_position = c.centro + n * tope - Vector3.UP * 1.5
-		velocity -= n * maxf(0.0, velocity.dot(n))
-
 # Un misil por ala. Van derecho adonde apunta la mira.
 func tirar_misiles(p: Peleador) -> void:
 	if espera_misiles > 0.0 or cayendo or partida.red.es_cliente():

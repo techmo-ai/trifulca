@@ -70,11 +70,13 @@ const MUSICAS := {
 	"base": preload("res://sonidos/musica_base.wav"),
 	"salar": preload("res://sonidos/musica_salar.wav"),
 	"islas": preload("res://sonidos/musica_islas.wav"),
+	"obra": preload("res://sonidos/musica_obra.wav"),
+	"circuito": preload("res://sonidos/musica_circuito.wav"),
 }
 const MUSICA_DB := -13.0
 const MUSICA_MENU_DB := -15.0
 const MUSICA_MAPA_DB := -21.0 # bajita: acá los pasos y los tiros importan más
-const DE_MAPA := ["patio", "azoteas", "planta", "puerto", "deposito", "base", "salar", "islas"] # en el orden de Mapa.LISTA
+const DE_MAPA := ["patio", "azoteas", "planta", "puerto", "deposito", "base", "salar", "islas", "obra", "circuito"] # en el orden de Mapa.LISTA
 static var con_musica := true
 var suena := "" # la música que corresponde, aunque esté apagada
 var _pedida := "" # la que pide la campaña
@@ -153,14 +155,14 @@ func _seguir(voz: AudioStreamPlayer3D, heli: bool) -> void:
 	for a in partida.autos:
 		var anda := a.conductor != null or (heli and a is Helicoptero and (a as Helicoptero).cayendo)
 		var lejos := a.global_position.distance_to(partida.local.global_position)
-		if anda and a.cerrado and (a is Helicoptero) == heli and lejos < record and not partida.red.dedicado:
+		if anda and (a.cerrado or a.ruge) and (a is Helicoptero) == heli and lejos < record and not partida.red.dedicado:
 			record = lejos
 			mejor = a
 	if voz.playing != (mejor != null):
 		voz.playing = mejor != null
 	if mejor:
 		voz.global_position = mejor.global_position
-		voz.pitch_scale = 0.7 + 0.4 * (mejor as Helicoptero).potencia if heli else 0.8 + absf(mejor.rapidez) / Auto.VEL_MAX * 1.7
+		voz.pitch_scale = 0.7 + 0.4 * (mejor as Helicoptero).potencia if heli else (0.8 + absf(mejor.rapidez) / Auto.VEL_MAX * 1.7 if mejor.cerrado else 1.3 + absf(mejor.rapidez) / mejor.tope_veloz() * 2.4)
 
 func _voz(padre: Node) -> AudioStreamPlayer3D:
 	var v := AudioStreamPlayer3D.new()

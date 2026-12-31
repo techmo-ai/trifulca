@@ -57,11 +57,7 @@ var primera := false # el jugador local está mirando desde sus ojos
 var externo := false # lo mueve la red, no su propio _physics_process
 var vida := VIDA_MAX
 var vida_max := VIDA_MAX
-var nafta := 1.0 # de la mochila cohete
-var volando := false
-var _planea := false # salió con la mochila: al caer frena sola
 var _t_voz := 2.0
-var _mochila: MeshInstance3D
 var rol := {} # enemigo de la campaña: ver enemigos.gd
 var escala := 1.0
 var vel_embiste := 14.0
@@ -417,6 +413,8 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 			cantidad = ceili(cantidad * 0.45) # de frente casi no le entra
 			partida.sonar("metal", pecho())
 		if rol.has("peso"):
+			if autor and tipo in ["bala", "explosion", "fuego"] and autor.auto == null:
+				cantidad = _aguantar(cantidad, autor, causa)
 			cantidad = mini(cantidad, 90) * (2 if estado == E.ATONTADO else 1)
 			empuje = Vector3.ZERO
 	if estado == E.MONTADO and tipo != "misil":
@@ -449,6 +447,14 @@ func danar(cantidad: int, empuje: Vector3, autor: Peleador, tipo := "bala", caus
 	else:
 		_empuje += empuje
 	return true
+
+# A los jefes, las armas que tiran sin parar les hacen menos (Armas "jefe"), y en la cabeza un tercio más en vez del
+# doble. Lo que se pierde al redondear queda para el próximo tiro.
+var _resto := 0.0
+func _aguantar(cantidad: int, autor: Peleador, causa: int) -> int:
+	var real: float = cantidad * Armas.LISTA[autor.arma].get("jefe", 1.0) * (1.35 / Armas.CABEZA if causa == M.CABEZA else 1.0) + _resto
+	_resto = real - int(real)
+	return int(real)
 
 # --- Fuego: empieza chico; si no rueda (C), a los 2 segundos se agranda y lastima mucho más ---
 
@@ -756,8 +762,6 @@ func _deslizar(meta: Vector3, acel: float, delta: float) -> void:
 		_pico = global_position.y
 		if partida.rompibles.pisar(self, caida):
 			return
-		if _planea:
-			caida = minf(caida, CAIDA_LIBRE)
 		if caida > CAIDA_LIBRE and vivo():
 			_aterrizar(caida)
 
@@ -848,16 +852,6 @@ func _normal(delta: float) -> void:
 			velocity.y = maxf(velocity.y, -3.5 + GRAVEDAD * delta)
 	if not piso and dir.length() > 0.3 and velocity.y < 1.5 and e.is_empty() and _buscar_borde(dir.normalized()):
 		return
-	volando = false
-	if piso:
-		nafta = minf(1.0, nafta + delta / 1.1)
-		_planea = false
-	elif freno and nafta > 0.0 and velocity.y < 3.5 and partida.campana.tiene("mochila") and rol.is_empty(): # mochila cohete
-		volando = true
-		_planea = true
-		nafta -= delta / 1.7
-		velocity.y = move_toward(velocity.y, 7.0, 46.0 * delta) + GRAVEDAD * delta
-		_pico = global_position.y
 	_deslizar(dir * rapidez, 70.0 if piso else 28.0, delta)
 	_arranque = move_toward(_arranque, 1.0 if atacar and recargando <= 0.0 else 0.0, delta)
 	if _arranque < a.get("arranque", 0.0):
@@ -1293,7 +1287,7 @@ func _tirar(a: Dictionary, desde: Vector3, hacia: Vector3, origen: Vector3, disp
 	partida.red.difundir_ataque(self, origen, fines)
 	partida.campana.ruido(self, a)
 	for q in maquinas:
-		q.danar(a.dano * maquinas[q], self)
+		q.danar(maxi(1, roundi(a.dano * maquinas[q] * a.get("jefe", 1.0))), self)
 	for o: Peleador in tocados:
 		var n: int = tocados[o][0]
 		var cabeza: bool = tocados[o][1]
@@ -1448,9 +1442,11 @@ func _animar(delta: float) -> void:
 	var p: Dictionary
 	_cuerpo.transform = Transform3D(Basis(Vector3.UP, rumbo).scaled(Vector3.ONE * escala), Vector3.ZERO)
 	_ver_paracaidas()
-	_ver_mochila(delta)
+	_quejarse(delta)
 	if auto and estado == E.NORMAL:
-		if pasajero() or al_volante():
+		if auto is Cohete:
+			_animar_cohete(delta)
+		elif pasajero() or al_volante():
 			_animar_pasajero(a, delta)
 		else:
 			_animar_bici(a, delta)
@@ -1687,30 +1683,24 @@ func _animar_pasajero(a: Dictionary, delta: float) -> void:
 			_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	_cuerpo.copiar_huesos()
 
-# Mochila cohete: se ve solo mientras empuja.
-func _ver_mochila(delta: float) -> void:
+func _animar_cohete(delta: float) -> void:
+	const A := preload("res://scripts/animaciones.gd")
+	var c := auto as Cohete
+	_estela.visible = false
+	_pose = c.postura() if _pose.is_empty() else A.mezclar(_pose, c.postura(), 1.0 - exp(-14.0 * delta))
+	_cuerpo.global_transform = c.cuerpo()
+	_cuerpo.posar(_pose)
+	if _cuerpo.arma:
+		_cuerpo.arma.visible = false
+	_cuerpo.copiar_huesos()
+
+# Zombis y bestias hacen ruido solos.
+func _quejarse(delta: float) -> void:
 	if (rol.has("zombi") or rol.has("bestia")) and vivo():
 		_t_voz -= delta
 		if _t_voz <= 0.0:
 			_t_voz = randf_range(3.0, 9.0)
 			partida.sonidos.en("quejido" if rol.has("zombi") else ("rugido" if rol.has("jefe") else "chillido"), pecho())
-	if volando and not visible:
-		volando = false
-	if _mochila:
-		_mochila.visible = volando
-	if not volando:
-		return
-	if _mochila == null:
-		_mochila = Modelo.arma_unida("mochila")
-		add_child(_mochila)
-	_mochila.transform = Transform3D(Basis(Vector3.UP, rumbo), Vector3(0, 1.12, 0) + Basis(Vector3.UP, rumbo) * Vector3(0, 0, 0.27))
-	_t_llama -= delta
-	if _t_llama <= 0.0:
-		_t_llama = 0.03
-		for s in [-0.12, 0.12]:
-			partida.efectos.llama(global_position + Basis(Vector3.UP, rumbo) * Vector3(s, 0.72, 0.3), 0.45)
-		if randf() < 0.3:
-			partida.sonidos.en("propulsor", global_position)
 
 func _ver_paracaidas() -> void:
 	if not paracaidas:

@@ -2,7 +2,7 @@ class_name Auto
 extends CharacterBody3D
 # Vehículo base y auto. Arcade: un solo cuerpo, sin simular ruedas ni suspensión.
 # El que va adentro no recibe daño: lo recibe el vehículo. La bici (bici.gd) es la excepción.
-enum Clase { AUTO, BICI, HELICOPTERO, MILITAR, MOTO_AGUA, LANCHA, YATE, YATE_GRANDE, BUGGY, CAMION, HALCON, PLATILLO, MADRE, DINO }
+enum Clase { AUTO, BICI, HELICOPTERO, MILITAR, MOTO_AGUA, LANCHA, YATE, YATE_GRANDE, BUGGY, CAMION, HALCON, PLATILLO, MADRE, DINO, MOTO_GP, EXCAVADORA, DEMOLEDORA, APLANADORA, COHETE }
 const VEL_MAX := 24.0
 const ACELERACION := 17.0
 const VUELVE := 30.0 # cuánto queda el vehículo roto; después espera a que no haya nadie cerca
@@ -16,6 +16,9 @@ var cerrado := true # protege al que va adentro
 var tapado := true # si no se ve al que maneja; en una lancha se lo ve y le pueden dar
 var puesto: Array = [] # asiento del que maneja, cuando se lo ve
 var flota := false
+var pesa := false # máquina de obra: rompe lo que toca aunque vaya despacio
+var ruge := false # suena el motor aunque sea abierto
+var mira_con_el := false # la vista dobla junto con el vehículo aunque sea abierto
 var camara: Array = [1.8, 7.0] # altura y distancia de la cámara del que maneja
 var lugar := Vector3.ZERO
 var giro_inicial := 0.0
@@ -100,6 +103,10 @@ func _poner_chasis(tipo: String) -> void:
 	_chasis.name = "Chasis"
 	_chasis.visibility_range_end = 170.0
 	add_child(_chasis)
+
+# Lo más rápido que anda en este mapa.
+func tope_veloz() -> float:
+	return VEL_MAX * partida.mapa.veloz
 
 func sano() -> bool:
 	return vida > 0
@@ -425,8 +432,8 @@ func _avanzar(delta: float, se_endereza: float) -> Vector3:
 				_chocar(absf(antes), n)
 			break
 		var z := c.get_collider() as Pieza
-		if z and absf(antes) > 5.0 and not z.roto and absf(n.y) < 0.5 and cerrado and (z.tipo != Pieza.T.LADRILLO or absf(antes) > 16.0):
-			partida.rompibles.golpear(z, absf(antes) * 9.0, "auto", c.get_position(), n, frente * signf(antes), conductor)
+		if z and absf(antes) > (1.0 if pesa else 5.0) and not z.roto and absf(n.y) < 0.5 and cerrado and (pesa or z.tipo != Pieza.T.LADRILLO or absf(antes) > 16.0):
+			partida.rompibles.golpear(z, 500.0 if pesa else absf(antes) * 9.0, "auto", c.get_position(), n, frente * signf(antes), conductor)
 			if z.roto: # lo que se rompe casi no lo frena
 				rapidez = antes * 0.85
 				continue
@@ -509,6 +516,24 @@ func _atropellar(delta: float, minimo: float, dano: float) -> void:
 					p.derribar(lanza)
 				if not cerrado:
 					rapidez *= 0.5
+
+func en_limite() -> bool:
+	var c: Dictionary = partida.mapa.cupula
+	return not c.is_empty() and (global_position + Vector3.UP * 1.5).distance_to(c.centro) > c.radio - 5.0
+
+# La cúpula del mapa: no deja salir, resbala por adentro.
+func _limite() -> void:
+	var c: Dictionary = partida.mapa.cupula
+	if c.is_empty():
+		var z := partida.mapa.zona.grow(-3.0)
+		global_position = Vector3(clampf(global_position.x, z.position.x, z.end.x), minf(global_position.y, 34.0), clampf(global_position.z, z.position.y, z.end.y))
+		return
+	var d: Vector3 = global_position + Vector3.UP * 1.5 - c.centro
+	var tope: float = c.radio - 3.5
+	if d.length() > tope:
+		var n := d.normalized()
+		global_position = c.centro + n * tope - Vector3.UP * 1.5
+		velocity -= n * maxf(0.0, velocity.dot(n))
 
 # --- Red ---
 

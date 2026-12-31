@@ -31,7 +31,8 @@ func armar() -> void:
 		[Auto.Clase.HELICOPTERO, Vector3(-22, 0.1, 21), 0.0], [Auto.Clase.HELICOPTERO, Vector3(22, 0.1, 21), 0.0], [Auto.Clase.HELICOPTERO, Vector3(0, 0.1, -42), PI],
 		[Auto.Clase.BICI, Vector3(-14, 0.3, -28), 0.0], [Auto.Clase.BICI, Vector3(14, 0.3, -28), 0.0],
 		[Auto.Clase.HELICOPTERO, Vector3(0, 0.1, 74), 0.0], [Auto.Clase.AUTO, Vector3(76, 0.3, 2), PI / 2], [Auto.Clase.AUTO, Vector3(-18, 0.3, 62), PI / 2], [Auto.Clase.MILITAR, Vector3(-66, 0.3, -16), PI / 2],
-		[Auto.Clase.BICI, Vector3(70, 0.3, -12), 0.0], [Auto.Clase.BICI, Vector3(-68, 0.3, 12), 0.0]]
+		[Auto.Clase.BICI, Vector3(70, 0.3, -12), 0.0], [Auto.Clase.BICI, Vector3(-68, 0.3, 12), 0.0],
+		[Auto.Clase.COHETE, Vector3(12, 0.1, 16), 0.0]]
 	apariciones = [Vector3(-58, 0.2, 20), Vector3(58, 0.2, 20), Vector3(-44, 0.2, -10), Vector3(44, 0.2, -10), Vector3(-26, 0.2, -34), Vector3(26, 0.2, -34),
 		Vector3(-40, 0.2, 38), Vector3(40, 0.2, 38), Vector3(-10, 0.2, 14), Vector3(10, 0.2, -12), Vector3(-50, 0.2, -46), Vector3(58, 0.2, -26),
 		Vector3(-104, 0.2, 22), Vector3(104, 0.2, -2), Vector3(-34, 0.2, -84), Vector3(34, 0.2, -84), Vector3(-60, 0.2, 70), Vector3(60, 0.2, 70)]

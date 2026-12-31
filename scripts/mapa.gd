@@ -12,6 +12,8 @@ const LISTA := [
 	["Base militar", preload("res://scripts/mapas/base.gd")],
 	["Salar", preload("res://scripts/mapas/salar.gd")],
 	["Archipiélago", preload("res://scripts/mapas/archipielago.gd")],
+	["Obra", preload("res://scripts/mapas/obra.gd")],
+	["Circuito", preload("res://scripts/mapas/circuito.gd")],
 ]
 # Los de la campaña van aparte: se numeran desde Campana.DESDE.
 var portones := {} # nombre -> cuerpo que se corre cuando la historia lo abre
@@ -19,6 +21,8 @@ var trampas: Array[Dictionary] = [] # caja, ciclo, prendida, desfase: fuego que 
 var llamas: Array[Vector3] = [] # incendios que se ven pero no queman
 var maquinas: Array[Dictionary] = [] # tipo, pos, tam, vida, nombre, en (vehículo que la lleva), tapada: ver maquina.gd
 var circuito: Array = [] # por dónde anda La Aplanadora
+var pista := PackedVector3Array() # el medio del asfalto, cada pocos metros; el punto 0 es la largada
+var con_cohetes := false # si la mochila cohete está aunque no la hayas ganado
 var lado_zona := 28.0 # tamaño de cada zona
 var baldosa := 3.0 # las caras grandes se parten para que las luces se noten
 var zona := Rect2(-32, -32, 64, 64) # x, z
@@ -218,6 +222,19 @@ func tronco(pos: Vector3, r0: float, r1: float, alto: float, color: Color, tapa:
 	f.position = pos
 	_solido.add_child(f)
 
+# Qué punto de la pista tiene más cerca. antes: el que tenía hace un momento, o -1 para buscar en todos.
+func lugar_en_pista(p: Vector3, antes := -1) -> int:
+	var n := pista.size()
+	var mejor := antes
+	var record := INF
+	for k in range(-3, 6) if antes >= 0 else range(n):
+		var i: int = posmod(antes + k, n) if antes >= 0 else k
+		var d := pista[i].distance_squared_to(p)
+		if d < record:
+			record = d
+			mejor = i
+	return mejor
+
 func escalera_en(p: Vector3) -> Dictionary:
 	for e in escaleras:
 		if e.caja.has_point(p):
@@ -225,6 +242,23 @@ func escalera_en(p: Vector3) -> Dictionary:
 	return {}
 
 # --- Piezas quietas ---
+
+# Asfalto que sigue una línea cerrada de puntos.
+func cinta(puntos: PackedVector3Array, desde: float, hasta: float, alto: float, color: Color, otro := Color.TRANSPARENT, cada := 1) -> void:
+	var n := puntos.size()
+	var lado := PackedVector3Array()
+	for i in n:
+		lado.append((puntos[(i + 1) % n] - puntos[(i - 1 + n) % n]).normalized().cross(Vector3.UP))
+	for i in n:
+		var j := (i + 1) % n
+		var p := _parte(Vector2i(floori(puntos[i].x / lado_zona), floori(puntos[i].z / lado_zona)))
+		var y := Vector3.UP * alto
+		var q := [puntos[i] + lado[i] * desde + y, puntos[i] + lado[i] * hasta + y, puntos[j] + lado[j] * hasta + y, puntos[j] + lado[j] * desde + y]
+		var c := otro if otro.a > 0.0 and (i / cada) % 2 else color
+		for k in ([0, 2, 1, 0, 3, 2] if (q[1] - q[0]).cross(q[2] - q[0]).y > 0.0 else [0, 1, 2, 0, 2, 3]):
+			p[0].append(q[k])
+			p[1].append(Vector3.UP)
+			p[2].append(c)
 
 # Dibuja una caja sin choque. brilla: no le afecta la luz (ventanas, carteles, ácido).
 func dibujo(tam: Vector3, t: Transform3D, color: Color, brilla := false) -> void:

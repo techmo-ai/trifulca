@@ -33,7 +33,8 @@ func armar() -> void:
 	poner_cupula(Vector3(0, -40, -10), 120.0)
 	var A := Auto.Clase
 	vehiculos = [[A.HELICOPTERO, Vector3(-14, 0.35, -2), 0.0], [A.HELICOPTERO, Vector3(14, 0.35, 14), 0.0],
-		[A.PLATILLO, Vector3(-60, 130, 0), 0.0], [A.PLATILLO, Vector3(0, 130, 0), 0.0], [A.PLATILLO, Vector3(60, 130, 0), 0.0], [A.MADRE, Vector3(0, 170, -60), 0.0]]
+		[A.PLATILLO, Vector3(-60, 130, 0), 0.0], [A.PLATILLO, Vector3(0, 130, 0), 0.0], [A.PLATILLO, Vector3(60, 130, 0), 0.0], [A.MADRE, Vector3(0, 170, -60), 0.0],
+		[A.COHETE, Vector3(-5, 0.1, 58), 0.0], [A.COHETE, Vector3(5, 0.1, 58), 0.0], [A.COHETE, Vector3(0, 0.1, -24), 0.0]]
 	maquinas = []
 	for k in 3:
 		maquinas.append({"tipo": "nucleo", "nombre": "núcleo", "pos": Vector3(0, -1.0, 0), "tam": Vector3(1.9, 1.7, 1.9), "vida": 260, "en": 2 + k, "tapada": true})

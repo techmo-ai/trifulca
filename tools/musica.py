@@ -379,6 +379,41 @@ def islas():  # tambores de metal
             if v: metal(v + q, n - 8, 0.08)
     return t.x
 
+def obra():  # martillos y un riff de barrio, mientras se levanta el edificio
+    t = Tema(60 / 126, 64)
+    for c, b in enumerate([33, 33, 36, 36, 38, 38, 31, 31, 33, 33, 36, 36, 41, 40, 38, 36]):
+        for k, d in [(0, 0), (0.75, 0), (1.5, 12), (2, 0), (2.5, 7), (3, 10), (3.5, 12)]:
+            s = np.tanh(2.2 * onda("sierra", hz(b + d), 0.4 * t.p))
+            t.pon(c * 4 + k, grave(s, 900) * env(len(s), 0.003, 0.13, 0.2), 0.34)
+        for k in (0, 1.75, 2): t.bombo(c * 4 + k, 0.85)
+        for k in (1, 3):
+            t.caja(c * 4 + k, 0.4)
+            t.nota(c * 4 + k, 93, 0.25, "cuad", 0.05, caida=0.05, corte=7000)  # fierro contra fierro
+        for k in range(8): t.plato(c * 4 + k / 2, 0.05 if k % 2 else 0.09)
+        if c % 4 == 3:
+            for k in range(6): t.nota(c * 4 + 3 + k / 6, 88 + k, 0.12, "cuad", 0.05, caida=0.04, corte=6000)
+        if c >= 4:
+            for q, n in [(0, 12), (0.75, 15), (1.5, 17), (2.5, 15), (3, 12)] if c % 2 == 0 else [(0.5, 19), (1.5, 17), (2, 15), (3, 10)]:
+                t.nota(c * 4 + q, b + 24 + n - 12, 0.6, "cuad", 0.1, caida=0.2, corte=2600, vib=0.8)
+    return t.x
+
+def circuito():  # sintetizadores a fondo, para ir a doscientos
+    t = Tema(60 / 172, 96)
+    for c, b in enumerate([33, 33, 41, 41, 36, 36, 43, 43, 33, 33, 41, 41, 38, 38, 40, 40, 41, 41, 43, 43, 45, 45, 40, 40]):
+        for k in range(8):
+            t.nota(c * 4 + k / 2, b + (12 if k % 2 else 0), 0.4, "sierra", 0.32, caida=0.12, corte=800)
+        for k in range(4): t.bombo(c * 4 + k, 0.8)
+        for k in (1, 3): t.caja(c * 4 + k, 0.36)
+        for k in range(8): t.plato(c * 4 + k / 2, 0.12 if k % 2 else 0.05)
+        for n in (b + 24, b + 28 if b in (41, 36, 43) else b + 27, b + 31):
+            t.nota(c * 4, n, 3.8, "sierra", 0.05, ataque=0.06, caida=2.0, sost=0.5, corte=2200)
+        for k in range(16):
+            n = b + 36 + [0, 7, 12, 7, 3 if b in (33, 38, 40, 45) else 4, 7, 12, 15][k % 8]
+            t.nota(c * 4 + k / 4, n, 0.22, "cuad", 0.045, caida=0.07, corte=4200)
+    for k, n in enumerate([69, 72, 76, 74, 72, 77, 76, 72, 67, 71, 74, 76, 69, 72, 81, 79, 77, 76, 79, 83, 84, 83, 80, 76]):
+        t.nota(k * 4 + (0 if k % 3 else 0.5), n, 3.2, "sierra", 0.12, ataque=0.02, caida=1.2, sost=0.5, corte=3600, vib=1.8)
+    return t.x
+
 def ruido(seg, caida, corte, ataque=0.002):
     return grave(azar.uniform(-1, 1, int(seg * R)), corte) * env(int(seg * R), ataque, caida)
 
@@ -409,6 +444,8 @@ def main():
     guardar("musica_deposito", deposito(), 0.8)
     guardar("musica_base", cuartel_abierto(), 0.8)
     guardar("musica_salar", salar(), 0.8)
+    guardar("musica_obra", obra(), 0.8)
+    guardar("musica_circuito", circuito(), 0.8)
     guardar("musica_islas", islas(), 0.8)
     n = int(0.6 * R); t = np.arange(n) / R
     guardar("gravedad", (np.sin(2 * np.pi * (60 * t + 260 * t * np.exp(-5 * t))) + desliza(0.6, 900, 70) * 0.5 * env(n, 0.002, 0.12)) * env(n, 0.004, 0.22), 0.8)
