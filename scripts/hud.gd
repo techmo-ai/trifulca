@@ -95,6 +95,8 @@ func _ready() -> void:
 	_mira.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
 	_mira.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_mira)
+	partida.lado.partida = partida
+	add_child(partida.lado)
 	menu = Menu.new()
 	menu.partida = partida
 	add_child(menu)
@@ -246,6 +248,13 @@ func _process(delta: float) -> void:
 	_marca.visible = _t_marca > 0.0
 	_mira.visible = _punto and not partida.local.primera
 	_reticula.visible = _punto and partida.local.primera
+	var costado := partida.mapa.costado # ahí cada jugador tiene su ficha: ver costado.gd
+	_barras.visible = not costado
+	_estado.visible = not costado
+	if costado:
+		_mira.hide()
+		_municion.hide()
+		_agonia.visible = _agonia.visible and partida.extras.is_empty()
 	if _reticula.visible and _zoom != partida.jugador.zoom:
 		_zoom = partida.jugador.zoom
 		_reticula.queue_redraw()
@@ -255,7 +264,7 @@ func _process(delta: float) -> void:
 	var hacia := _origen - partida.local.global_position
 	if partida.local.estado == Peleador.E.MONTADO and partida.local.vivo():
 		aviso("¡Te lleva un misil! Dirigilo con el mouse")
-	_flecha.visible = _t_dolor > 0.0 and hacia.length() > 0.5
+	_flecha.visible = _t_dolor > 0.0 and hacia.length() > 0.5 and not costado
 	if _flecha.visible:
 		_flecha.position = _rojo.size * 0.5
 		_flecha.rotation = partida.local.giro - atan2(-hacia.x, -hacia.z)
@@ -334,7 +343,7 @@ func _process(delta: float) -> void:
 				aviso("En el agua solo sirven las pistolas (2) y los golpes (1)")
 		if p.pasajero() and p.auto.cerrado:
 			_estado.text = "%s %d%%\n" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX)] + _estado.text
-		var o := partida.objetos.para_agarrar(p)
+		var o := {} if partida.mapa.costado else partida.objetos.para_agarrar(p)
 		if p.quema > 0.0:
 			aviso("¡TE ESTÁS QUEMANDO! " + ("Shift: rodar para apagarte" if p.auto == null else "E: bajate y rodá con Shift"))
 		elif o:

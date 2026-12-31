@@ -73,7 +73,7 @@ func mirar_adelante() -> void:
 	_al_frente = 0.6
 
 func _unhandled_input(e: InputEvent) -> void:
-	if p.partida.prueba.activa or p.partida.hud.panel_abierto():
+	if p.partida.prueba.activa or p.partida.mapa.costado or p.partida.hud.panel_abierto():
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := _sens * lentitud()
@@ -112,7 +112,7 @@ func _eje(mas: Key, menos: Key) -> float:
 	return float(Input.is_physical_key_pressed(mas)) - float(Input.is_physical_key_pressed(menos))
 
 func _physics_process(delta: float) -> void:
-	if p.partida.prueba.activa:
+	if p.partida.prueba.activa or p.partida.mapa.costado: # de costado manda costado.gd
 		return
 	var j := p.partida.mando
 	var libre := (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or j.activo) and not p.partida.hud.panel_abierto() and not p.partida.terminada and not p.partida.campana.en_cine
@@ -174,6 +174,14 @@ func _process(delta: float) -> void:
 	if p.partida.prueba.activa:
 		_mira = 0.0
 		_apuntar(delta)
+		return
+	if p.partida.mapa.costado:
+		_mira = 0.0
+		_vista.hide()
+		p.primera = false
+		p.encima = false
+		_sacudon = move_toward(_sacudon, 0.0, delta * 3.0)
+		p.partida.lado.encuadrar(camara, delta, _sacudon)
 		return
 	if p.partida.mando.activo and not p.partida.hud.panel_abierto() and not p.partida.campana.en_cine and p.partida.mando.mirar(p, delta):
 		_al_frente = 0.0

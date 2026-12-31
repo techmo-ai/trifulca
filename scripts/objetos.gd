@@ -76,7 +76,7 @@ func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3
 	hacia.y = 0
 	var espacio := get_world_3d().direct_space_state
 	var desde := pos + Vector3.UP * 1.1
-	var fin := desde + hacia.normalized().rotated(Vector3.UP, randf_range(-0.7, 0.7)) * randf_range(1.4, 2.4)
+	var fin := desde + hacia.normalized().rotated(Vector3.UP, 0.0 if partida.mapa.costado else randf_range(-0.7, 0.7)) * randf_range(1.4, 2.4)
 	var r := espacio.intersect_ray(PhysicsRayQueryParameters3D.create(desde, fin, 1))
 	if r:
 		fin = desde.lerp(r.position, 0.7)

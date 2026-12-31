@@ -21,7 +21,11 @@ const LISTA := [
 	["Refinería", preload("res://scripts/mapas/refineria.gd")],
 	["Andamios", preload("res://scripts/mapas/andamios.gd")],
 	["Molino", preload("res://scripts/mapas/molino.gd")],
+	["Dos torres", preload("res://scripts/mapas/lado_torres.gd")],
+	["Dulcería", preload("res://scripts/mapas/lado_dulce.gd")],
+	["Terminal", preload("res://scripts/mapas/lado_terminal.gd")],
 ]
+const DE_COSTADO := 17 # desde este número, los de LISTA se juegan de costado: ver costado.gd
 # Los de la campaña van aparte: se numeran desde Campana.DESDE.
 var portones := {} # nombre -> cuerpo que se corre cuando la historia lo abre
 var trampas: Array[Dictionary] = [] # caja, ciclo, prendida, desfase: fuego que sale del piso
@@ -33,6 +37,7 @@ var con_cohetes := false # si la mochila cohete está aunque no la hayas ganado
 var lado_zona := 28.0 # tamaño de cada zona
 var baldosa := 3.0 # las caras grandes se parten para que las luces se noten
 var zona := Rect2(-32, -32, 64, 64) # x, z
+var costado := false # todo pasa en el plano z = 0
 var centro := Vector3.ZERO
 var vista := Vector3(25, 9, 0) # radio, altura y altura a la que mira la cámara de la prueba F5
 var lugar_auto := Vector3(12, 0.3, 14)

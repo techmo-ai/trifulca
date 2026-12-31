@@ -31,6 +31,11 @@ var bot_local: Bot
 var auto: Auto # el primer auto del mapa, si hay
 var autos: Array[Auto] = []
 var mando := Mando.new()
+var lado := Costado.new()
+var extras: Array[int] = [] # lugares de los demás jugadores de esta PC, de costado
+var rota_costado := false # al terminar la ronda pasa a otro mapa de costado
+var en_casa := 1 # cuántos juegan en esta PC
+var controles: Array[int] = [Costado.C.MOUSE, Costado.C.FLECHAS, Costado.C.LETRAS] # qué usa cada uno
 var ruedas: MultiMesh # las de todos los vehículos, en una sola orden de dibujo
 var _nodo_ruedas: MultiMeshInstance3D
 var efectos: Efectos
@@ -126,6 +131,8 @@ func nombres_iniciales() -> void:
 		vestir(i)
 	if not red.dedicado:
 		peleadores[0].nombre = "Vos"
+	for k in extras.size():
+		peleadores[extras[k]].nombre = "Jugador %d" % (k + 2)
 
 # Pone en ese lugar el personaje y el equipo elegidos en esta PC.
 # Lugares en uso: en la campaña hay más, porque los enemigos también ocupan uno.
@@ -168,9 +175,10 @@ func cambiar_lugar(i: int, estilo: String, equipo: int) -> void:
 			hud.aviso("En la campaña Carcajada juega para él mismo", 3.0)
 			return
 	if red.es_cliente():
-		if p == local:
-			plantel[0].estilo = estilo
-			red.pedir_cambio.rpc_id(1, estilo, equipo)
+		if es_mio(p):
+			var k := mios().find(p)
+			plantel[k].estilo = estilo
+			red.pedir_cambio.rpc_id(1, estilo, equipo, k)
 		return
 	p.equipo = 1 if campana.activa else equipo
 	plantel[i].equipo = equipo
@@ -335,6 +343,10 @@ func _leer_opciones() -> void:
 				plantel[i].estilo = e
 			plantel[i].equipo = clampi(int(c.get_value("plantel", "equipo%d" % i, plantel[i].equipo)), 1, 2)
 		dificultad = clampi(int(c.get_value("juego", "dificultad", 0)), 0, 2)
+		rota_costado = bool(c.get_value("costado", "rota", false))
+		en_casa = clampi(int(c.get_value("costado", "en_casa", 1)), 1, Costado.MAXIMO)
+		for k in Costado.MAXIMO:
+			controles[k] = clampi(int(c.get_value("costado", "control%d" % k, controles[k])), 0, Costado.NOMBRES.size() - 1)
 		mapa_elegido = clampi(int(c.get_value("juego", "mapa", -1)), -1, Mapa.LISTA.size() - 1)
 		calidad = clampi(int(c.get_value("juego", "calidad", -1)), -1, CALIDADES.size() - 1)
 		nivel = calidad if calidad >= 0 else clampi(int(c.get_value("juego", "nivel", nivel)), 0, nivel)
@@ -359,6 +371,10 @@ func guardar_opciones() -> void:
 		c.set_value("plantel", "equipo%d" % i, plantel[i].equipo)
 	c.set_value("juego", "mapa", mapa_elegido)
 	c.set_value("juego", "calidad", calidad)
+	c.set_value("costado", "en_casa", en_casa)
+	c.set_value("costado", "rota", rota_costado)
+	for k in Costado.MAXIMO:
+		c.set_value("costado", "control%d" % k, controles[k])
 	c.set_value("juego", "nivel", nivel)
 	c.set_value("juego", "musica", Sonidos.con_musica)
 	c.set_value("juego", "borde", Modelo.borde_activo)
@@ -382,6 +398,9 @@ func poner_mapa(i: int) -> void:
 	_armar_vehiculos()
 	jugador.camara.far = mapa.lejos
 	campana.cambio_mapa(numero_mapa)
+	lado.prender(mapa.costado)
+	if not mapa.costado:
+		jugador.camara.near = 0.07
 	for k in range(lugares(), peleadores.size()): # los que sobran al volver a la partida común
 		if peleadores[k].activo:
 			peleadores[k].poner_activo(false)
@@ -396,6 +415,7 @@ func poner_mapa(i: int) -> void:
 		sueltas.append(b.get_rid())
 	if not red.es_cliente():
 		rutas.armar(mapa, sueltas)
+	acomodar_extras()
 	if red.modo == Red.Modo.SERVIDOR:
 		red.mapa.rpc(numero_mapa)
 		campana._mandar()
@@ -412,6 +432,69 @@ func elegir_mapa(i: int) -> void:
 func poner_sombras(si: bool) -> void:
 	con_sombras = si
 	mapa.sombras(si)
+
+# --- Varios jugadores en esta PC (solo de costado) ---
+
+func mios() -> Array[Peleador]:
+	var r: Array[Peleador] = [local]
+	for i in extras:
+		r.append(peleadores[i])
+	return r
+
+func es_mio(p: Peleador) -> bool:
+	return p == local or (not extras.is_empty() and extras.has(peleadores.find(p)))
+
+func poner_en_casa(n: int) -> void:
+	en_casa = clampi(n, 1, Costado.MAXIMO)
+	if en_casa == 1:
+		controles[0] = Costado.C.MOUSE
+	elif controles[0] == Costado.C.MOUSE:
+		controles[0] = Costado.C.WASD
+	acomodar_extras()
+
+# Le da un lugar a cada jugador de más, o se lo saca. En la partida de otro, se lo pide al que la creó.
+func acomodar_extras() -> void:
+	var faltan := en_casa - 1 if mapa.costado and not red.dedicado else 0
+	if red.es_cliente():
+		if faltan > 0 or extras:
+			extras.clear() # hasta que contesten
+			for i in peleadores.size():
+				peleadores[i].externo = peleadores[i] != local
+			var estilos := PackedStringArray()
+			for k in faltan:
+				estilos.append(plantel[k + 1].estilo)
+			red.pedir_extras.rpc_id(1, estilos)
+		return
+	if extras.size() == faltan:
+		return
+	while extras.size() > faltan:
+		var i: int = extras.pop_back()
+		peleadores[i].soltar_ordenes()
+		vestir(i)
+	while extras.size() < faltan:
+		var i := lugar_libre()
+		if i < 0:
+			break
+		extras.append(i)
+		peleadores[i].soltar_ordenes()
+		peleadores[i].nombre = "Jugador %d" % (extras.size() + 1)
+	repartir()
+	pausar_bots(hud.panel_abierto() and not red.en_linea())
+	red.mandar_plantel()
+
+# Un lugar para una persona: primero uno vacío, si no el de un bot.
+func lugar_libre() -> int:
+	var lugar := -1
+	for i in cupos():
+		if not red.es_humano(i) and (lugar < 0 or (peleadores[lugar].activo and not peleadores[i].activo)):
+			lugar = i
+	return lugar
+
+# El que viene en la rotación, sin mezclar los de costado con los otros. El Patio queda para elegirlo a mano.
+func mapa_siguiente() -> int:
+	if mapa.costado:
+		return Mapa.DE_COSTADO + (numero_mapa - Mapa.DE_COSTADO + 1) % (Mapa.LISTA.size() - Mapa.DE_COSTADO)
+	return 1 + numero_mapa % (Mapa.DE_COSTADO - 1)
 
 # Los lugares sin una persona los ocupa un bot, hasta la cantidad elegida.
 func repartir() -> void:
@@ -644,8 +727,8 @@ func _process(delta: float) -> void:
 	if terminada:
 		_reinicio -= delta
 		if _reinicio <= 0.0:
-			if mapa_elegido < 0:
-				poner_mapa(1 + numero_mapa % (Mapa.LISTA.size() - 1)) # el Patio queda para elegirlo a mano
+			if rota_costado if mapa.costado else mapa_elegido < 0:
+				poner_mapa(mapa_siguiente())
 			reiniciar()
 			avisar("Mapa: " + Mapa.LISTA[numero_mapa][0], 3.0)
 	elif (red.en_linea() or not hud.panel_abierto()) and not prueba.activa:
@@ -665,7 +748,10 @@ func jugar() -> void:
 	hud.cerrar_panel()
 	if not red.es_cliente():
 		pausar_bots(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if mapa.costado: # el cursor es la mira
+		Input.mouse_mode = Input.MOUSE_MODE_CONFINED if lado.usa_mouse() else Input.MOUSE_MODE_HIDDEN
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):

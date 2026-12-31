@@ -637,6 +637,9 @@ func _physics_process(delta: float) -> void:
 func paso(delta: float) -> void:
 	if activo:
 		_simular(delta)
+		if partida.mapa.costado: # todo pasa en un plano
+			global_position.z = 0.0
+			velocity.z = 0.0
 	_soltar_toques()
 
 func _simular(delta: float) -> void:
@@ -885,6 +888,8 @@ func _cambiar_postura(delta: float) -> void:
 		_forma.position.y = c.height * 0.5
 
 func _hacia_ordenes() -> Vector3:
+	if partida.mapa.costado: # los bots se mueven también hacia los lados: acá es ir y venir
+		return Vector3(clampf(mover.y + mover.x * 0.6, -1.0, 1.0) * (1.0 if sin(giro) < 0.0 else -1.0), 0, 0)
 	return (Basis(Vector3.UP, giro) * Vector3(mover.x, 0, -mover.y)).limit_length(1.0)
 
 func _normal(delta: float) -> void:
@@ -1582,7 +1587,7 @@ func _ver_nudos() -> void:
 
 # Bajo el agua dura 14 segundos; después se ahoga.
 func _respirar(delta: float) -> void:
-	if partida.red.es_cliente() and self != partida.local: # al propio ya se lo calculó _simular, igual que en el servidor
+	if partida.red.es_cliente() and not partida.es_mio(self): # al propio ya se lo calculó _simular, igual que en el servidor
 		nadando = hondura() > (1.15 if nadando else 1.3)
 	if nadando != _nadaba:
 		_nadaba = nadando
