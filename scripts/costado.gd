@@ -9,22 +9,22 @@ const COLOR := [Color(1.0, 0.82, 0.2), Color(0.3, 0.85, 1.0), Color(1.0, 0.5, 0.
 const FOV := 40.0
 # Las teclas van por posición: en un teclado en español, la de la derecha de la L es la Ñ y la de la derecha del punto, el guion.
 const TECLAS := {
-	C.MOUSE: {"izq": [KEY_A], "der": [KEY_D], "arriba": [KEY_W, KEY_SPACE], "abajo": [KEY_S, KEY_CTRL], "rodar": [KEY_SHIFT], "usar": [KEY_E]},
-	C.WASD: {"izq": [KEY_A], "der": [KEY_D], "arriba": [KEY_W], "abajo": [KEY_S], "pegar": [KEY_F], "cubrir": [KEY_G], "rodar": [KEY_R], "arma": [KEY_Q], "usar": [KEY_E]},
-	C.FLECHAS: {"izq": [KEY_LEFT], "der": [KEY_RIGHT], "arriba": [KEY_UP], "abajo": [KEY_DOWN], "pegar": [KEY_ENTER, KEY_KP_1], "cubrir": [KEY_PERIOD, KEY_KP_2], "rodar": [KEY_COMMA, KEY_KP_3], "arma": [KEY_SLASH, KEY_KP_5], "usar": [KEY_SEMICOLON, KEY_KP_6]},
-	C.LETRAS: {"izq": [KEY_J], "der": [KEY_L], "arriba": [KEY_I], "abajo": [KEY_K], "pegar": [KEY_H], "cubrir": [KEY_N], "rodar": [KEY_B], "arma": [KEY_U], "usar": [KEY_O]},
+	C.MOUSE: {"izq": [KEY_A], "der": [KEY_D], "arriba": [KEY_W, KEY_SPACE], "abajo": [KEY_S, KEY_C], "rodar": [KEY_SHIFT], "usar": [KEY_E], "correr": [KEY_CTRL], "bailar": [KEY_B]},
+	C.WASD: {"izq": [KEY_A], "der": [KEY_D], "arriba": [KEY_W], "abajo": [KEY_S], "pegar": [KEY_F], "cubrir": [KEY_G], "rodar": [KEY_R], "arma": [KEY_Q], "usar": [KEY_E], "correr": [KEY_CTRL], "bailar": [KEY_V]},
+	C.FLECHAS: {"izq": [KEY_LEFT], "der": [KEY_RIGHT], "arriba": [KEY_UP], "abajo": [KEY_DOWN], "pegar": [KEY_ENTER, KEY_KP_1], "cubrir": [KEY_PERIOD, KEY_KP_2], "rodar": [KEY_COMMA, KEY_KP_3], "arma": [KEY_SLASH, KEY_KP_5], "usar": [KEY_SEMICOLON, KEY_KP_6], "correr": [KEY_CTRL, KEY_KP_0], "bailar": [KEY_APOSTROPHE, KEY_KP_7]},
+	C.LETRAS: {"izq": [KEY_J], "der": [KEY_L], "arriba": [KEY_I], "abajo": [KEY_K], "pegar": [KEY_H], "cubrir": [KEY_N], "rodar": [KEY_B], "arma": [KEY_U], "usar": [KEY_O], "correr": [KEY_M], "bailar": [KEY_Y]},
 }
 const AYUDA := [
-	"A D moverse, W o Espacio saltar, S agacharse. Mouse: apuntar. Clic: pegar o tirar. Clic derecho: cubrirse o afinar. Shift: rodar. Ruedita: arma. E: agarrar",
-	"A D moverse, W saltar, S agacharse. F: pegar o tirar. G: cubrirse o apuntar. R: rodar. Q: arma. E: agarrar",
+	"A D moverse, W o Espacio saltar, S agacharse. Mouse: apuntar. Clic: pegar o tirar. Clic derecho: cubrirse o afinar. Ctrl: correr. Shift: rodar. Ruedita: arma. E: agarrar. B: bailar",
+	"A D moverse, W saltar, S agacharse. F: pegar o tirar. G: cubrirse o apuntar. Ctrl izquierdo: correr. R: rodar. Q: arma. E: agarrar. V: bailar",
 	"Flechas moverse. Enter: pegar o tirar. Punto: cubrirse o apuntar. Coma: rodar. Guion: arma. Ñ: agarrar. (O teclado numérico: 1, 2, 3, 5 y 6)",
-	"J L moverse, I saltar, K agacharse. H: pegar o tirar. N: cubrirse o apuntar. B: rodar. U: arma. O: agarrar",
+	"J L moverse, I saltar, K agacharse. H: pegar o tirar. N: cubrirse o apuntar. M: correr. B: rodar. U: arma. O: agarrar. Y: bailar",
 ]
 const USAR := ["E", "E", "Ñ", "O"]
 var partida: Partida
 var oido := AudioListener3D.new() # se escucha desde el medio de la pelea, no desde la cámara, que está lejos
 var _corre := [false, false, false]
-var _toco := [{}, {}, {}] # última vez que cada uno apretó cada dirección
+var _anduvo := [0.0, 0.0, 0.0] # con correr tocado: cuánto lleva moviéndose (o quieto, en negativo)
 var _antes := [{}, {}, {}] # botones del joystick que ya estaban apretados
 var _t_morir := 0.0
 var _recien := true
@@ -78,7 +78,7 @@ func _input(e: InputEvent) -> void:
 		var c := control(k)
 		if tecla and tecla.pressed and not tecla.echo and TECLAS.has(c):
 			for a: String in TECLAS[c]:
-				if tecla.physical_keycode in TECLAS[c][a]:
+				if tecla.physical_keycode in TECLAS[c][a] and not (tecla.physical_keycode == KEY_CTRL and _ctrl_ajeno(c, tecla.location)):
 					pulsar(k, a)
 			if c == C.MOUSE:
 				match tecla.physical_keycode:
@@ -89,14 +89,19 @@ func _input(e: InputEvent) -> void:
 		elif m and m.pressed and c == C.MOUSE and m.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			p.slot_vecino(-1 if m.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 
+# Si dos del mismo teclado corren con Ctrl, el izquierdo es del de W A S D y el derecho del de las flechas.
+func _ctrl_ajeno(c: int, cual: int) -> bool:
+	var otro := range(partida.mios().size()).any(func(k): return control(k) != c and TECLAS.get(control(k), {}).get("correr", []).has(KEY_CTRL))
+	return otro and cual != KEY_LOCATION_UNSPECIFIED and (cual == KEY_LOCATION_RIGHT) != (c == C.FLECHAS)
+
 # Lo que se hace una vez por cada toque.
 func pulsar(k: int, accion: String) -> void:
 	var p := partida.mios()[k]
 	match accion:
-		"izq", "der": # doble toque: corre hasta que la suelte
-			var ahora := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
-			_corre[k] = ahora - _toco[k].get(accion, -9.0) < Jugador.DOBLE_TOQUE
-			_toco[k][accion] = ahora
+		"correr": # corre hasta que se queda quieto o la vuelve a tocar
+			_corre[k] = not _corre[k]
+			_anduvo[k] = 0.0
+		"bailar": p.pide_baile = true
 		"arriba":
 			if control(k) == C.MOUSE or not p.en_mira(): # apuntando, es mirar para arriba
 				p.saltar = true
@@ -146,7 +151,11 @@ func _ordenar(k: int, p: Peleador, delta: float) -> void:
 		else:
 			pega = _tiene(k, "pegar")
 			cubre = _tiene(k, "cubrir")
-		_corre[k] = _corre[k] and x != 0.0
+		if x != 0.0:
+			_anduvo[k] = maxf(_anduvo[k], 0.0) + delta
+		elif _anduvo[k] != 0.0:
+			_anduvo[k] = minf(_anduvo[k], 0.0) - delta
+		_corre[k] = _corre[k] and _anduvo[k] > -0.25
 	else:
 		var d := disparador(k)
 		if d >= 0:
@@ -168,6 +177,10 @@ func _ordenar(k: int, p: Peleador, delta: float) -> void:
 					else:
 						pulsar(k, {"rodar": "rodar", "siguiente": "arma", "usar": "usar"}[a])
 				_antes[k][a] = si
+			var baila := _boton(d, JOY_BUTTON_DPAD_LEFT)
+			if baila and not _antes[k].get("bailar", false):
+				pulsar(k, "bailar")
+			_antes[k].bailar = baila
 	var arma_ := not Armas.LISTA[p.arma].melee as bool
 	var lado := 1.0 if sin(p.giro) < 0.0 else -1.0
 	if mira.length() > 0.2 and absf(mira.x) > 0.1:

@@ -48,6 +48,7 @@ var objetos: Objetos
 var misiles: Misiles
 var tiempo := DURACION
 var terminada := false
+var risas := Risas.CUANTO # chance de que una muerte sea graciosa
 var _reinicio := 0.0
 var _bots: Array[Bot] = []
 var _insignias: MultiMesh
@@ -658,12 +659,16 @@ func limpiar_mapa() -> void:
 	misiles.reiniciar()
 
 func reiniciar() -> void:
+	hud.premios([])
+	if red.modo == Red.Modo.SERVIDOR:
+		red.premios.rpc([])
 	tiempo = DURACION
 	terminada = false
 	limpiar_mapa()
 	for i in peleadores.size():
 		peleadores[i].bajas = 0
 		peleadores[i].muertes = 0
+		peleadores[i].cuenta = {}
 		var donde := mapa.apariciones[i % mapa.apariciones.size()]
 		peleadores[i].aparecer(donde + Vector3(0.9, 0, 0) * floorf(i / float(mapa.apariciones.size())))
 		var hacia := mapa.centro - donde
@@ -691,10 +696,14 @@ func anotar_baja(autor: Peleador, victima: Peleador) -> void:
 		autor = null
 	if autor and autor != victima:
 		autor.bajas += 1
-	hud.baja(autor.nombre if autor else "", victima.nombre)
+	var causa := victima.muerte % 10
+	Risas.anotar(autor, victima, causa)
+	hud.baja(autor.nombre if autor else "", victima.nombre, causa)
 	sonidos.baja(autor, victima)
 	if red.modo == Red.Modo.SERVIDOR:
-		red.baja.rpc(peleadores.find(autor), peleadores.find(victima))
+		red.baja.rpc(peleadores.find(autor), peleadores.find(victima), causa)
+	if autor and not terminada and not campana.activa and not es_persona(autor) and randf() < 0.3:
+		autor.set_meta("festeja", 0.5) # ver bot.gd
 	if autor and (puntos(autor.equipo) >= META_EQUIPO if con_equipos else autor.bajas >= META_BAJAS) and not prueba.activa and not campana.activa:
 		_terminar()
 
@@ -707,17 +716,41 @@ func puntos(equipo: int) -> int:
 
 func _terminar() -> void:
 	terminada = true
-	_reinicio = 6.0
+	_reinicio = 9.0
+	var lista := Risas.premios(peleadores.filter(func(p): return p.activo))
+	hud.premios(lista)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.premios.rpc(lista)
 	if con_equipos:
 		var a := puntos(1)
 		var r := puntos(2)
-		avisar(("Empate %d a %d" % [a, r] if a == r else "Ganó el equipo %s %d a %d" % ["azul" if a > r else "rojo", maxi(a, r), mini(a, r)]) + ". Nueva ronda en 6 s", 6.0)
+		avisar(("Empate %d a %d" % [a, r] if a == r else "Ganó el equipo %s %d a %d" % ["azul" if a > r else "rojo", maxi(a, r), mini(a, r)]) + ". Nueva ronda en 9 s", 9.0)
+		if a != r:
+			_festejar(peleadores.filter(func(p): return p.equipo == (1 if a > r else 2)))
 		return
 	var g := peleadores[0]
 	for p in peleadores:
 		if p.bajas > g.bajas:
 			g = p
-	avisar("Ganó %s con %d kills. Nueva ronda en 6 s" % [g.nombre, g.bajas], 6.0)
+	avisar("Ganó %s con %d kills. Nueva ronda en 9 s" % [g.nombre, g.bajas], 9.0)
+	_festejar([g])
+
+func _festejar(quienes: Array) -> void:
+	for p in quienes:
+		if p.activo and p.vivo() and p.auto == null and not p.poder and p.is_on_floor():
+			p.imponer(Peleador.E.BAILE, Vector3.ZERO)
+			p.bailarin = 0.0
+
+# Una muerte graciosa: su sonido, en todas las PCs.
+func risa(p: Peleador) -> void:
+	ver_risa(p, p.muerte % 10)
+	if red.modo == Red.Modo.SERVIDOR:
+		red.risa.rpc(peleadores.find(p), p.muerte % 10)
+
+func ver_risa(p: Peleador, causa: int) -> void:
+	var s := Risas.sonido(causa)
+	if s:
+		sonidos.en(s, p.pecho())
 
 func _process(delta: float) -> void:
 	_ver_insignias()

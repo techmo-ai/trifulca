@@ -5,7 +5,7 @@ const ACENTO := Color(1.0, 0.62, 0.16)
 const VERDE := Color(0.22, 0.66, 0.3)
 const SECCIONES := {"campana": "Campaña", "partida": "Partida", "costado": "De costado (2D)", "personajes": "Personajes", "online": "Jugar online", "opciones": "Opciones", "controles": "Controles"}
 const AMIGOS := 6 # cuántas partidas de otros recuerda
-const TECLAS := [["W A S D", "Moverse"], ["W W", "Dos toques rápidos: correr hasta soltarla"], ["Espacio", "Saltar y trepar bordes"], ["Ctrl", "Agacharse"],
+const TECLAS := [["W A S D", "Moverse"], ["Ctrl", "Tocarla una vez: correr. De nuevo, o quedarse quieto: dejar de correr"], ["Espacio", "Saltar y trepar bordes"], ["C / B", "Agacharse / bailar"],
 	["Shift", "Rodar. Corriendo: tackle. ¡También apaga el fuego!"], ["Clic izquierdo", "Pegar o disparar"], ["Clic derecho", "Apuntar con mira (ruedita o Z: zoom), o bloquear"], ["Salto + clic", "Patada voladora (sin arma de fuego)"],
 	["1  2  3", "Golpes, pistola, arma grande"], ["R / T", "Recargar / mantener T: morir y reaparecer"], ["G / Q", "Tirar el arma / gancho"], ["E", "Agarrar un arma, subir o bajar de un vehículo"], ["Ruedita (clic)", "Al manejar, volver a mirar adelante"],
 	["Bici", "Espacio: saltar. Ctrl: willy. Clic: disparar"], ["Helicóptero", "Espacio: subir. Ctrl: bajar. Clic: minigun"], ["F6 / F7", "Calidad / volumen"], ["F11 / Esc", "Pantalla completa / este menú"]]

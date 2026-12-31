@@ -77,11 +77,12 @@ func _teclado() -> void:
 	revisar(g[2].global_position.y > 3.5 and g[0].global_position.y < 3.3, "la I hace saltar al 3")
 	await tecla(KEY_I, false)
 	await pasos(50)
+	await tecla(KEY_CTRL, true)
+	await tecla(KEY_CTRL, false)
 	await tecla(KEY_D, true)
+	revisar(g[0].correr, "Ctrl: corre")
 	await tecla(KEY_D, false)
-	await tecla(KEY_D, true)
-	revisar(g[0].correr, "doble toque: corre")
-	await tecla(KEY_D, false)
+	await pasos(30)
 	revisar(not g[0].correr, "y al soltar deja de correr")
 	# Piñas del 2 al 3
 	await _solos(g, [Vector3(-19, 0.2, 0), Vector3(12, 3.4, 0), Vector3(10.7, 3.4, 0)])
@@ -130,6 +131,31 @@ func _teclado() -> void:
 	await eje(JOY_AXIS_RIGHT_X, 0.0)
 	await eje(JOY_AXIS_RIGHT_Y, 0.0)
 	m.controles[2] = Costado.C.LETRAS
+	# Correr: Ctrl izquierdo el 1, Ctrl derecho el 2, M el 3
+	await _solos(g, [Vector3(10, 3.4, 0), Vector3(12, 3.4, 0), Vector3(8, 3.4, 0)])
+	for cual in [[KEY_LOCATION_LEFT, 0], [KEY_LOCATION_RIGHT, 1]]:
+		var c := InputEventKey.new()
+		c.physical_keycode = KEY_CTRL
+		c.location = cual[0]
+		c.pressed = true
+		Input.parse_input_event(c)
+		await pasos(2)
+		revisar(m.lado._corre[cual[1]] and not m.lado._corre[1 - cual[1]], "un Ctrl para cada uno (%d)" % cual[1])
+		c = c.duplicate()
+		c.pressed = false
+		Input.parse_input_event(c)
+		m.lado._corre = [false, false, false]
+		await pasos(2)
+	await tecla(KEY_M, true)
+	await tecla(KEY_M, false)
+	await tecla(KEY_L, true)
+	await pasos(6)
+	revisar(g[2].correr, "el 3 corre con M")
+	await tecla(KEY_L, false)
+	await pasos(40)
+	await tecla(KEY_V, true)
+	await tecla(KEY_V, false)
+	revisar(not g[2].correr and g[0].estado == Peleador.E.BAILE, "quieto deja de correr, y el 1 baila con V")
 	# De un piso al otro, de un salto
 	await _solos(g, [Vector3(3.7, 0.2, 0), Vector3(-19, 0.2, 0), Vector3(-15, 0.2, 0)])
 	await tecla(KEY_W, true)

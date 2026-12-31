@@ -46,6 +46,12 @@ const LISTA := {
 	"confeti": preload("res://sonidos/confeti.wav"),
 	"muu": preload("res://sonidos/muu.wav"),
 	"oinc": preload("res://sonidos/oinc.wav"),
+	"desinfle": preload("res://sonidos/desinfle.wav"),
+	"silbido": preload("res://sonidos/silbido.wav"),
+	"campanita": preload("res://sonidos/campanita.wav"),
+	"resorte": preload("res://sonidos/resorte.wav"),
+	"trompo": preload("res://sonidos/trompo.wav"),
+	"ritmo": preload("res://sonidos/ritmo.wav"),
 }
 # Las hace tools/musica.py. Se repiten sin corte.
 const MUSICAS := {
