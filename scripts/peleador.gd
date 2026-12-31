@@ -1172,6 +1172,8 @@ func _disparar(a: Dictionary) -> void:
 		disp = a.get("dispersion_mira", 0.0)
 		ayuda = 0.07
 	if a.has("misil"):
+		if not a.has("granada") and not partida.es_persona(self):
+			disp = 0.03 # a los bots se les va un poco
 		_lanzar_misil(a, desde, hacia, disp)
 		return
 	if a.has("pulso"):

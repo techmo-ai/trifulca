@@ -2,7 +2,8 @@ class_name Misiles
 extends Node3D
 # Misiles de la bazooca. El servidor los mueve; los clientes solo los dibujan.
 # Si le pega de lleno a alguien, se lo lleva puesto y esa persona lo dirige con la vista.
-const RAPIDO := 46.0
+const RAPIDO := 115.0
+const RAPIDO_BOT := 46.0 # el de los bots y enemigos da tiempo a esquivarlo
 const LLEVADO := 10.0
 const DURA_LLEVADO := 3.0
 const DURA_LIBRE := 4.0
@@ -48,7 +49,7 @@ func lanzar(autor: Peleador, pos: Vector3, dir: Vector3, granada := false, molot
 	if lista.size() >= MAX:
 		return
 	_id = (_id + 1) % 10000
-	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "pasajero": null, "t": 0.0, "granada": granada, "molotov": molotov, "mina": mina, "quieta": false, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0, "sin": [autor.auto.get_rid()] if autor.auto else []})
+	lista.append({"id": _id, "pos": pos, "dir": dir.normalized(), "autor": autor, "rapidez": RAPIDO if partida.es_persona(autor) else RAPIDO_BOT, "pasajero": null, "t": 0.0, "granada": granada, "molotov": molotov, "mina": mina, "quieta": false, "vel": dir.normalized() * GRANADA_VEL + Vector3.UP * 2.0, "mecha": 9.0, "sin": [autor.auto.get_rid()] if autor.auto else []})
 
 # Hasta dos minas por persona: al poner otra, la más vieja se va.
 func _dejar_lugar(autor: Peleador) -> void:
@@ -123,9 +124,7 @@ func _rebotar(m: Dictionary, delta: float) -> void:
 		_explotar(m)
 
 func _volar(m: Dictionary, delta: float) -> void:
-	# Se bambolea un poco: la bazooca no es un arma de precisión.
-	var dir: Vector3 = (m.dir + Vector3(sin(m.t * 17.0 + m.id), cos(m.t * 13.0 + m.id) * 0.6, cos(m.t * 15.0 + m.id * 2.0)) * 0.018).normalized()
-	var fin: Vector3 = m.pos + dir * RAPIDO * delta
+	var fin: Vector3 = m.pos + m.dir * m.rapidez * delta # derecho, sin desviarse
 	var r := _choque(m.pos, fin, m.sin)
 	if r:
 		fin = r.position

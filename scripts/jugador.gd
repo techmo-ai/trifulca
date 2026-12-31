@@ -7,6 +7,11 @@ var _sens := 0.0025
 var _dist := 3.6
 var _sacudon := 0.0
 var _mira := 0.0 # 0 = tercera persona, 1 = primera persona con la mira
+const ZOOM := [1.0, 2.0, 4.0]
+var zoom: int: # cada arma recuerda el suyo
+	get: return _zooms.get(p.arma, 0)
+	set(v): _zooms[p.arma] = clampi(v, 0, ZOOM.size() - 1)
+var _zooms := {}
 var _vista: MeshInstance3D # el arma y las manos, pegadas a la cámara
 var _paso := 0.0
 var _balas := -1
@@ -46,6 +51,20 @@ func sacudir(pos: Vector3, fuerza: float, alcance: float) -> void:
 	if k > 0.15:
 		p.partida.mando.temblar(k, 0.12 + 0.25 * minf(k, 1.0))
 
+# Lo que abarca la mira, según el arma y el zoom elegido.
+func fov_mira() -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(Armas.LISTA[p.arma].fov) * 0.5) / ZOOM[zoom]))
+
+# Con más zoom, la vista va más lenta en la misma proporción.
+func lentitud() -> float:
+	return fov_mira() / 85.0 if p.en_mira() else 1.0
+
+func acercar(cuanto: int) -> void:
+	var antes := zoom
+	zoom += cuanto
+	if zoom != antes:
+		p.partida.sonidos.propio("vacia")
+
 func mirar_adelante() -> void:
 	_al_frente = 0.6
 
@@ -53,8 +72,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if p.partida.prueba.activa or p.partida.hud.panel_abierto():
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		# Con más zoom, el mouse va más lento en la misma proporción.
-		var s: float = _sens * (Armas.LISTA[p.arma].fov / 85.0 if p.en_mira() else 1.0)
+		var s := _sens * lentitud()
 		_al_frente = 0.0
 		p.giro -= e.relative.x * s
 		p.inclinacion = clampf(p.inclinacion - e.relative.y * s, -1.2, 1.1)
@@ -63,15 +81,20 @@ func _unhandled_input(e: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		elif e.button_index == MOUSE_BUTTON_MIDDLE:
 			mirar_adelante()
-		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			p.slot_vecino(-1)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			p.slot_vecino(1)
+		elif e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var s := -1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+			if p.en_mira(): # apuntando, la ruedita acerca y aleja
+				acercar(-s)
+			else:
+				p.slot_vecino(s)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_1, KEY_2, KEY_3: p.elegir_slot(e.physical_keycode - KEY_1 + 1)
 			KEY_R: p.pide_recargar = true
 			KEY_C: p.rodar = p.auto == null
+			KEY_Z: # para notebooks sin ruedita: pasa al siguiente y después vuelve
+				if p.en_mira():
+					acercar(1 if zoom < ZOOM.size() - 1 else -zoom)
 			KEY_G: p.pide_soltar = p.auto == null
 			KEY_SPACE: p.saltar = not p.adentro()
 			KEY_E: p.pide_auto = true
@@ -249,7 +272,7 @@ func _apuntar(delta: float) -> void:
 	camara.global_position = camara.global_position.lerp(p.ojo(), k)
 	if a.melee:
 		return
-	camara.fov = lerpf(camara.fov, a.fov, k)
+	camara.fov = lerpf(camara.fov, fov_mira(), k)
 	_vista.mesh = Modelo.arma_en_mano(a.modelo, p.estilo, a.apoyo)
 	var tiro := maxf(0.0, 1.0 - p._t_tiro / 0.12)
 	var v := Vector2(p.velocity.x, p.velocity.z).length()
@@ -257,4 +280,6 @@ func _apuntar(delta: float) -> void:
 	var baja := smoothstep(0.0, 0.2, p.recargando) * 0.2 + (1.0 - k) * 0.25
 	var pos := Vector3(-a.get("mira_x", 0.0) + sin(_paso) * 0.0015 * v / 5.0, -a.mira - baja + absf(cos(_paso)) * 0.0015 * v / 5.0, -a.ojo + tiro * 0.05)
 	# A mitad de tamaño y a mitad de distancia se ve igual, y el arma no atraviesa las paredes.
-	_vista.transform = Transform3D(Basis.from_euler(Vector3(tiro * 0.03 - baja * 1.5, 0, baja * 1.5)) * Basis.from_scale(Vector3.ONE * 0.5), pos * 0.5)
+	# El zoom acerca lo de lejos, no el arma: así nunca tapa la mira.
+	var z := minf(1.0, tan(deg_to_rad(camara.fov) * 0.5) / tan(deg_to_rad(a.fov) * 0.5))
+	_vista.transform = Transform3D(Basis.from_scale(Vector3(z, z, 1)), Vector3.ZERO) * Transform3D(Basis.from_euler(Vector3(tiro * 0.03 - baja * 1.5, 0, baja * 1.5)) * Basis.from_scale(Vector3.ONE * 0.5), pos * 0.5)

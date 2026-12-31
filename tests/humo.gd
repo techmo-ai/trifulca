@@ -1305,6 +1305,12 @@ func _correr() -> void:
 		revisar(yo.primera and m.jugador.camara.global_position.distance_to(yo.ojo()) < 0.05, "al apuntar, la cámara va al ojo (%s)" % Armas.LISTA[caso[0]].nombre)
 		revisar(m.jugador._vista.visible and m.jugador.camara.fov > 45.0, "se ve el arma con su mira, sin lente (fov %d)" % m.jugador.camara.fov)
 		await foto("mira_%d" % caso[0])
+		var lejos_fov: float = m.jugador.camara.fov
+		m.jugador.zoom = 0
+		m.jugador.acercar(1)
+		m.jugador.acercar(1)
+		await cuadros(10)
+		revisar(absf(tan(deg_to_rad(lejos_fov) * 0.5) / tan(deg_to_rad(m.jugador.camara.fov) * 0.5) - 4.0) < 0.05 and m.jugador.lentitud() < 0.2 and m.hud._reticula.visible, "zoom x4 con la mira a la vista (fov %.1f)" % m.jugador.camara.fov)
 		yo.atacar = true
 		await cuadros(1)
 		yo.atacar = false
@@ -1357,7 +1363,7 @@ func _correr() -> void:
 	while otro.estado != Peleador.E.MONTADO and tics < 60:
 		await cuadros(1)
 		tics += 1
-	revisar(otro.estado == Peleador.E.MONTADO and tics < 30, "el misil llega rápido y se lo lleva (%.2f s)" % (tics / 60.0))
+	revisar(otro.estado == Peleador.E.MONTADO and tics < 9, "el misil llega rápido y se lo lleva (%.2f s)" % (tics / 60.0))
 	otro.inclinacion = 0.7
 	otro.giro = PI / 2
 	await cuadros(50)

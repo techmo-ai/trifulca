@@ -12,6 +12,8 @@ var _rojos: Label
 var _aviso: Label
 var _bajas: Label
 var _mira: ColorRect
+var _reticula: Control # al apuntar: la misma en todas las armas
+var _zoom := -1
 var _consejo := 0.0
 var _montaba := false
 var _rojo: ColorRect
@@ -85,6 +87,7 @@ func _ready() -> void:
 	_estado.offset_top -= 40
 	_estado.offset_bottom -= 40
 	_barras = _capa(_dibujar_barras)
+	_reticula = _capa(_dibujar_reticula)
 	_aviso = _texto(Control.PRESET_CENTER_TOP, 26)
 	_bajas = _texto(Control.PRESET_BOTTOM_RIGHT, 20)
 	_mira = ColorRect.new()
@@ -103,6 +106,21 @@ func _capa(dibujo: Callable) -> Control:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.draw.connect(dibujo)
 	return c
+
+# Punto rojo, aro y rayitas con borde oscuro: se ven sobre cualquier fondo y dejan libre el medio.
+func _dibujar_reticula() -> void:
+	var c := (_reticula.size * 0.5).round()
+	var sombra := Color(0, 0, 0, 0.65)
+	_reticula.draw_arc(c, 34.0, 0, TAU, 40, sombra, 4.0)
+	_reticula.draw_arc(c, 34.0, 0, TAU, 40, Color(1, 1, 1, 0.9), 1.6)
+	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		_reticula.draw_line(c + d * 15.0, c + d * 34.0, sombra, 4.0)
+		_reticula.draw_line(c + d * 16.0, c + d * 34.0, Color(1, 1, 1, 0.9), 1.6)
+	_reticula.draw_circle(c, 4.0, sombra)
+	_reticula.draw_circle(c, 2.6, Color(1, 0.16, 0.1))
+	var texto := "x%d" % Jugador.ZOOM[_zoom]
+	_reticula.draw_string_outline(ThemeDB.fallback_font, c + Vector2(42, -22), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color.BLACK)
+	_reticula.draw_string(ThemeDB.fallback_font, c + Vector2(42, -22), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
 
 # Cruz en el centro cuando la bala pega: blanca, amarilla en la cabeza, roja si elimina.
 func _dibujar_marca() -> void:
@@ -227,6 +245,10 @@ func _process(delta: float) -> void:
 	_ver_vida_y_balas()
 	_marca.visible = _t_marca > 0.0
 	_mira.visible = _punto and not partida.local.primera
+	_reticula.visible = _punto and partida.local.primera
+	if _reticula.visible and _zoom != partida.jugador.zoom:
+		_zoom = partida.jugador.zoom
+		_reticula.queue_redraw()
 	_t_dolor = maxf(0.0, _t_dolor - delta)
 	_rojo.color.a = _t_dolor * 0.28
 	_rojo.visible = _t_dolor > 0.0 # invisible pero dibujada, igual costaba
