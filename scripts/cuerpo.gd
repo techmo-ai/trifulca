@@ -23,6 +23,8 @@ const ESTILOS := {
 	"COLOSO": {"muslo": 0.27, "canilla": 0.3, "torso": 0.66, "hombro": 0.54, "cadera": 0.2, "brazo": 0.33, "ante": 0.34, "borde": 0.012},
 	"FORZUDO": {"muslo": 0.33, "canilla": 0.33, "torso": 0.62, "hombro": 0.4, "cadera": 0.14, "brazo": 0.3, "ante": 0.29, "borde": 0.012},
 	"CARNICERO": {"muslo": 0.29, "canilla": 0.3, "torso": 0.64, "hombro": 0.42, "cadera": 0.17, "brazo": 0.31, "ante": 0.3, "borde": 0.012},
+	"BOLEADOR": MEDIDAS, "COLIBRI": MEDIDAS,
+	"MAMUT": {"muslo": 0.3, "canilla": 0.3, "torso": 0.66, "hombro": 0.44, "cadera": 0.17, "brazo": 0.35, "ante": 0.36, "borde": 0.012},
 	"C": {"muslo": 0.43, "canilla": 0.43, "torso": 0.56, "hombro": 0.215, "cadera": 0.095, "brazo": 0.29, "ante": 0.27, "borde": 0.0},
 }
 const PIEL := Color(0.87, 0.63, 0.47)

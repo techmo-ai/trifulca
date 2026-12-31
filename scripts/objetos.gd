@@ -4,6 +4,8 @@ extends Node3D
 const BOTIQUIN := 100
 const MUNICION := 101
 const CHALECO := 102
+const PODERES := [103, 104, 105] # en el orden de Poderes, desde el 1
+const VUELVE_PODER := 35.0
 const VUELVE := 12.0
 const VUELVE_BAZOOCA := 30.0
 const DURA_SUELTO := 20.0
@@ -15,6 +17,8 @@ var _espera := {} # lugar del mapa -> segundos para volver
 var _id := 0
 
 static func nombre(tipo: int) -> String:
+	if tipo in PODERES:
+		return Poderes.nombre(tipo - 102)
 	return {BOTIQUIN: "Botiquín", MUNICION: "Munición", CHALECO: "Chaleco"}.get(tipo, "") if tipo >= BOTIQUIN else str(Armas.LISTA[tipo].nombre)
 
 func reiniciar() -> void:
@@ -62,12 +66,14 @@ func soltar(tipo: int, cargadas: int, reserva: int, pos: Vector3, hacia: Vector3
 
 func _quitar(o: Dictionary) -> void:
 	if o.lugar >= 0:
-		_espera[o.lugar] = VUELVE_BAZOOCA if o.tipo in [Armas.BAZOOCA, Armas.MINIGUN, Armas.LANZAGRANADAS, Armas.LANZALLAMAS, CHALECO] else VUELVE
+		_espera[o.lugar] = VUELVE_PODER if o.tipo in PODERES else VUELVE_BAZOOCA if o.tipo in [Armas.BAZOOCA, Armas.MINIGUN, Armas.LANZAGRANADAS, Armas.LANZALLAMAS, CHALECO] else VUELVE
 	lista.erase(o)
 	cambio()
 
 # Arma del piso que puede agarrar con E: una distinta de la que ya lleva en ese slot.
 func para_agarrar(p: Peleador) -> Dictionary:
+	if p.poder:
+		return {}
 	var radio := 2.0
 	var mejor := {}
 	for o in lista:
@@ -109,10 +115,18 @@ func _physics_process(delta: float) -> void:
 
 # Al pasar por encima: cura, completa balas o llena un slot vacío.
 func _pasar(p: Peleador, o: Dictionary) -> bool:
-	if o.tipo == BOTIQUIN:
-		if p.vida >= Peleador.VIDA_MAX:
+	if o.tipo in PODERES:
+		if p.auto or p.poder == o.tipo - 102:
 			return false
-		p.vida = mini(Peleador.VIDA_MAX, p.vida + 50)
+		p.poner_poder(o.tipo - 102)
+		_quitar(o)
+		return true
+	if p.poder and o.tipo != BOTIQUIN:
+		return false
+	if o.tipo == BOTIQUIN:
+		if p.vida >= p.vida_max:
+			return false
+		p.vida = mini(p.vida_max, p.vida + 50)
 		partida.sonar("recarga", p.global_position)
 		_quitar(o)
 		return true
@@ -162,7 +176,7 @@ func desempaquetar(f: PackedFloat32Array) -> void:
 	lista.clear()
 	for i in range(0, f.size() - 7, 8):
 		var tipo := int(f[i + 1])
-		if tipo in [BOTIQUIN, MUNICION, CHALECO] or (tipo > 0 and tipo < Armas.LISTA.size()):
+		if tipo in [BOTIQUIN, MUNICION, CHALECO] + PODERES or (tipo > 0 and tipo < Armas.LISTA.size()):
 			lista.append({"id": int(f[i]), "tipo": tipo, "pos": Vector3(f[i + 2], f[i + 3], f[i + 4]), "desde": Vector3(f[i + 5], f[i + 6], f[i + 7]), "t": 0.0, "lugar": 0, "balas": 0, "reserva": 0, "de": null})
 	_dibujar()
 
@@ -171,10 +185,10 @@ func _dibujar() -> void:
 	for o in lista:
 		quedan[o.id] = true
 		if not _vistas.has(o.id):
-			var n := Modelo.arma_unida("botiquin" if o.tipo == BOTIQUIN else "municion" if o.tipo == MUNICION else "chaleco" if o.tipo == CHALECO else Armas.LISTA[o.tipo].modelo, false)
+			var n := Modelo.arma_unida("poder%d" % (o.tipo - 102) if o.tipo in PODERES else "botiquin" if o.tipo == BOTIQUIN else "municion" if o.tipo == MUNICION else "chaleco" if o.tipo == CHALECO else Armas.LISTA[o.tipo].modelo, false)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.visibility_range_end = 32.0
-			n.scale = Vector3.ONE * 1.25
+			n.visibility_range_end = 90.0 if o.tipo in PODERES else 32.0
+			n.scale = Vector3.ONE * (2.0 if o.tipo in PODERES else 1.25)
 			n.position = o.pos + Vector3.UP * 0.6
 			n.set_meta("desde", o.desde)
 			n.set_meta("pos", o.pos)

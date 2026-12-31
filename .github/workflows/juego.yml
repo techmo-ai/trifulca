@@ -24,11 +24,13 @@ jobs:
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/mapas.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/campana.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/sigilo.gd
+      - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/poderes.gd
       - name: Servidores públicos para encontrarse (no frena)
         continue-on-error: true
         run: /tmp/godot/godot --headless --path . -s tests/internet.gd
       - run: /tmp/godot/godot --headless --path . -s tests/red.gd
       - run: /tmp/godot/godot --headless --path . -s tests/red_campana.gd
+      - run: /tmp/godot/godot --headless --path . -s tests/red_poderes.gd
   publicar:
     if: github.event_name == 'push'
     needs: probar
