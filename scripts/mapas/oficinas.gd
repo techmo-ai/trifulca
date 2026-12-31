@@ -78,9 +78,9 @@ func _alta() -> void: # x -25..-12, z -8..8, pisos a 0, 4,5 y 9
 	lampara(Vector3(-17, 8.1, 0), Color(1.0, 0.86, 0.66), 12, 2.0)
 	# Terraza alta: casilla y tanque, con las tarimas para trepar
 	bloque(Vector3(-14.4, 9, 5.6), Vector3(3.6, 2.8, 3.6), LADRILLO)
-	tronco(Vector3(-14.4, 11.8, 6.0), 1.0, 1.0, 1.6, LOSA, LOSA.lightened(0.15), 10)
+	tronco(Vector3(-13.6, 11.8, 6.4), 0.8, 0.8, 1.6, LOSA, LOSA.lightened(0.15), 10)
 	saltos([Vector3(-18.6, 9, 4.0), Vector3(-17.9, 10.4, 5.6)], MADERA, 9.0, 1.7)
-	recorridos.append([Vector3(-17.9, 10.4, 5.6), Vector3(-15.5, 11.8, 4.5)])
+	recorridos.append([Vector3(-17.9, 10.4, 5.6), Vector3(-16.0, 11.8, 4.2)])
 	escalera(Vector3(-13.4, 9, 3.2), 2.8, Vector3.BACK)
 	bloque(Vector3(-19.2, 9, -5.6), Vector3(2.4, 1.3, 1.6), LOSA.lightened(0.2))
 	muro(Vector2(-25.1, -8.1), Vector2(-11.9, -8.1), 9, 0.7, LADRILLO, [], 0.3)
