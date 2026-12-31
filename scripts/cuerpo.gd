@@ -473,6 +473,8 @@ func copiar_huesos() -> void:
 
 var _chaleco: MeshInstance3D
 static var _malla_chaleco: Mesh
+var _casco: MeshInstance3D # viene con el chaleco
+static var _malla_casco: Mesh
 
 func poner_chaleco(si: bool) -> void:
 	if si and _chaleco == null:
@@ -488,8 +490,22 @@ func poner_chaleco(si: bool) -> void:
 		_chaleco.mesh = _malla_chaleco
 		_chaleco.material_override = Util.material_unido()
 		j.torso.add_child(_chaleco)
+		if _malla_casco == null:
+			var c := Node3D.new()
+			var tono := Modelo.CHALECO.darkened(0.12)
+			Modelo.poner(c, Modelo.torno([[0.17, 0.215, 0.225], [0.22, 0.225, 0.235], [0.33, 0.2, 0.21], [0.41, 0.12, 0.13], [0.435, 0.02, 0.02]], 10), Vector3.ZERO, tono)
+			Modelo.poner(c, Modelo.torno([[0.165, 0.235, 0.255], [0.195, 0.235, 0.255]], 10), Vector3.ZERO, tono.darkened(0.35))
+			for s in [-1.0, 1.0]:
+				Modelo.caja(c, Vector3(0.05, 0.17, 0.15), Vector3(0.205 * s, 0.12, 0.02), tono.darkened(0.2))
+			Modelo.caja(c, Vector3(0.1, 0.05, 0.02), Vector3(0, 0.27, -0.228), Color(0.95, 0.85, 0.3))
+			_malla_casco = Rompibles._fundir(c)
+		_casco = MeshInstance3D.new()
+		_casco.mesh = _malla_casco
+		_casco.material_override = Util.material_unido()
+		j.cabeza.add_child(_casco)
 	if _chaleco:
 		_chaleco.visible = si
+		_casco.visible = si
 
 # Cambia lo que lleva en la mano, usando modelos ya unidos.
 func llevar(tipo: String) -> void:

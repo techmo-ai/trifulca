@@ -137,7 +137,7 @@ func _initialize() -> void:
 	yo.apuntar = true
 	await pasos(2)
 	yo.apuntar = false
-	revisar(otro.vida <= 60, "el rayo fuerte también (%d)" % otro.vida)
+	revisar(otro.vida == 100 - roundi(Poderes.RAYO.dano * Armas.VERSUS), "el rayo fuerte saca lo que tiene que sacar (%d)" % otro.vida)
 	await _listos(yo, 2, otro, Vector3(24, 0.1, 60), Vector3(24, 0.1, 20))
 	yo.saltar = true
 	await pasos(1)

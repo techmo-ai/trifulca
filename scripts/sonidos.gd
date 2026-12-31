@@ -77,11 +77,15 @@ const MUSICAS := {
 	"ciudad": preload("res://sonidos/musica_ciudad.wav"),
 	"granja": preload("res://sonidos/musica_granja.wav"),
 	"puente": preload("res://sonidos/musica_puente.wav"),
+	"oficinas": preload("res://sonidos/musica_oficinas.wav"),
+	"refineria": preload("res://sonidos/musica_refineria.wav"),
+	"andamios": preload("res://sonidos/musica_andamios.wav"),
+	"molino": preload("res://sonidos/musica_molino.wav"),
 }
 const MUSICA_DB := -13.0
 const MUSICA_MENU_DB := -15.0
 const MUSICA_MAPA_DB := -21.0 # bajita: acá los pasos y los tiros importan más
-const DE_MAPA := ["patio", "azoteas", "planta", "puerto", "deposito", "base", "salar", "islas", "obra", "circuito", "ciudad", "granja", "puente"] # en el orden de Mapa.LISTA
+const DE_MAPA := ["patio", "azoteas", "planta", "puerto", "deposito", "base", "salar", "islas", "obra", "circuito", "ciudad", "granja", "puente", "oficinas", "refineria", "andamios", "molino"] # en el orden de Mapa.LISTA
 static var con_musica := true
 var suena := "" # la música que corresponde, aunque esté apagada
 var _pedida := "" # la que pide la campaña

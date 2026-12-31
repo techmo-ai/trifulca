@@ -321,6 +321,12 @@ func _piso_seguro(donde: Vector3) -> bool:
 	return not r.is_empty() and p.partida.mapa.peligro_en(r.position + Vector3.UP * 0.3) == ""
 
 func _caminar_a(pos: Vector3, delta: float) -> void:
+	if _meta and _meta.tipo in Objetos.CAJAS and pos == _meta.pos and p.global_position.distance_to(pos) < 1.9: # la rompe a golpes
+		p.mover = Vector2.ZERO
+		p.giro = atan2(p.global_position.x - pos.x, p.global_position.z - pos.z)
+		p.elegir_slot(1)
+		p.atacar = p.espera_ataque <= 0.0
+		return
 	_recalcular -= delta
 	if _recalcular <= 0.0 or (_camino.is_empty() and _recalcular < 0.7):
 		_recalcular = randf_range(0.9, 1.3)
@@ -420,7 +426,7 @@ func _decidir(n: Dictionary) -> void:
 	for o in p.partida.objetos.lista if p.rol.is_empty() else []:
 		if p.poder and o.tipo != Objetos.BOTIQUIN:
 			continue
-		var sirve: bool = true if o.tipo in Objetos.PODERES else p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.chaleco < 20 if o.tipo == Objetos.CHALECO else p.libre(Armas.LISTA[o.tipo].slot))
+		var sirve: bool = true if o.tipo in Objetos.PODERES else (p.libre(3) or p.libre(1)) if o.tipo in Objetos.CAJAS else p.vida < 45 if o.tipo == Objetos.BOTIQUIN else (con_balas == 1 if o.tipo == Objetos.MUNICION else p.chaleco < 20 if o.tipo == Objetos.CHALECO else p.libre(Armas.LISTA[o.tipo].slot))
 		var lejos: float = p.global_position.distance_to(o.pos)
 		if sirve and lejos < cerca and absf(o.pos.y - p.global_position.y) < 1.5:
 			cerca = lejos

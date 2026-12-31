@@ -394,6 +394,7 @@ static func _chaleco() -> Node3D:
 	for s in [-1.0, 1.0]:
 		caja(n, Vector3(0.12, 0.1, 0.05), Vector3(0.08 * s, -0.08, -0.14), CHALECO.darkened(0.3))
 	caja(n, Vector3(0.2, 0.05, 0.02), Vector3(0, 0.08, -0.145), Color(0.95, 0.85, 0.3))
+	poner(n, torno([[0.3, 0.19, 0.2], [0.36, 0.17, 0.18], [0.46, 0.11, 0.12], [0.49, 0.02, 0.02]], 9), Vector3.ZERO, CHALECO.darkened(0.12)) # el casco
 	return n
 
 # Lo que se agarra para tener un poder: las boleadoras, una pluma y un colmillo, sobre su disco.

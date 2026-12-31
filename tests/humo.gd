@@ -503,7 +503,7 @@ func _novedades(m, yo, otro) -> void:
 	revisar(otro.vida == 85 and otro.chaleco == 0, "cuando se gasta, pasa el resto (vida %d)" % otro.vida)
 	otro.chaleco = 50
 	otro.danar(10, Vector3.ZERO, yo, "bala", Peleador.M.CABEZA)
-	revisar(otro.vida == 75 and otro.chaleco == 50, "no cubre la cabeza")
+	revisar(otro.vida == 85 and otro.chaleco == 44, "el casco tapa la cabeza, y vale como un tiro al cuerpo (chaleco %d)" % otro.chaleco)
 	# Golpes cruzados: gana el arma más fuerte, pegue quien pegue primero en la lista
 	for par in [[Armas.BATE, Armas.PUNOS], [Armas.ESPADA, Armas.PUNOS], [Armas.HACHA, Armas.PUNOS], [Armas.ESPADA, Armas.BATE], [Armas.HACHA, Armas.BATE], [Armas.HACHA, Armas.ESPADA]]:
 		for quien in [[yo, otro], [otro, yo]]:
@@ -1383,7 +1383,8 @@ func _correr() -> void:
 		await cuadros(1)
 		yo.atacar = false
 		var d: int = Armas.LISTA[caso[0]].dano
-		revisar(otro.vida == 100 - (roundi(d * Armas.CABEZA) if caso[2] == 0.0 else d), "el tiro va justo al centro de la mira, a %d m (vida %d)" % [caso[1], otro.vida])
+		var saca := d * Armas.VERSUS * (Armas.CABEZA_VERSUS if caso[2] == 0.0 else 1.0)
+		revisar(otro.vida == 100 - roundi(saca), "el tiro va justo al centro de la mira, a %d m (vida %d)" % [caso[1], otro.vida])
 		revisar(m.hud._t_marca > 0.0, "avisa que la bala pegó")
 		yo.apuntar = false
 		await cuadros(15)

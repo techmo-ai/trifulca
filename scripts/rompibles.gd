@@ -362,6 +362,7 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador) -> void:
 
 # Golpe de puño, bate o espada: la pieza más cercana que esté adelante.
 func pegar(quien: Peleador, dir: Vector3, alcance: float, dano: int) -> void:
+	partida.objetos.pegar(quien, dir, alcance, dano)
 	var desde := quien.pecho()
 	var mejor: Pieza = null
 	var record := alcance * 0.75

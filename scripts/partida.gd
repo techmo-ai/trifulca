@@ -226,6 +226,8 @@ func _armar_vehiculos() -> void:
 		a.lugar = v[1]
 		a.giro_inicial = v[2]
 		a.primera_rueda = autos.size() * 4
+		if a is Elevador and v.size() > 3:
+			a.viaje = v[3]
 		add_child(a)
 		a.set_physics_process(not red.es_cliente())
 		autos.append(a)
@@ -478,6 +480,7 @@ func explotar(pos: Vector3, radio: float, dano: int, autor: Peleador, escala := 
 	if red.modo == Red.Modo.SERVIDOR:
 		red.explosion.rpc(pos, escala)
 	rompibles.explotar(pos, radio, dano, autor)
+	objetos.explotar(pos, radio, dano, autor)
 	campana.explotar(pos, radio, dano, autor)
 	for a in autos:
 		var lejos := a.global_position.distance_to(pos)
