@@ -54,6 +54,10 @@ func estela(pos: Vector3) -> void:
 func llama(pos: Vector3, tam: float) -> void:
 	_nube(pos, Vector3(randf_range(-0.3, 0.3), 2.0, randf_range(-0.3, 0.3)), tam, 0.5, [Color(1, 0.85, 0.35), Color(1, 0.5, 0.12), Color(0.9, 0.25, 0.1)][_n % 3])
 
+# Llama de la mochila: acompaña al que vuela, así no se le viene encima a la cámara.
+func propulsor(pos: Vector3, vel: Vector3, tam: float) -> void:
+	_nube(pos, vel, tam, 0.13, [Color(1, 0.9, 0.45), Color(1, 0.55, 0.12), Color(0.95, 0.3, 0.1)][_n % 3])
+
 func espuma(pos: Vector3) -> void:
 	_nube(pos, Vector3(randf_range(-0.8, 0.8), 0.6, randf_range(-0.8, 0.8)), 0.42, 0.7, Color(0.9, 0.97, 1.0))
 

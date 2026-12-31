@@ -16,7 +16,7 @@ func _cano(a: Vector3, b: Vector3, ancho := 0.7, color := CANO) -> void:
 		adorno(p, Vector3.ONE * (ancho + 0.18) - d.abs().sign() * (ancho - 0.2), color.darkened(0.3))
 
 func armar() -> void:
-	vehiculos = [[Auto.Clase.BICI, Vector3(-46, 0.3, 15), 0.0], [Auto.Clase.BICI, Vector3(46, 0.3, 23), 0.0]]
+	vehiculos = [[Auto.Clase.BICI, Vector3(-46, 0.3, 15), 0.0], [Auto.Clase.BICI, Vector3(46, 0.3, 23), 0.0], [Auto.Clase.COHETE, Vector3(42, 0.1, 26), 0.0]]
 	zona = Rect2(-50, -30, 100, 60)
 	vista = Vector3(24, 14, 1)
 	lugar_auto = Vector3(-41, 0.3, 22)

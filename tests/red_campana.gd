@@ -132,10 +132,7 @@ func _otras(id: int) -> void:
 	h.salir(Vector3(0, 12, 60))
 	h.tranquila = true
 	h.quieta = Vector3(0, 12, 60)
-	var top := [0.0]
-	revisar(await hasta(func():
-		top[0] = maxf(top[0], amigo.global_position.y)
-		return top[0] > 4.5, 12.0), "el cliente vuela con la mochila (%.1f m)" % top[0])
+	await create_timer(2.0).timeout
 	m.misiles.lanzar(m.peleadores[0], Vector3(0, 2.0, 96), Vector3(0, -0.2, -1), true, false, true)
 	await create_timer(3.0).timeout
 	c.empezar(8)
@@ -167,6 +164,15 @@ func _otras(id: int) -> void:
 	amigo.recibir_arma(Armas.GRAVEDAD, 6, 6, true)
 	revisar(await hasta(func(): return v.global_position.z < 52.0, 9.0), "el cliente manda a volar a un enemigo")
 	await create_timer(1.0).timeout
+	amigo.aparecer(Vector3(0, 0.1, 62))
+	var mochila := m.autos[6] as Cohete
+	mochila.subir(amigo)
+	var top := [0.0, 0.0]
+	revisar(await hasta(func():
+		top[0] = maxf(top[0], amigo.global_position.y)
+		top[1] = maxf(top[1], mochila.rapidez)
+		return top[0] > 8.0 and top[1] > 25.0, 9.0), "el cliente vuela con la mochila (%.1f m, %.1f m/s)" % top)
+	await create_timer(0.8).timeout
 
 func _cliente() -> void:
 	m.red.unirse("127.0.0.1", "Ana", PUERTO)
@@ -211,16 +217,6 @@ func _cliente() -> void:
 	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 7 and c.maquinas.size() == 6, 9.0), "pasa a la misión del mar")
 	revisar(await hasta(func(): return m.autos[7].visible and m.autos[7].global_position.distance_to(Vector3(0, 12, 60)) < 6.0, 6.0), "ve volar al helicóptero jefe")
 	revisar(await hasta(func(): return c.tiene("mochila") and m.local.global_position.distance_to(Vector3(3, 1.3, 98)) < 1.5, 4.0), "recibe la mochila")
-	await create_timer(1.2).timeout
-	m.local.saltar = true
-	m.local.freno = true
-	var top := [0.0, false]
-	await hasta(func():
-		top[0] = maxf(top[0], m.local.global_position.y)
-		top[1] = top[1] or m.local.volando
-		return false, 1.6)
-	m.local.freno = false
-	revisar(top[0] > 4.5 and top[1], "vuela con la mochila (%.1f m)" % top[0])
 	revisar(await hasta(func(): return m.misiles._minas.any(func(x): return x.visible), 5.0), "ve la mina en el piso")
 	revisar(await hasta(func(): return m.numero_mapa == Campana.DESDE + 8 and m.local.auto is Dino, 9.0), "se sube al dinosaurio")
 	var sale := m.local.global_position
@@ -241,6 +237,13 @@ func _cliente() -> void:
 	m.local.atacar = false
 	var ene := c.enemigos()
 	revisar(ene.size() == 1 and await hasta(func(): return ene[0].global_position.z < 52.5, 4.0), "y ve volar al que empujó")
+	revisar(await hasta(func(): return m.local.auto is Cohete, 5.0), "se pone la mochila cohete")
+	var piso := m.local.global_position.y
+	m.local.inclinacion = 0.5
+	m.local.giro = PI
+	m.local.mover = Vector2(0, 1)
+	revisar(await hasta(func(): return m.local.global_position.y > piso + 8.0 and m.local.visible and m.local.auto.nafta < 0.97, 5.0), "vuela hacia donde mira, y ve la nafta que le queda")
+	m.local.mover = Vector2.ZERO
 	revisar(await hasta(func(): return not c.activa and m.numero_mapa == 0, 8.0) and c.hechas == 10, "al ganar también le queda a él, y vuelve la partida común")
 	m.red.salir()
 	completo = true

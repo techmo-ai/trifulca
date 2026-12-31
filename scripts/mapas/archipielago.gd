@@ -149,6 +149,7 @@ func _plataforma(c: Vector3) -> void:
 	arma(Objetos.CHALECO, c + Vector3(-9.5, 4.5, 10))
 	apariciones.append(c + Vector3(1, 4.4, 8))
 	vehiculos.append([Auto.Clase.HELICOPTERO, c + Vector3(-6.5, 8.2, -6), 0.0])
+	vehiculos.append([Auto.Clase.COHETE, c + Vector3(-1.0, 8.1, -6), 0.0])
 
 # Carguero partido: la mitad asoma inclinada
 func _hundido(c: Vector3) -> void:

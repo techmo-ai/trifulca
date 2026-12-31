@@ -32,6 +32,9 @@ func _armar() -> void:
 	_sombra = Util.sombra(self, Vector2(0.9, 2.0))
 	_sombra.position.y = 0.04
 
+func tope_veloz() -> float:
+	return veloz_bici * (1.0 if flota else minf(partida.mapa.veloz, 1.2))
+
 func danar(_cantidad: int, _autor: Peleador) -> void:
 	pass
 

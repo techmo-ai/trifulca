@@ -215,8 +215,12 @@ func baja(autor: String, victima: String) -> void:
 		_bajas.text = "%s eliminó a %s" % [autor, victima] if autor else "%s quedó afuera" % victima
 	_t_baja = 3.0
 
+var reloj := Cronometro.new()
+
 func _process(delta: float) -> void:
 	_t_aviso -= delta
+	if reloj.paso(delta, partida.local, partida.mapa):
+		aviso("Vuelta: %s%s" % [Cronometro.texto(reloj.ultima), "   ¡TU MEJOR TIEMPO!" if reloj.ultima == reloj.mejor else "   (la mejor: %s)" % Cronometro.texto(reloj.mejor)], 3.0)
 	_t_baja -= delta
 	_t_marca -= delta
 	_ver_vida_y_balas()
@@ -262,6 +266,18 @@ func _process(delta: float) -> void:
 		_estado.text = "Te derribaron: un compañero te puede levantar quedándose a tu lado" if partida.campana.activa else "Reapareces en %.1f" % maxf(0, p.reaparece)
 	elif p.al_volante():
 		_estado.text = "%s %d%%   |   %d km/h" % [p.auto.nombre.capitalize(), ceili(p.auto.vida * 100.0 / p.auto.VIDA_MAX), absf(p.auto.rapidez) * 3.6]
+		if p.auto is Cohete:
+			_estado.text = "Mochila cohete   |   nafta %d%%   |   %d km/h   |   altura %d m\nW: volar hacia donde mirás   Clic: a fondo   Espacio / Ctrl: subir / bajar   E: sacártela" % [ceili((p.auto as Cohete).nafta * 100.0), p.auto.rapidez * 3.6, maxf(0.0, p.auto.global_position.y)]
+			if (p.auto as Cohete).nafta < 0.2:
+				aviso("¡Poca nafta! Se recarga quieto en el piso")
+			elif (p.auto as Cohete).en_limite():
+				aviso("Hasta acá llega la cúpula")
+			elif _consejo > 0.0:
+				aviso("Chocá gente volando. Contra una pared, explota")
+		elif p.auto is Pesada:
+			_estado.text += "\nClic: %s   E: bajar" % {Auto.Clase.EXCAVADORA: "bajar la pala", Auto.Clase.DEMOLEDORA: "revolear la bola", Auto.Clase.APLANADORA: "acelerón"}[p.auto.clase]
+			if p.auto.vida < p.auto.VIDA_MAX * 0.25:
+				aviso("¡La máquina está por explotar!")
 		if p.artilla():
 			_estado.text += "\nClic: ametralladora"
 		if p.auto is Helicoptero:
@@ -284,6 +300,8 @@ func _process(delta: float) -> void:
 			var n: String = Armas.LISTA[p.slots[s]].nombre if p.slots[s] >= 0 else "-"
 			fila += ("[%d %s]   " if s == p.slot else "%d %s   ") % [s, n]
 		_estado.text = fila + "\n" + _estado.text
+		if p.auto is MotoGP:
+			_estado.text = "%d km/h\n" % roundi(absf(p.auto.rapidez) * 3.6) + _estado.text
 		if p.en_torreta():
 			_estado.text = "Ametralladora fija: balas sin límite"
 		if p.nadando:
@@ -302,21 +320,21 @@ func _process(delta: float) -> void:
 			if _consejo > 0.0 and p.pasajero():
 				aviso("Vas con %s   Clic: disparar   E: bajar" % (p.auto.conductor.nombre if p.auto.conductor else "nadie"))
 			elif _consejo > 0.0: # solo al principio
-				aviso("Clic: disparar   Espacio: saltar   Ctrl: %s   E: bajar" % ("morder" if p.auto is Dino else "willy"))
+				aviso("Espacio: frenar   Ctrl: willy   E: bajar" if p.auto is MotoGP else "Clic: disparar   Espacio: saltar   Ctrl: %s   E: bajar" % ("morder" if p.auto is Dino else "willy"))
 		elif p.paracaidas:
 			aviso("WASD: dirigir el paracaídas   Espacio: soltarlo")
-		elif partida.autos.any(func(v): return (v is Buggy or v is Dino) and v.trabado() and v.global_position.distance_to(p.global_position) < 3.5):
+		elif partida.autos.any(func(v): return (v is Buggy or v is Dino or v is Cohete) and v.trabado() and v.global_position.distance_to(p.global_position) < 3.5):
 			aviso("Esto se gana en la campaña")
 		elif partida.vehiculo_cerca(p):
 			var v := partida.vehiculo_cerca(p)
-			aviso("E: subir (%s)" % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])
+			aviso(("E: ponértela (%s)" if v is Cohete else "E: subir (%s)") % v.nombre if v.conductor == null else "E: subir con %s (%s)" % [v.conductor.nombre, v.nombre])
+	if reloj.va >= 0.0:
+		_estado.text = "VUELTA %s%s\n" % [Cronometro.texto(reloj.va), "   MEJOR %s" % Cronometro.texto(reloj.mejor) if reloj.mejor > 0.0 else ""] + _estado.text
 	for l in [_tabla, _azules, _rojos]:
 		l.visible = not partida.campana.activa
 	if partida.campana.activa:
 		if partida.campana.tiene("gancho") and p.vivo() and p.auto == null:
 			_estado.text += "\nQ: gancho"
-		if partida.campana.tiene("mochila") and p.vivo() and p.auto == null:
-			_estado.text += "   Espacio en el aire: mochila %d%%" % roundi(maxf(0.0, p.nafta) * 100.0)
 		return
 	var orden := partida.peleadores.filter(func(x): return x.activo)
 	orden.sort_custom(func(x, y): return x.bajas > y.bajas)

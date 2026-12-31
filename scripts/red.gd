@@ -4,7 +4,7 @@ extends Node
 # - El jugador propio se predice en su PC y se corrige con la respuesta del servidor.
 # - Los demás se dibujan un poco en el pasado, interpolando entre dos fotos.
 # Si cambia el formato de los mensajes, subir PROTOCOLO: así no se mezclan versiones.
-const PROTOCOLO := 16
+const PROTOCOLO := 17
 const PUERTO := 7777
 const RETRASO := 0.1 # segundos hacia atrás con que se ve a los demás
 const POR_PELEADOR := 25
@@ -616,7 +616,7 @@ func _mandar_foto() -> void:
 	for p: Peleador in partida.peleadores.slice(0, partida.lugares()):
 		var x := p.global_position
 		var v := p.velocity
-		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 32 + (p.slots[3] + 1) * 1024, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64 + int(p.volando) * 128, p.chaleco, p.quema, partida.autos.find(p.sobre)])
+		f.append_array([x.x, x.y, x.z, v.x, v.y, v.z, p.giro, p.inclinacion, p.vida, p.arma, p.bajas, p.estado if p.activo else -1, p.t_estado, p.proteccion, p.recargando, p.balas[p.arma], p.reservas[p.arma], p.reaparece, p.impuestos, (p.slots[1] + 1) + (p.slots[2] + 1) * 32 + (p.slots[3] + 1) * 1024, p.rumbo, int(p.agachado) + p.muerte * 2 + int(p.paracaidas) * 64, p.chaleco, p.quema, partida.autos.find(p.sobre)])
 	f.append_array([partida.tiempo, float(partida.terminada), partida.numero_mapa])
 	for a in partida.autos:
 		var x := a.global_position
@@ -785,7 +785,6 @@ func _aplicar_estado(i: int, f: PackedFloat32Array, visto: int, maneja: Auto) ->
 	p.chaleco = int(f[b + 22])
 	p.quema = f[b + 23]
 	if i != _yo:
-		p.volando = int(f[b + 21]) & 128 != 0
 		p.agachado = int(f[b + 21]) % 2 == 1
 	p.collision_layer = 2 if p.vivo() else 0
 	var se_ve := p.activo and not p.adentro()
@@ -904,7 +903,7 @@ func _process(delta: float) -> void:
 		var n := c + GENERAL + POR_AUTO * i
 		var qa := Quaternion(a.f[n + 3], a.f[n + 4], a.f[n + 5], a.f[n + 6]).normalized()
 		var qb := Quaternion(b.f[n + 3], b.f[n + 4], b.f[n + 5], b.f[n + 6]).normalized()
-		v.global_transform = Transform3D(Basis(qa.slerp(qb, k)), _mezclar(a.f, b.f, n, k))
+		v.global_transform = Transform3D(Basis(qa.slerp(qb, k)), _mezclar(a.f, b.f, n, k, 9.0))
 		v.rapidez = b.f[n + 7]
 		v.rumbo = lerp_angle(a.f[n + 8], b.f[n + 8], k)
 	var misiles: Array[Dictionary] = []
@@ -917,8 +916,8 @@ func _process(delta: float) -> void:
 		misiles.append({"pos": pos, "dir": Vector3(b.f[n + 4], b.f[n + 5], b.f[n + 6]), "granada": b.f[n + 7] > 0.5, "mina": b.f[n + 7] > 1.5})
 	partida.misiles.ver(misiles, delta)
 
-func _mezclar(a: PackedFloat32Array, b: PackedFloat32Array, n: int, k: float) -> Vector3:
+func _mezclar(a: PackedFloat32Array, b: PackedFloat32Array, n: int, k: float, salto := 4.0) -> Vector3:
 	var desde := Vector3(a[n], a[n + 1], a[n + 2])
 	var hasta := Vector3(b[n], b[n + 1], b[n + 2])
 	# Un salto grande es una reaparición: no se desliza por el mapa.
-	return hasta if desde.distance_to(hasta) > 4.0 else desde.lerp(hasta, k)
+	return hasta if desde.distance_to(hasta) > salto else desde.lerp(hasta, k)

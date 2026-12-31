@@ -85,7 +85,7 @@ func _physics_process(_delta: float) -> void:
 	var vuela := p.pilotea()
 	if p.al_volante() and not vuela and not p.artilla():
 		p.apuntar = false
-		p.atacar = false
+		p.atacar = libre and (p.auto is Pesada or p.auto is Cohete) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) # trabaja, o acelera a fondo
 		return
 	p.correr = Input.is_physical_key_pressed(KEY_SHIFT)
 	p.atacar = libre and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -142,6 +142,14 @@ func _process(delta: float) -> void:
 		centro = p.auto.global_position + Vector3.UP * 4.4
 		meta = 11.0
 		hombro = 0.0
+	elif p.auto is Cohete:
+		centro = p.auto.global_position + Vector3.UP * 1.7
+		meta = 5.4 + p.auto.rapidez * 0.04
+		hombro = 0.0
+	elif p.auto is MotoGP:
+		centro = p.global_position + Vector3.UP * 1.75
+		meta = 4.4 + absf(p.auto.rapidez) * 0.025
+		hombro = 0.0
 	elif p.auto is Bici:
 		centro = p.global_position + Vector3.UP * 1.9
 		meta = 4.6
@@ -184,7 +192,8 @@ func _process(delta: float) -> void:
 				p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 12.0 * delta))
 				p.inclinacion = lerpf(p.inclinacion, asin(clampf(d.y, -1.0, 1.0)), minf(1.0, 12.0 * delta))
 	mirada = Basis.from_euler(Vector3(p.inclinacion, p.giro, 0))
-	camara.fov = lerpf(camara.fov, 78.0 if Vector2(p.velocity.x, p.velocity.z).length() > 7.0 else 72.0, minf(1.0, 14.0 * delta))
+	var va := p.velocity.length() if p.auto else Vector2(p.velocity.x, p.velocity.z).length()
+	camara.fov = lerpf(camara.fov, (78.0 if va > 7.0 else 72.0) + clampf((va - 24.0) * 0.45, 0.0, 14.0), minf(1.0, 14.0 * delta)) # a 200 se siente
 	_dist = lerpf(_dist, meta, minf(1.0, 12.0 * delta))
 	var destino := centro + mirada * Vector3(hombro, 0.1, _dist)
 	var q := PhysicsRayQueryParameters3D.create(centro, destino, 1)
@@ -203,7 +212,7 @@ func _process(delta: float) -> void:
 # Al manejar, la vista es libre: el mouse la lleva para cualquier lado y ahí se queda. En autos y barcos además dobla
 # junto con el vehículo, así el que mira adelante no tiene que acomodarla en cada curva.
 func _mirar_manejando(delta: float) -> void:
-	var a := p.auto if p.al_volante() else null
+	var a := p.auto if (p.al_volante() or (p.auto and p.auto.mira_con_el and not p.pasajero())) and not p.auto is Cohete else null
 	if a != _en:
 		_en = a
 		_al_frente = 0.6 if a else 0.0 # recién subido, mira hacia adelante

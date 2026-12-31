@@ -210,6 +210,8 @@ func _lugares() -> void:
 		vehiculos.append([Auto.Clase.BICI, _en(g, 74, 0.3), 0.0])
 		vehiculos.append([Auto.Clase.DINO, _en(g + 12.0, 74, 0.3), 0.0])
 	vehiculos.append([Auto.Clase.HELICOPTERO, Vector3(0, CIMA + 0.1, 0), 0.0])
+	for g in [33.0, 213.0]:
+		vehiculos.append([Auto.Clase.COHETE, _en(g, 66, 0.1), 0.0])
 	for t in [[17.0, 100.0, Armas.BAZOOCA], [195.0, 100.0, Armas.BAZOOCA], [45.0, 170.0, Armas.MINIGUN], [225.0, 170.0, Armas.MINIGUN], [75.0, 100.0, Armas.LANZAGRANADAS], [255.0, 100.0, Armas.LANZAGRANADAS], [135.0, 170.0, Armas.BAZOOCA], [315.0, 170.0, Armas.BAZOOCA]]:
 		objetos.append([t[2], _en(t[0], t[1] - 9.0)])
 		objetos.append([Objetos.CHALECO if t[1] < 120.0 else Objetos.MUNICION, _en(t[0], t[1] + 9.0)])

@@ -736,6 +736,129 @@ func _choferes(m, yo, otro) -> void:
 	m.reiniciar()
 	m.pausar_bots(true)
 
+# Motos GP, máquinas de la obra y mochila cohete.
+func _maquinas(m, yo, otro) -> void:
+	m.poner_mapa(9)
+	m.reiniciar()
+	m.pausar_bots(true)
+	for q in m.peleadores:
+		q.aparecer(Vector3(0, 0.1, 30))
+	await cuadros(5)
+	var moto: MotoGP = m.autos[0]
+	yo.aparecer(moto.global_position)
+	moto.subir(yo)
+	yo.giro = moto.rumbo
+	yo.mover = Vector2(0, 1)
+	var a_fondo := 0.0
+	for i in 240:
+		await physics_frame
+		a_fondo = maxf(a_fondo, moto.rapidez * 3.6)
+	revisar(a_fondo > 196.0 and a_fondo < 215.0, "la moto GP llega a doscientos (%.0f km/h)" % a_fondo)
+	await cuadros(140)
+	revisar(yo.auto == null and yo.vida < 100, "y chocar de frente a fondo te baja (vida %d)" % yo.vida)
+	yo.mover = Vector2.ZERO
+	# Una vuelta entera, para el cronómetro
+	yo.vida = 100
+	yo.aparecer(Vector3(0, 0.1, 76))
+	moto.reponer()
+	moto.subir(yo)
+	var reloj := Cronometro.new()
+	var vueltas := 0
+	for k in m.mapa.pista.size() * 2 + 20:
+		moto.global_position = m.mapa.pista[k % m.mapa.pista.size()] + Vector3.UP * 0.1
+		yo.global_position = moto.global_position
+		vueltas += int(reloj.paso(0.25, yo, m.mapa))
+	revisar(vueltas == 1 and absf(reloj.ultima - m.mapa.pista.size() * 0.25) < 1.0, "cuenta el tiempo de una vuelta (%d, %.1f s)" % [vueltas, reloj.ultima])
+	moto.bajar(yo)
+	# Mochila
+	var coh: Cohete = m.autos.filter(func(a): return a is Cohete)[0]
+	yo.aparecer(coh.global_position)
+	await cuadros(3)
+	coh.subir(yo)
+	yo.giro = PI * 0.5
+	yo.inclinacion = 0.0
+	yo.freno = true
+	await cuadros(50)
+	yo.freno = false
+	revisar(coh.global_position.y > 10.0 and coh.nafta < 1.0, "la mochila sube y gasta (%.1f m)" % coh.global_position.y)
+	otro.aparecer(Vector3(-36, 5.1, 57))
+	otro.proteccion = 0.0
+	otro.vida = 100
+	yo.mover = Vector2(0, 1)
+	for i in 150:
+		var d: Vector3 = otro.pecho() - yo.pecho()
+		yo.giro = atan2(-d.x, -d.z)
+		yo.inclinacion = atan2(d.y, Vector2(d.x, d.z).length())
+		await physics_frame
+		if otro.vida < 100:
+			break
+	revisar(otro.vida < 60 and yo.auto == coh, "volando como un misil embiste a otro (le deja %d)" % otro.vida)
+	yo.inclinacion = 0.3
+	yo.atacar = true
+	await cuadros(50)
+	revisar(coh.rapidez > 44.0, "con clic acelera más (%.0f m/s)" % coh.rapidez)
+	yo.atacar = false
+	yo.mover = Vector2.ZERO
+	coh.bajar(yo)
+	revisar(yo.paracaidas and yo.auto == null, "al sacársela en el aire abre el paracaídas")
+	coh.reponer()
+	yo.aparecer(coh.global_position)
+	yo.vida = 100
+	yo.proteccion = 0.0
+	coh.subir(yo)
+	coh.global_position = Vector3(-36, 3, 20)
+	coh.nafta = 0.02
+	yo.inclinacion = 0.0
+	yo.mover = Vector2(0, 1)
+	await cuadros(60)
+	revisar(yo.auto == null and coh.conductor == null, "sin nafta se suelta sola")
+	coh.reponer()
+	yo.aparecer(coh.global_position)
+	yo.vida = 100
+	yo.proteccion = 0.0
+	coh.subir(yo)
+	coh.global_position = Vector3(-90, 2, 20)
+	yo.giro = PI * 0.5 # contra el paredón del costado
+	await cuadros(400)
+	revisar(yo.auto == null and yo.vida < 60, "de cabeza contra una pared, explota (vida %d)" % yo.vida)
+	yo.mover = Vector2.ZERO
+	# Máquinas
+	m.poner_mapa(8)
+	m.reiniciar()
+	m.pausar_bots(true)
+	for q in m.peleadores:
+		q.aparecer(Vector3(0, 0.1, 86))
+	await cuadros(5)
+	var blanco: Auto = m.autos[8]
+	for k in [0, 2, 4]:
+		var x: Pesada = m.autos[k]
+		revisar(x.VIDA_MAX >= 1000, "%s: %d de vida" % [x.nombre, x.VIDA_MAX])
+		x.global_position = Vector3(-60, 0.1, 54)
+		x.rumbo = PI
+		x.torre = PI
+		blanco.reponer()
+		blanco.global_position = Vector3(-60, 0.3, 61 if k < 4 else 68)
+		otro.vida = 100
+		otro.aparecer(Vector3(-58.6 if k < 4 else -60.6, 0.1, 59.5))
+		otro.proteccion = 0.0
+		yo.vida = 100
+		yo.aparecer(Vector3(-56, 0.1, 54))
+		x.subir(yo)
+		yo.giro = PI
+		await cuadros(5)
+		yo.atacar = true
+		yo.mover = Vector2(0, 1 if k == 4 else 0)
+		await cuadros(120)
+		yo.atacar = false
+		yo.mover = Vector2.ZERO
+		revisar(otro.vida < 30 and blanco.vida < blanco.VIDA_MAX * 0.7, "%s aplasta gente y autos (%d, %d)" % [x.nombre, otro.vida, blanco.vida])
+		x.bajar(yo)
+		x.reponer()
+		await cuadros(5)
+	m.poner_mapa(0)
+	m.reiniciar()
+	m.pausar_bots(true)
+
 func _agua(m, yo, otro) -> void:
 	m.poner_mapa(7)
 	m.reiniciar()
@@ -1459,6 +1582,7 @@ func _correr() -> void:
 	await _novedades(m, yo, otro)
 	await _pasajeros(m, yo, otro)
 	await _choferes(m, yo, otro)
+	await _maquinas(m, yo, otro)
 	await _agua(m, yo, otro)
 	# Combate automático entre los 4
 	m.prueba.duracion = 25.0

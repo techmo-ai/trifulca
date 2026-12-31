@@ -7,7 +7,7 @@ const MOSTAZA := Color(0.82, 0.6, 0.18)
 const MADERA := Color(0.52, 0.38, 0.22)
 
 func armar() -> void:
-	vehiculos = [[Auto.Clase.BICI, Vector3(-24, 0.3, 18), 0.0], [Auto.Clase.BICI, Vector3(22, 0.3, -21), PI]]
+	vehiculos = [[Auto.Clase.BICI, Vector3(-24, 0.3, 18), 0.0], [Auto.Clase.BICI, Vector3(22, 0.3, -21), PI], [Auto.Clase.COHETE, Vector3(4, 0.1, 26), 0.0]]
 	vista = Vector3(25, 9, 1)
 	apariciones = [Vector3(-24, 0.2, -24), Vector3(24, 0.2, -24), Vector3(-24, 0.2, 24), Vector3(24, 0.2, 24),
 		Vector3(0, 4.3, -14), Vector3(0, 0.2, 26), Vector3(-26, 0.2, 0), Vector3(26, 0.2, 0)]

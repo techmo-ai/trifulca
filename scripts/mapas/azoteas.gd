@@ -42,7 +42,7 @@ func _escritorio(x: float, z: float, y: float) -> void:
 	adorno(Vector3(x, y + 1.1, z + 0.05), Vector3(0.5, 0.32, 0.02), Color(0.4, 0.9, 1.0), true)
 
 func armar() -> void:
-	vehiculos = [[Auto.Clase.BICI, Vector3(-3, 1.3, -28), -PI / 2]]
+	vehiculos = [[Auto.Clase.BICI, Vector3(-3, 1.3, -28), -PI / 2], [Auto.Clase.COHETE, Vector3(-37, 9.1, 16), 0.0]]
 	zona = Rect2(-46, -34, 92, 70)
 	vista = Vector3(30, 20, 5)
 	con_auto = false

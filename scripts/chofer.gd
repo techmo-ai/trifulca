@@ -43,7 +43,7 @@ func decidir(o: Peleador) -> void:
 		_espera = 2.0
 
 func _sirve(a: Auto) -> bool:
-	if not is_instance_valid(a) or not a.sano() or a.vida < a.VIDA_MAX * 0.35 or a.lugar_para(p) < 0:
+	if not is_instance_valid(a) or a is Cohete or not a.sano() or a.vida < a.VIDA_MAX * 0.35 or a.lugar_para(p) < 0:
 		return false
 	if a.conductor: # con otro, solo si es del equipo
 		return a.conductor.aliado(p) and absf(a.rapidez) < 5.0
@@ -113,6 +113,12 @@ func manejar(delta: float) -> void:
 	if v is Barco and v.ocupantes().size() > 1 and plano < 30.0: # con tiradores a bordo, da vueltas
 		_seguir(v, o.global_position + Vector3(-d.z, 0, d.x).normalized() * _lado * 16.0, 0.7, delta)
 		return
+	if v is MotoGP and p.partida.mapa.pista:
+		_correr(v, delta)
+		return
+	if v is Pesada: # la cabina lo sigue, y trabaja cuando lo tiene cerca
+		p.giro = lerp_angle(p.giro, atan2(-d.x, -d.z), minf(1.0, 6.0 * delta))
+		p.atacar = plano < (8.5 if v.clase != Auto.Clase.APLANADORA else 14.0) and absf(d.y) < 3.0 and fmod(b._ciclo, 3.0) < 1.6
 	if v.cerrado: # le tira el auto encima, apuntando adonde va a estar
 		var llega := clampf(plano / maxf(8.0, absf(v.rapidez)), 0.0, 1.4)
 		_seguir(v, o.global_position + o.velocity * llega * 0.8, tope, delta)
@@ -129,6 +135,40 @@ func manejar(delta: float) -> void:
 	var n := p.partida.nivel_bots(p, p.partida.es_persona(o))
 	p.atacar = b._ve and b._viendo > n.reaccion and plano < 45.0 and fmod(b._ciclo, n.rafaga + n.pausa) < n.rafaga
 
+# En la pista da vueltas de carrera, y le tira al que tiene cerca.
+var _i := -1
+var _t_correr := 0.0
+func _correr(v: Auto, delta: float) -> void:
+	var pista: PackedVector3Array = p.partida.mapa.pista
+	_i = p.partida.mapa.lugar_en_pista(v.global_position, _i if _t_correr > 0.0 else -1)
+	_t_correr = 1.0
+	var n := pista.size()
+	var l := v.to_local(pista[(_i + 2 + int(absf(v.rapidez) / 11.0)) % n])
+	var ang := atan2(l.x, -l.z)
+	# Mira cuánto dobla la pista más adelante: ahí tiene que llegar frenado
+	var puede := 50.0
+	for k in range(1, 15):
+		var a := pista[(_i + k) % n]
+		var c := pista[(_i + k + 2) % n] - pista[(_i + k + 1) % n]
+		var curva := absf((pista[(_i + k + 1) % n] - a).signed_angle_to(c, Vector3.UP)) / maxf(1.0, c.length())
+		puede = minf(puede, sqrt(pow(29.0 / maxf(0.02, curva) , 1.0) + 2.0 * 16.0 * maxf(0.0, (k - 2) * c.length())))
+	p.mover = Vector2(clampf(ang * 3.0, -1.0, 1.0), 1.0 if v.rapidez < puede * lerpf(0.72, 0.95, TOPE[p.partida.dificultad]) else (-1.0 if v.rapidez > puede + 2.0 else 0.0))
+	_quieto = _quieto + delta if absf(v.rapidez) < 1.5 else maxf(0.0, _quieto - delta * 2.0)
+	if _atras > 0.0:
+		_atras -= delta
+		p.mover = Vector2(-signf(ang), -1)
+	elif _quieto > 1.0:
+		_quieto = 0.0
+		_atras = 1.2
+		_trabas += 1
+	var o := b._objetivo
+	if o and o.vivo():
+		var h := o.pecho() - p.pecho()
+		if h.length() < 40.0:
+			p.giro = lerp_angle(p.giro, atan2(-h.x, -h.z), minf(1.0, 9.0 * delta))
+			p.punto_mira = o.pecho() + b._punteria * h.length()
+			p.atacar = b._ve and fmod(b._ciclo, 2.0) < 0.9
+
 # Dobla hacia la meta, por el camino si está lejos, y esquiva lo que tiene adelante.
 func _seguir(v: Auto, meta: Vector3, tope: float, delta: float) -> void:
 	_t_camino -= delta
@@ -142,9 +182,7 @@ func _seguir(v: Auto, meta: Vector3, tope: float, delta: float) -> void:
 		meta = _camino[0]
 	var l := v.to_local(meta)
 	var ang := atan2(l.x, -l.z)
-	var maximo := (v as Barco).tope if v is Barco else (24.0 if v is MotoAgua else 0.0)
-	if maximo == 0.0:
-		maximo = (Auto.VEL_MAX if v.cerrado else Bici.VEL_BICI) * p.partida.mapa.veloz
+	var maximo: float = (v as Barco).tope if v is Barco else (30.0 if v is MotoGP else v.tope_veloz()) # con la moto a fondo no saben doblar
 	if _atras > 0.0: # marcha atrás, doblando para el otro lado
 		_atras -= delta
 		p.mover = Vector2(-_lado, -1)

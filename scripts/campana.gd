@@ -39,7 +39,7 @@ const PREMIOS := {
 	"ballesta": ["BALLESTA", "Pega muy fuerte y nadie la escucha. También aparece en los demás mapas"],
 	"laser": ["RIFLE LÁSER", "Rayo continuo de 100 cargas. También aparece en los demás mapas"],
 	"mina": ["MINAS", "Se tiran al piso y explotan cuando alguien pasa cerca. También aparecen en los demás mapas"],
-	"mochila": ["MOCHILA COHETE", "Mantén Espacio en el aire. Se recarga sola en el piso"],
+	"mochila": ["MOCHILA COHETE", "Aparece en los mapas: E para ponértela, y volás como un misil"],
 	"gravedad": ["IMPULSOR", "Manda a volar todo lo que está adelante. También aparece en los demás mapas"],
 	"confeti": ["CAÑÓN DE CONFETI", "La fiesta de Carcajada, ahora de tu lado. También aparece en los demás mapas"],
 	"dino": ["PANCHO, EL DINOSAURIO", "Corre, salta y con Ctrl muerde. Te espera en el Salar"],
