@@ -343,6 +343,7 @@ func _leer_opciones() -> void:
 		mando.vibra = bool(c.get_value("joystick", "vibra", true))
 		mando.pie = Mando.leer(c.get_value("joystick", "pie", {}), Mando.PIE)
 		mando.manejar = Mando.leer(c.get_value("joystick", "manejar", {}), Mando.MANEJO)
+		mando.despejar_menu()
 
 func guardar_opciones() -> void:
 	var c := ConfigFile.new()

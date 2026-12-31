@@ -471,7 +471,7 @@ func _pagina_controles(panel: Control) -> void:
 	_grilla.add_theme_constant_override("v_separation", 3)
 	v.add_child(_grilla)
 	_cambios = _columna(v, 6)
-	_texto(_cambios, "Elegí una acción y después tocá en el joystick el botón que querés. Start la deja como estaba.", 16, Color(1, 1, 1, 0.7))
+	_texto(_cambios, "Elegí una acción y después tocá en el joystick el botón que querés. El que abre el menú no se puede usar al manejar.", 16, Color(1, 1, 1, 0.7))
 	var f := _fila(_cambios, 30)
 	for x in [["A PIE (y en helicóptero)", "pie", Mando.PIE], ["AL MANEJAR", "manejar", Mando.MANEJO]]:
 		var c := _columna(f, 4)
@@ -598,7 +598,7 @@ func ver() -> void:
 	_marcar(_invertidos, int(not j.invertido))
 	_marcar(_ayudas, int(not j.ayuda))
 	_marcar(_vibras, int(not j.vibra))
-	_jugar.text = "JUGAR   (%s)" % (j.botones().START if j.activo else "Enter")
+	_jugar.text = "JUGAR   (%s)" % (j.botones().B if j.activo else "Enter")
 	if _paginas["personajes"].visible:
 		_ver_personajes(cliente)
 
