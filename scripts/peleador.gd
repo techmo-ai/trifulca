@@ -153,6 +153,7 @@ var _rapida := false
 static var _silueta: StandardMaterial3D
 
 func _ready() -> void:
+	Partida.suavizar(self)
 	collision_layer = 2
 	collision_mask = 1 | 4
 	platform_floor_layers = 1 # a los vehículos los sigue _seguir_vehiculo
@@ -402,6 +403,7 @@ func aparecer(pos: Vector3) -> void:
 	revisar_slot()
 	volver_a_pararse()
 	activar(activo)
+	reset_physics_interpolation()
 	partida.dar_mochila(self)
 
 # Un compañero lo levanta: sigue con las armas que tenía.

@@ -20,6 +20,8 @@ jobs:
           unzip -q /tmp/g.zip -d /tmp/godot
           mv /tmp/godot/Godot_v* /tmp/godot/godot
       - run: /tmp/godot/godot --headless --path . --import
+      - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tools/hornear.gd -- --probar
+      - run: /tmp/godot/godot --headless --fixed-fps 75 --path . -s tests/suave.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/humo.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/mapas.gd
       - run: /tmp/godot/godot --headless --fixed-fps 60 --path . -s tests/campana.gd
@@ -77,6 +79,7 @@ jobs:
           N=$(git rev-list --count HEAD)
           echo "$N" > version.txt
           ~/godot/godot --headless --path . --import
+          ~/godot/godot --headless --fixed-fps 60 --path . -s tools/hornear.gd
           ~/godot/godot --headless --path . --export-pack Windows build/trifulca.pck
           test -s build/trifulca.pck
           HUELLA=$(sha256sum build/trifulca.pck | cut -d' ' -f1)

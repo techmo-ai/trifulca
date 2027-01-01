@@ -196,7 +196,7 @@ func _process(delta: float) -> void:
 		var o := p.rival_cercano(3.4, 0.25)
 		if o:
 			_marca.show()
-			_marca.global_position = o.global_position + Vector3.UP * 2.2
+			_marca.global_position = _en_cuadro(o) + Vector3.UP * 2.2
 			_marca.rotation.y += delta * 4.0
 	_mirar_manejando(delta)
 	var centro: Vector3
@@ -204,15 +204,15 @@ func _process(delta: float) -> void:
 	var meta := 3.6
 	var hombro := 0.55
 	if p.pilotea():
-		centro = p.auto.global_position + Vector3.UP * 4.4
+		centro = _en_cuadro(p.auto) + Vector3.UP * 4.4
 		meta = 11.0
 		hombro = 0.0
 	elif p.auto is Gigante: # desde arriba del hombro
-		centro = p.auto.global_position + Vector3.UP * 52.0
+		centro = _en_cuadro(p.auto) + Vector3.UP * 52.0
 		meta = 24.0
 		hombro = 15.0
 	elif p.auto is Cohete:
-		centro = p.auto.global_position + Vector3.UP * 1.7
+		centro = _en_cuadro(p.auto) + Vector3.UP * 1.7
 		meta = 5.4 + p.auto.rapidez * 0.04
 		hombro = 0.0
 		if p.con_mochila(): # que el cuerpo no tape la mira
@@ -220,33 +220,33 @@ func _process(delta: float) -> void:
 			meta = 4.6 + p.auto.rapidez * 0.03
 			hombro = 1.2
 	elif p.auto is MotoGP:
-		centro = p.global_position + Vector3.UP * 1.75
+		centro = _en_cuadro(p) + Vector3.UP * 1.75
 		meta = 4.4 + absf(p.auto.rapidez) * 0.025
 		hombro = 0.0
 	elif p.auto is Bici:
-		centro = p.global_position + Vector3.UP * 1.9
+		centro = _en_cuadro(p) + Vector3.UP * 1.9
 		meta = 4.6
 		hombro = 0.6
 	elif p.pasajero() and p.auto is Helicoptero: # corrida para afuera y bien cerca: si no, el fuselaje taparía todo
 		var lado := signf(p.auto.to_local(p.global_position).x)
-		centro = p.global_position + Vector3.UP * 2.25 + p.auto.global_basis.x * lado * 0.95
+		centro = _en_cuadro(p) + Vector3.UP * 2.25 + p.auto.global_basis.x * lado * 0.95
 		meta = 1.1
 		hombro = 0.35
 	elif p.pasajero():
-		centro = p.global_position + Vector3.UP * 1.95
+		centro = _en_cuadro(p) + Vector3.UP * 1.95
 		meta = 4.8
 		hombro = 0.7
 	elif p.artilla():
-		centro = p.auto.global_position + Vector3.UP * 3.0
+		centro = _en_cuadro(p.auto) + Vector3.UP * 3.0
 		meta = 7.5
 		hombro = 0.0
 	elif p.auto:
-		centro = p.auto.global_position + Vector3.UP * float(p.auto.camara[0])
+		centro = _en_cuadro(p.auto) + Vector3.UP * float(p.auto.camara[0])
 		meta = p.auto.camara[1]
 		hombro = 0.0
 	else:
 		_alto = lerpf(_alto, 1.05 if p.agachado else 1.65, minf(1.0, 12.0 * delta))
-		centro = p.global_position + Vector3.UP * _alto * p.escala
+		centro = _en_cuadro(p) + Vector3.UP * _alto * p.escala
 		if melee: # más lejos y más alta: así se mide mejor la distancia
 			meta = 4.7
 			hombro = 0.95
@@ -284,9 +284,13 @@ func _process(delta: float) -> void:
 	destino += mirada * Vector3(sin(tiempo * 71.0), cos(tiempo * 93.0), 0) * _sacudon * _sacudon * 0.22
 	camara.global_transform = Transform3D(mirada, destino)
 	# Con una pared atrás, la cámara puede quedar adentro del personaje: ahí no se lo dibuja.
-	var plano := Vector2(destino.x - p.global_position.x, destino.z - p.global_position.z)
-	p.encima = plano.length() < 0.75 and destino.y < p.global_position.y + 2.2
+	var plano := Vector2(destino.x - _en_cuadro(p).x, destino.z - _en_cuadro(p).z)
+	p.encima = plano.length() < 0.75 and destino.y < _en_cuadro(p).y + 2.2
 	_apuntar(delta)
+
+# Dónde se lo está dibujando: entre un paso de la física y el siguiente.
+func _en_cuadro(n: Node3D) -> Vector3:
+	return n.get_global_transform_interpolated().origin
 
 # Al manejar, la vista es libre: el mouse la lleva para cualquier lado y ahí se queda. En autos y barcos además dobla
 # junto con el vehículo, así el que mira adelante no tiene que acomodarla en cada curva.
@@ -314,7 +318,7 @@ func _apuntar(delta: float) -> void:
 	if _mira <= 0.0:
 		return
 	var k := smoothstep(0.0, 1.0, _mira)
-	camara.global_position = camara.global_position.lerp(p.ojo(), k)
+	camara.global_position = camara.global_position.lerp(p.ojo() + _en_cuadro(p) - p.global_position, k)
 	if a.melee:
 		return
 	camara.fov = lerpf(camara.fov, fov_mira(), k)
