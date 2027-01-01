@@ -6,10 +6,14 @@ func armar() -> void:
 	altura = 0.6
 	super()
 	gigante = true
+	con_cohetes = true
+	mochila_libre = true
 	bots_manejan = false # a pie: en auto no le apuntan
 
 func _lugares() -> void:
 	super()
+	for p in [Vector3(-48, 0.1, 21), Vector3(50, 0.1, 21), Vector3(-50, 0.1, -21), Vector3(50, 0.1, -21), Vector3(21, 0.1, 52), Vector3(-21, 0.1, 52), Vector3(21, 0.1, -56), Vector3(-21, 0.1, -56), Vector3(75, 0.1, 0), Vector3(-75, 0.1, 0)]:
+		vehiculos.append([Auto.Clase.COHETE, p, 0.0])
 	vehiculos.append([Auto.Clase.GIGANTE, Vector3(-24, 0, -72), PI])
 	var P := Objetos.PODERES
 	objetos = objetos.filter(func(o): return not o[0] in P)

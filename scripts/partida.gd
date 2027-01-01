@@ -641,6 +641,11 @@ func dolor(victima: Peleador, autor: Peleador) -> void:
 
 # E: baja del auto, cambia de arma o sube al auto.
 func usar(p: Peleador) -> void:
+	if p.con_mochila(): # volando también se agarra lo que hay cerca
+		var hay := objetos.para_agarrar(p)
+		if hay:
+			objetos.agarrar(p, hay, true)
+			return
 	if p.auto:
 		p.auto.bajar(p)
 		return
@@ -653,6 +658,20 @@ func usar(p: Peleador) -> void:
 		var a := vehiculo_cerca(p)
 		if a:
 			a.subir(p)
+		else:
+			dar_mochila(p)
+
+# En el mapa del robot, cada persona aparece con la mochila puesta, y con E se la saca o se la vuelve a poner.
+func dar_mochila(p: Peleador) -> void:
+	if not mapa.mochila_libre or red.es_cliente() or not es_persona(p) or not p.activo or p.auto or p.poder:
+		return
+	for a in autos:
+		if a is Cohete and a.conductor == null:
+			a.reponer()
+			a.global_position = p.global_position + Vector3.UP * 0.05
+			a.rumbo = p.giro
+			a.subir(p)
+			return
 
 func avisar(texto: String, segundos: float) -> void:
 	hud.aviso(texto, segundos)
@@ -710,6 +729,9 @@ func _empezar_robot() -> void:
 		var p: Peleador = gente[_turno % gente.size()]
 		_turno += 1
 		gente.erase(p)
+		if p.auto:
+			p.auto.bajar(p)
+			p.paracaidas = false
 		g.subir(p)
 		avisar("El robot lo maneja: %s. ¡Los demás, a bajarlo!" % p.nombre, 5.0)
 	else:

@@ -41,7 +41,7 @@
 | `costado.gd`, `mapas/de_costado.gd` | Modo de costado: varios jugadores por PC (`Partida.extras`), sus teclas, la cámara compartida y las fichas. Sus mapas van al final de `Mapa.LISTA`, desde `DE_COSTADO`, con todo en z = 0 |
 | `risas.gd` | Muertes graciosas, frases, bailes y premios del final |
 | `sorpresa.gd` | Rondas sorpresa y lluvia de animales |
-| `gigante.gd`, `parte_gigante.gd` | El robot gigante: cómo camina, sus ataques, las partes que se rompen y quién lo maneja. Su mapa es `mapas/ciudad_robot.gd` (`Mapa.ROBOT`) |
+| `gigante.gd`, `parte_gigante.gd` | El robot gigante: cómo camina, sus ataques, las partes que se rompen y quién lo maneja. Su mapa es `mapas/ciudad_robot.gd` (`Mapa.ROBOT`), donde las personas vuelan con la mochila cohete sin nafta y disparando (`Mapa.mochila_libre`, `Partida.dar_mochila`, `Cohete.armada`) |
 | `bot.gd` | Bots y niveles de dificultad |
 | `barco.gd`, `moto_agua.gd`, `agua.gdshader` | Lo que navega (`flota` en `auto.gd`) y el dibujo del agua (`Mapa.agua`) |
 | `chofer.gd` | Cómo usan los vehículos los bots |

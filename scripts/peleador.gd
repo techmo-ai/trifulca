@@ -251,7 +251,11 @@ func adentro() -> bool:
 
 # Maneja algo con las dos manos: no puede disparar.
 func al_volante() -> bool:
-	return auto != null and auto.conductor == self and not auto is Bici
+	return auto != null and auto.conductor == self and not auto is Bici and not con_mochila()
+
+# Vuela con la mochila y las manos libres: dispara como si fuera a pie.
+func con_mochila() -> bool:
+	return auto is Cohete and (auto as Cohete).armada()
 
 # Buggy: el que maneja también dispara.
 func artilla() -> bool:
@@ -398,6 +402,7 @@ func aparecer(pos: Vector3) -> void:
 	revisar_slot()
 	volver_a_pararse()
 	activar(activo)
+	partida.dar_mochila(self)
 
 # Un compañero lo levanta: sigue con las armas que tenía.
 func levantar(con: int) -> void:
@@ -1661,7 +1666,7 @@ func _animar(delta: float) -> void:
 	_quejarse(delta)
 	if auto and estado == E.NORMAL:
 		if auto is Cohete:
-			_animar_cohete(delta)
+			_animar_cohete(a, delta)
 		elif pasajero() or al_volante():
 			_animar_pasajero(a, delta)
 		else:
@@ -1911,15 +1916,25 @@ func _animar_pasajero(a: Dictionary, delta: float) -> void:
 			_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	_cuerpo.copiar_huesos()
 
-func _animar_cohete(delta: float) -> void:
+func _animar_cohete(a: Dictionary, delta: float) -> void:
 	const A := preload("res://scripts/animaciones.gd")
 	var c := auto as Cohete
 	_estela.visible = false
-	_pose = c.postura() if _pose.is_empty() else A.mezclar(_pose, c.postura(), 1.0 - exp(-14.0 * delta))
+	var p := c.postura()
+	var tira: bool = con_mochila() and not a.melee and not c.turbo
+	if con_mochila() and not c.turbo: # derecho, mirando adonde apunta
+		p.torso = Vector3(rad_to_deg(inclinacion * 0.85 - c._acuesta), 0, 0)
+		p.cabeza = Vector3(rad_to_deg(inclinacion) * 0.15, 0, 0)
+		if not tira and _t_tiro < 0.3:
+			p.brazo_d = Vector3(lerpf(160.0, 30.0, _t_tiro / 0.3), 0, 10)
+			p.codo_d = Vector3(20, 0, 0)
+	_pose = p if _pose.is_empty() else A.mezclar(_pose, p, 1.0 - exp(-(30.0 if tira else 14.0) * delta))
 	_cuerpo.global_transform = c.cuerpo()
 	_cuerpo.posar(_pose)
 	if _cuerpo.arma:
-		_cuerpo.arma.visible = false
+		_cuerpo.arma.visible = tira
+		if tira:
+			_cuerpo.apuntar(a.pos + Vector3(0, 0, maxf(0.0, 1.0 - _t_tiro / 0.1) * 0.06), a.apoyo)
 	_cuerpo.copiar_huesos()
 
 # Zombis y bestias hacen ruido solos.

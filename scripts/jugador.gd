@@ -140,7 +140,7 @@ func _physics_process(delta: float) -> void:
 		p.apuntar = false
 		p.atacar = libre and (p.auto is Pesada or p.auto is Cohete) and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p)) # trabaja, o acelera a fondo
 		return
-	p.correr = _corre or j.corre or (p.volando and Input.is_physical_key_pressed(KEY_SHIFT))
+	p.correr = _corre or j.corre or ((p.volando or p.con_mochila()) and libre and (Input.is_physical_key_pressed(KEY_SHIFT) or (p.con_mochila() and j.aprieta(j.pie.correr))))
 	p.atacar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or j.ataca(p))
 	p.apuntar = libre and (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or j.apunta(p))
 	if not vuela and not p.artilla() and not robot:
@@ -215,6 +215,10 @@ func _process(delta: float) -> void:
 		centro = p.auto.global_position + Vector3.UP * 1.7
 		meta = 5.4 + p.auto.rapidez * 0.04
 		hombro = 0.0
+		if p.con_mochila(): # que el cuerpo no tape la mira
+			centro += Vector3.UP * 0.5
+			meta = 4.6 + p.auto.rapidez * 0.03
+			hombro = 1.2
 	elif p.auto is MotoGP:
 		centro = p.global_position + Vector3.UP * 1.75
 		meta = 4.4 + absf(p.auto.rapidez) * 0.025
