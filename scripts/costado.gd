@@ -268,7 +268,8 @@ func encuadrar(cam: Camera3D, delta: float, sacudon: float) -> void:
 	queue_redraw()
 
 func _punto(p: Peleador) -> Vector2:
-	return Vector2(p.global_position.x, maxf(p.global_position.y, -1.0) + 0.9)
+	var d := p.get_global_transform_interpolated().origin
+	return Vector2(d.x, maxf(d.y, -1.0) + 0.9)
 
 # --- Dibujo ---
 
@@ -282,7 +283,7 @@ func _draw() -> void:
 		if not p.activo or not p.vivo() or not p.visible:
 			continue
 		var k := gente.find(p)
-		var c := cam.unproject_position(p.global_position + Vector3.UP * (p.alto() + 0.75))
+		var c := cam.unproject_position(p.get_global_transform_interpolated().origin + Vector3.UP * (p.alto() + 0.75))
 		var color: Color = COLOR[k] if k >= 0 else (Partida.COLORES[p.equipo].lightened(0.3) if partida.con_equipos else Color(1, 1, 1, 0.85))
 		draw_rect(Rect2(c + Vector2(-23, -3), Vector2(46, 7)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(c + Vector2(-22, -2), Vector2(44.0 * clampf(p.vida / 100.0, 0, 1), 5)), color)

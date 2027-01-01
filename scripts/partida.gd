@@ -60,6 +60,8 @@ var _insignias: MultiMesh
 var _nodo_insignias: MultiMeshInstance3D
 
 func _ready() -> void:
+	# Solo se suaviza lo que se mueve por física, entre un paso y el otro: ver Partida.suavizar
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_leer_opciones()
 	efectos = Efectos.new()
 	add_child(efectos)
@@ -430,7 +432,7 @@ func poner_mapa(i: int) -> void:
 	for b: StaticBody3D in mapa.portones.values(): # se van a abrir: que no corten los caminos
 		sueltas.append(b.get_rid())
 	if not red.es_cliente():
-		rutas.armar(mapa, sueltas)
+		rutas.armar(mapa, sueltas, numero_mapa)
 	acomodar_extras()
 	if red.modo == Red.Modo.SERVIDOR:
 		red.mapa.rpc(numero_mapa)
@@ -671,6 +673,7 @@ func dar_mochila(p: Peleador) -> void:
 			a.global_position = p.global_position + Vector3.UP * 0.05
 			a.rumbo = p.giro
 			a.subir(p)
+			a.reset_physics_interpolation()
 			return
 
 func avisar(texto: String, segundos: float) -> void:
@@ -838,7 +841,28 @@ func ver_risa(p: Peleador, causa: int) -> void:
 	if s:
 		sonidos.en(s, p.pecho())
 
+# La física va a 60 pasos por segundo y el monitor a otro ritmo: sin esto se ven cuadros repetidos. Se suaviza el cuerpo;
+# lo que lleva adentro se acomoda en cada cuadro, y no hace falta.
+static func suavizar(n: Node3D) -> void:
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	n.child_entered_tree.connect(func(h: Node): h.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF)
+
+# En la partida de otro, a los demás y a los vehículos ya los mueve la red en cada cuadro.
+func _ver_suave() -> void:
+	var cliente := red.es_cliente()
+	for p in peleadores:
+		_suave(p, not cliente or es_mio(p) and p.auto == null and p.estado != Peleador.E.MONTADO)
+	for a in autos:
+		_suave(a, not cliente)
+
+func _suave(n: Node3D, si: bool) -> void:
+	var modo := Node.PHYSICS_INTERPOLATION_MODE_ON if si else Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if n.physics_interpolation_mode != modo:
+		n.physics_interpolation_mode = modo
+		n.reset_physics_interpolation()
+
 func _process(delta: float) -> void:
+	_ver_suave()
 	_ver_insignias()
 	_cuidar_fps(delta)
 	if red.es_cliente() or campana.activa:

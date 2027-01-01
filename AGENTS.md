@@ -5,7 +5,7 @@
 2. Cada tarea va en su propia rama: `nombre/tarea`, por ejemplo `ana/moto`. Nunca se sube directo a `main`.
 3. Cambios chicos: una tarea por pull request.
 4. El pull request dice, en español simple: qué cambió, por qué, cómo probarlo y quién lo pidió.
-5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd`, `godot --headless --fixed-fps 60 --path . -s tests/mapas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/campana.gd`, `godot --headless --fixed-fps 60 --path . -s tests/poderes.gd`, `godot --headless --fixed-fps 60 --path . -s tests/granja.gd`, `godot --headless --fixed-fps 60 --path . -s tests/cajas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/colgadas.gd`, `godot --headless --path . -s tests/red.gd` y `godot --headless --path . -s tests/red_campana.gd`, `godot --headless --path . -s tests/red_poderes.gd`, `godot --headless --path . -s tests/red_granja.gd`, `godot --headless --fixed-fps 60 --path . -s tests/costado.gd`, `godot --headless --fixed-fps 60 --path . -s tests/risas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/sorpresa.gd`, `godot --headless --fixed-fps 60 --path . -s tests/robot.gd`, `godot --headless --path . -s tests/red_costado.gd` y `godot --headless --path . -s tests/red_robot.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
+5. Correr `godot --headless --fixed-fps 60 --path . -s tests/humo.gd`, `godot --headless --fixed-fps 60 --path . -s tests/mapas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/campana.gd`, `godot --headless --fixed-fps 60 --path . -s tests/poderes.gd`, `godot --headless --fixed-fps 60 --path . -s tests/granja.gd`, `godot --headless --fixed-fps 60 --path . -s tests/cajas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/colgadas.gd`, `godot --headless --path . -s tests/red.gd` y `godot --headless --path . -s tests/red_campana.gd`, `godot --headless --path . -s tests/red_poderes.gd`, `godot --headless --path . -s tests/red_granja.gd`, `godot --headless --fixed-fps 60 --path . -s tests/costado.gd`, `godot --headless --fixed-fps 60 --path . -s tests/risas.gd`, `godot --headless --fixed-fps 60 --path . -s tests/sorpresa.gd`, `godot --headless --fixed-fps 60 --path . -s tests/robot.gd`, `godot --headless --fixed-fps 75 --path . -s tests/suave.gd`, `godot --headless --path . -s tests/red_costado.gd` y `godot --headless --path . -s tests/red_robot.gd` antes de subir. Si falla, se arregla el juego, no se borra la prueba.
 6. Otra persona lo prueba y lo aprueba antes de unirlo.
 7. Al unirlo a `main`, GitHub prueba el juego y publica solo el ejecutable en Releases, "Última versión".
 8. Con una rama abierta más de un día, traer `main` a la rama para no quedar desactualizado.
@@ -51,7 +51,7 @@
 | `mapa.gd` | Herramientas para armar mapas: pisos, muros con huecos, rampas, escaleras, lámparas |
 | `mapas/` | Un archivo por mapa. Para sumar uno: crear el archivo, agregarlo a `Mapa.LISTA` y correr `tests/mapas.gd` |
 | `pieza.gd`, `rompibles.gd` | Lo que se rompe, cae, explota o quema: resistencia de cada material y su simulación |
-| `rutas.gd` | Caminos de los bots, calculados al cargar el mapa |
+| `rutas.gd` | Caminos de los bots, que se calculan al publicar (`tools/hornear.gd`) o, si no están, de a poco al cargar el mapa |
 | `partida.gd` | Reglas, equipos, kills y rondas |
 | `hud.gd` | Textos en pantalla, vida, chaleco y avisos |
 | `menu.gd` | Menú: partida, personajes, online, opciones y controles |

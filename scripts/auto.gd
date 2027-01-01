@@ -59,6 +59,7 @@ var _t_roto := 0.0
 static var _hollin: StandardMaterial3D
 
 func _ready() -> void:
+	Partida.suavizar(self)
 	process_priority = -4 # después de la red y antes de los personajes y la cámara
 	collision_layer = 4
 	collision_mask = 1 | 4
@@ -126,6 +127,7 @@ func reponer() -> void:
 	rapidez = 0.0
 	rumbo = giro_inicial
 	basis = Basis(Vector3.UP, rumbo)
+	reset_physics_interpolation()
 	mostrar()
 
 # Entero o quemado. El roto no desaparece: queda como un cuerpo más, sirve de cubierta y se lo puede empujar.

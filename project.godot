@@ -12,6 +12,8 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
 [physics]
+
+common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
 
 [rendering]
