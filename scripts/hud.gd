@@ -405,6 +405,10 @@ func _process(delta: float) -> void:
 		_estado.text = fila + "\n" + _estado.text
 		if p.auto is MotoGP:
 			_estado.text = "%d km/h\n" % roundi(absf(p.auto.rapidez) * 3.6) + _estado.text
+		if p.con_mochila():
+			_estado.text = "Mochila cohete   |   altura %d m\nEspacio / Ctrl: subir / bajar   Shift: a fondo   E: sacártela\n" % maxf(0.0, p.global_position.y) + _estado.text
+		elif partida.mapa.mochila_libre and p.auto == null and not p.poder:
+			_estado.text = "E: ponerte la mochila cohete\n" + _estado.text
 		if p.en_torreta():
 			_estado.text = "Ametralladora fija: balas sin límite"
 		if p.nadando:
@@ -424,6 +428,8 @@ func _process(delta: float) -> void:
 		elif p.auto:
 			if _consejo > 0.0 and p.pasajero():
 				aviso("Vas con %s   Clic: disparar   E: bajar" % (p.auto.conductor.nombre if p.auto.conductor else "nadie"))
+			elif _consejo > 0.0 and p.con_mochila():
+				aviso("¡A volar! La mochila no se gasta. Clic: disparar mientras volás")
 			elif _consejo > 0.0: # solo al principio
 				aviso("Espacio: frenar   Ctrl: willy   E: bajar" if p.auto is MotoGP else "Clic: disparar   Espacio: saltar   Ctrl: %s   E: bajar" % ("embestir" if p.auto is Animal else "morder" if p.auto is Dino else "willy"))
 		elif p.paracaidas:

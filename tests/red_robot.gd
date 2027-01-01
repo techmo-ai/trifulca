@@ -64,7 +64,8 @@ func _servidor() -> void:
 	m.reiniciar()
 	g = m.robot()
 	g._descanso = 99.0
-	revisar(g.conductor == null and ana.vivo() and ana.auto == null, "en la otra ronda lo maneja la máquina")
+	revisar(g.conductor == null and ana.vivo() and ana.con_mochila(), "en la otra ronda lo maneja la máquina")
+	revisar(await hasta(func(): return ana.global_position.y > 5.0 and ana.balas[ana.arma] < Armas.LISTA[ana.arma].cargador and ana.con_mochila(), 6.0), "Ana vuela y dispara a la vez")
 	for l in ["rodilla_i", "rodilla_d"]:
 		g.herir(g.partes[l], ceili(1600 * g.dureza), ana)
 	await espera(3.0)
@@ -103,8 +104,13 @@ func _cliente() -> void:
 	yo.atacar = true
 	revisar(await hasta(func(): return g.accion == Gigante.A.PUNO, 5.0), "se ve su puñetazo")
 	yo.atacar = false
-	revisar(await hasta(func(): return m.robot() and m.robot().conductor == null and yo.auto == null, 9.0), "se baja al cambiar la ronda")
+	revisar(await hasta(func(): return m.robot() and m.robot().conductor == null and yo.con_mochila(), 9.0), "se baja al cambiar la ronda")
 	g = m.robot()
+	yo.freno = true
+	yo.atacar = true
+	yo.punto_mira = g.global_position + Vector3.UP * 20
+	revisar(await hasta(func(): return yo.global_position.y > 5.0 and yo.visible and yo.balas[yo.arma] < Armas.LISTA[yo.arma].cargador, 6.0), "vuela con la mochila y dispara")
+	yo.soltar_ordenes()
 	revisar(await hasta(func(): return g.accion == Gigante.A.CAIDO and g.rotas.size() == 2 and g._cae > 0.9, 6.0), "se lo ve caer de rodillas")
 	revisar(await hasta(func(): return not g.sano() and m.terminada, 8.0), "y hacerse chatarra")
 	await espera(0.5)

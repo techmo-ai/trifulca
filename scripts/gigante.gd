@@ -524,7 +524,7 @@ func _pensar(delta: float) -> void:
 			a = A.PISOTON
 		elif d.length() < 27.0 and o.y > 9.0 and puede(A.MANOTAZO):
 			a = A.MANOTAZO
-		elif d.length() < 29.0 and absf(giro) < 1.0 and puede(A.PUNO):
+		elif d.length() < 29.0 and o.y < 30.0 and absf(giro) < 1.0 and puede(A.PUNO):
 			a = A.PUNO
 		elif d.length() < 75.0 and absf(giro) < 1.4 and puede(A.LASER):
 			a = A.LASER

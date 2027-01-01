@@ -4,6 +4,8 @@ extends Auto
 # Atropella a la gente, y contra una pared rebota. Se le acaba la nafta; en el piso y quieta la recupera.
 const VUELA := 36.0
 const TURBO := 48.0
+const ARMADA := 26.0 # con las manos en el arma (Mapa.mochila_libre) va más lento, para poder apuntar
+const APUNTANDO := 13.0
 const DURA := 26.0 # segundos de nafta a velocidad normal
 var nafta := 1.0
 var turbo := false
@@ -40,8 +42,16 @@ func _armar() -> void:
 func trabado() -> bool:
 	return not partida.campana.activa and not partida.mapa.con_cohetes and not partida.campana.tiene("mochila")
 
+# No gasta nafta y deja las manos libres para disparar; con Shift va a fondo.
+func armada() -> bool:
+	return partida.mapa.mochila_libre
+
 func lugar_para(p: Peleador) -> int:
 	return -1 if trabado() or conductor or p.rol.has("peso") else 0
+
+func subir(p: Peleador) -> void:
+	super(p)
+	p.paracaidas = p.paracaidas and p.auto != self
 
 func cerca(p: Peleador) -> bool:
 	return global_position.distance_to(p.global_position) < 2.6 and lugar_para(p) >= 0
@@ -68,7 +78,7 @@ func ordenes(p: Peleador) -> void:
 	freno = false
 	_mira = p.inclinacion
 	_sube = float(p.freno) - float(p.agachar)
-	turbo = p.atacar and nafta > 0.03
+	turbo = p.correr and not p.apuntar if armada() else p.atacar and nafta > 0.03
 
 func altura() -> float:
 	var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 80.0, 1 | 4, [get_rid()]))
@@ -98,14 +108,18 @@ func _andar(delta: float) -> void:
 	rumbo = conductor.giro
 	basis = Basis(Vector3.UP, rumbo)
 	var frente := Basis.from_euler(Vector3(_mira, rumbo, 0)) * Vector3.FORWARD
-	var meta := basis.x * doblar * 12.0 + Vector3.UP * _sube * 14.0
+	var libre := armada()
+	var va := VUELA
+	if libre:
+		va = APUNTANDO if conductor.apuntar or conductor._t_tiro < 0.35 else ARMADA
+	var meta := basis.x * doblar * (minf(va, 18.0) if libre else 12.0) + Vector3.UP * _sube * 14.0
 	if turbo:
 		meta += frente * TURBO
 	elif acelerar > 0.0:
-		meta += frente * VUELA
+		meta += frente * va
 	elif acelerar < 0.0:
-		meta -= frente * 9.0
-	elif not piso:
+		meta -= frente * (minf(va, 16.0) if libre else 9.0)
+	elif not piso and not libre: # la armada se queda quieta en el aire
 		meta += Vector3.DOWN * 1.2 # suelta todo: baja despacio
 	if piso and meta.y < 2.0 and not turbo and acelerar <= 0.0: # caminando con la mochila puesta
 		meta = Vector3(meta.x, -2.0, meta.z)
@@ -113,12 +127,15 @@ func _andar(delta: float) -> void:
 	else:
 		if piso and meta.y < 1.0: # al ras, sin arrastrarse
 			meta.y = 1.0
-		nafta -= delta / DURA * (2.4 if turbo else 1.0)
+		if not libre:
+			nafta -= delta / DURA * (2.4 if turbo else 1.0)
 	velocity = velocity.move_toward(meta, (95.0 if turbo else 70.0) * delta)
 	var iba := velocity
 	move_and_slide()
 	rapidez = iba.length()
 	_limite()
+	if libre:
+		global_position.y = minf(global_position.y, partida.mapa.techo)
 	_embestir_gente(iba)
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
@@ -176,10 +193,12 @@ func _process(delta: float) -> void:
 	_sombra.visible = conductor == null and not partida.con_sombras
 	if conductor == null:
 		_acuesta = 0.0
+		_chasis.visible = true
 		_chasis.transform = Transform3D(Basis(Vector3.UP, Time.get_ticks_msec() * 0.001).scaled(Vector3.ONE * 1.35), Vector3(0, 0.95, 0))
 		return
 	var k := clampf(rapidez / 24.0, 0.0, 1.0)
-	_acuesta = lerpf(_acuesta, -(PI * 0.5 - conductor.inclinacion) * 0.92 * k, minf(1.0, 9.0 * delta))
+	_acuesta = lerpf(_acuesta, -0.45 * k * signf(acelerar + 0.1) if armada() and not turbo else -(PI * 0.5 - conductor.inclinacion) * 0.92 * k, minf(1.0, 9.0 * delta))
+	_chasis.visible = not conductor.primera and not conductor.encima
 	_chasis.global_transform = cuerpo() * Transform3D(Basis.IDENTITY, Vector3(0, 1.16, 0.21))
 	if partida.red.dedicado or not vuela():
 		return

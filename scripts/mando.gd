@@ -220,7 +220,7 @@ func gatillo(derecho: bool) -> float:
 
 # Va al volante de algo que acelera: los gatillos son los pedales. En el helicóptero disparan.
 func pedales(p: Peleador) -> bool:
-	return p.auto != null and p.auto.conductor == p and not p.auto is Helicoptero
+	return p.auto != null and p.auto.conductor == p and not p.auto is Helicoptero and not p.con_mochila()
 
 func mover(p: Peleador) -> Vector2:
 	if not _vale():

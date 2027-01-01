@@ -11,6 +11,98 @@ func pasos(n: int) -> void:
 	for i in n:
 		await physics_frame
 
+# La mochila sin nafta: aparece puesta, vuela sin límite, dispara volando y el robot igual lo alcanza.
+func _mochila(yo: Peleador) -> void:
+	m.robot_persona = false
+	m.mapa.mochila_libre = true
+	m.reiniciar()
+	m.pausar_bots(true)
+	for p in m.peleadores:
+		p.soltar_ordenes()
+	var g := m.robot()
+	g.set_physics_process(false)
+	g.reponer()
+	g.global_position = Vector3(24, 0, 24)
+	g.basis = Basis()
+	g.rumbo = 0.0
+	g._posar(1.0)
+	revisar(yo.con_mochila() and m.peleadores[1].auto == null, "las personas aparecen con la mochila puesta")
+	yo.proteccion = 999.0
+	var c := yo.auto as Cohete
+	c.global_position = Vector3(24, 3, -24)
+	yo.giro = PI
+	yo.inclinacion = 0.0
+	yo.freno = true
+	await pasos(180)
+	yo.freno = false
+	await pasos(30)
+	var alto := c.global_position.y
+	revisar(alto > 36.0, "sube hasta la altura del robot (%.0f m)" % alto)
+	await pasos(60 * 45)
+	revisar(yo.auto == c and c.nafta == 1.0 and absf(c.global_position.y - alto) < 0.5, "a los 45 segundos sigue en el aire, quieta y sin gastar nafta")
+	yo.freno = true
+	await pasos(300)
+	yo.freno = false
+	revisar(c.global_position.y > 60.0 and c.global_position.y <= 75.1, "llega por arriba de la cabeza, con techo (%.0f m)" % c.global_position.y)
+	c.global_position = Vector3(24, 24, -24)
+	yo.elegir_slot(2)
+	yo.llenar_balas()
+	g.dureza = 1.0
+	var q: Vector3 = g.partes.torso.centro()
+	var vida := g.vida
+	var balas := yo.balas[yo.arma]
+	var desde := c.global_position
+	yo.mover = Vector2(1, 0)
+	for k in 90:
+		yo.punto_mira = q
+		yo.atacar = k % 16 < 4
+		await physics_frame
+	yo.atacar = false
+	yo.mover = Vector2.ZERO
+	revisar(yo.balas[yo.arma] < balas and g.vida < vida and c.global_position.distance_to(desde) > 8.0 and yo.auto == c, "dispara mientras vuela, y le pega (%d de daño, %.0f m)" % [vida - g.vida, c.global_position.distance_to(desde)])
+	yo.recibir_arma(Armas.BAZOOCA, 1, 2, true)
+	yo.elegir_slot(3)
+	yo.espera_ataque = 0.0
+	vida = g.vida
+	yo.punto_mira = q
+	yo.atacar = true
+	await pasos(4)
+	yo.atacar = false
+	await pasos(120)
+	revisar(g.vida < vida and yo.auto == c, "con la bazooca también (%d)" % (vida - g.vida))
+	yo.mover = Vector2(0, 1)
+	yo.giro = 0.0
+	yo.correr = true
+	await pasos(40)
+	revisar(c.rapidez > 40.0, "con Shift va a fondo (%.0f m/s)" % c.rapidez)
+	yo.correr = false
+	yo.mover = Vector2.ZERO
+	await pasos(30)
+	yo.pide_auto = true
+	await pasos(3)
+	revisar(yo.auto == null and yo.paracaidas, "E se la saca en el aire, con paracaídas")
+	yo.pide_auto = true
+	await pasos(3)
+	revisar(yo.con_mochila() and not yo.paracaidas, "y E se la vuelve a poner, donde sea")
+	# Volar no lo hace intocable
+	for caso in [[Gigante.A.LASER, Vector3(24, 30, -16), 3.4], [Gigante.A.MANOTAZO, Vector3(24, 20, 2), 1.6]]:
+		g.reponer()
+		g.global_position = Vector3(24, 0, 24)
+		g._descanso = 0.0
+		g.esperas = {}
+		yo.auto.global_position = caso[1]
+		yo.auto.velocity = Vector3.ZERO
+		await pasos(2)
+		yo.proteccion = 0.0
+		yo.vida = 100
+		g.atacar(caso[0], caso[1])
+		for k in int(caso[2] * 60):
+			g._physics_process(1.0 / 60.0)
+			await physics_frame
+		revisar(yo.vida < 100, "%s alcanza al que se queda quieto volando (%d de vida)" % [Gigante.A.keys()[caso[0]], yo.vida])
+		yo.aparecer(Vector3(24, 0.2, -40))
+	g.set_physics_process(true)
+
 func _initialize() -> void:
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
@@ -19,6 +111,7 @@ func _initialize() -> void:
 	m.cantidad_bots = 5
 	m.robot_persona = false
 	m.elegir_mapa(Mapa.ROBOT)
+	m.mapa.mochila_libre = false # primero a pie; volando, en _mochila
 	m.jugar()
 	m.pausar_bots(true)
 	m.jugador.set_physics_process(false)
@@ -161,6 +254,7 @@ func _initialize() -> void:
 		muertos += p.muertes
 	revisar(g.vida < g.VIDA_MAX * 0.97, "los bots le pegan: en un minuto queda en %d%%, y él bajó a %d" % [g.vida * 100 / g.VIDA_MAX, muertos])
 	revisar(muertos > 0, "y él a ellos")
+	await _mochila(yo)
 	# Volver a la partida común
 	m.elegir_mapa(1)
 	await pasos(5)
