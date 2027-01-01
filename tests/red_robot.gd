@@ -51,7 +51,10 @@ func _servidor() -> void:
 			p.soltar_ordenes()
 	await espera(2.5)
 	for k in 3: # varias: una PC lenta puede estar todavía cargando cuando cae la primera
-		m.sorpresa.tirar(true, ana.global_position + Vector3(4, 0, 0))
+		var habia := m.sorpresa._caen.size()
+		for lado in [Vector3(4, 0, 0), Vector3(-4, 0, 0), Vector3(0, 0, 4), Vector3(0, 0, -4), Vector3.ZERO]: # contra una pared no cae nada
+			if m.sorpresa._caen.size() == habia:
+				m.sorpresa.tirar(true, ana.global_position + lado)
 		await espera(1.0)
 	m.robot_persona = true
 	m.elegir_mapa(Mapa.ROBOT)
